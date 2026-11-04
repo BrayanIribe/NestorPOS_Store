@@ -35,6 +35,7 @@ type Config struct {
 	Pages        []Page        `json:"pages"`
 	SEO          SEO           `json:"seo"`
 	Reviews      Reviews       `json:"reviews"`
+	Notify       Notify        `json:"notify"`
 }
 
 type Brand struct {
@@ -267,6 +268,18 @@ type Page struct {
 	Title    string `json:"title"`
 	Body     string `json:"body"` // markdown mínimo
 	InFooter bool   `json:"in_footer"`
+}
+
+// Notify — avisos de pedidos. El correo siempre sale (si hay a dónde); el SMS sólo
+// en los avisos que el comercio encendió (descuentan de su paquete en nfact).
+type Notify struct {
+	MerchantEmail string `json:"merchant_email,omitempty"` // vacío = el de contacto
+	MerchantPhone string `json:"merchant_phone,omitempty"` // SMS de pedido nuevo
+	SmsNew        bool   `json:"sms_new,omitempty"`        // al comercio: pedido nuevo
+	SmsReceived   bool   `json:"sms_received,omitempty"`   // al comprador: recibido
+	SmsReady      bool   `json:"sms_ready,omitempty"`      // listo para recoger / en camino
+	SmsDelivered  bool   `json:"sms_delivered,omitempty"`
+	SmsCancelled  bool   `json:"sms_cancelled,omitempty"`
 }
 
 // Reviews — reseñas de compradores verificados. Los ceros son el default:

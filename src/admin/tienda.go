@@ -121,6 +121,15 @@ func (h *Handler) renderTienda(w http.ResponseWriter, v *view, tpl string) {
 			setOn(f, "mp", p.MercadoPago.Enabled)
 			setOn(f, "mp_pruebas", p.MercadoPago.Sandbox)
 			f.Set("mp_publica", p.MercadoPago.PublicKey)
+		case "avisos":
+			n := cfg.Notify
+			f.Set("correo_comercio", n.MerchantEmail)
+			f.Set("tel_comercio", n.MerchantPhone)
+			setOn(f, "sms_nuevo", n.SmsNew)
+			setOn(f, "sms_recibido", n.SmsReceived)
+			setOn(f, "sms_listo", n.SmsReady)
+			setOn(f, "sms_entregado", n.SmsDelivered)
+			setOn(f, "sms_cancelado", n.SmsCancelled)
 		case "seo":
 			f.Set("titulo", cfg.SEO.Title)
 			f.Set("descripcion", cfg.SEO.Description)
@@ -133,10 +142,22 @@ func (h *Handler) renderTienda(w http.ResponseWriter, v *view, tpl string) {
 		models.DB().Where("tenant_id = ?", v.Tenant.ID).Order("is_local DESC, name").Find(&locs)
 		v.Data["ubicaciones"] = locs
 	}
+	if tpl == "avisos" {
+		if h.SMSBalance != nil {
+			if n, err := h.SMSBalance(); err == nil {
+				v.Data["saldo"] = n
+			} else {
+				v.Data["saldoError"] = err.Error()
+			}
+		}
+		var ns []models.Notification
+		models.DB().Where("tenant_id = ?", v.Tenant.ID).Order("id DESC").Limit(25).Find(&ns)
+		v.Data["avisos"] = ns
+	}
 	if tpl == "pagos" {
 		v.Data["mpToken"] = secrets.Has(v.Tenant.ID, secrets.MercadoPagoToken)
 	}
-	render(w, map[string]*template.Template{"general": tTiendaGeneral, "entrega": tTiendaEntrega, "pagos": tTiendaPagos, "paginas": tTiendaPaginas, "seo": tTiendaSEO}[tpl], v)
+	render(w, map[string]*template.Template{"general": tTiendaGeneral, "entrega": tTiendaEntrega, "pagos": tTiendaPagos, "paginas": tTiendaPaginas, "seo": tTiendaSEO, "avisos": tTiendaAvisos}[tpl], v)
 }
 
 func (h *Handler) tiendaGet(tpl, title, sec string) http.HandlerFunc {
@@ -430,6 +451,33 @@ func (h *Handler) pagosPost(w http.ResponseWriter, r *http.Request) {
 	h.afterTienda(w, r, v, err, "/admin/pagos", fail)
 }
 
+// ── Avisos de pedidos (correo y SMS por nfact) ───────────────────────────────
+
+func (h *Handler) avisosPost(w http.ResponseWriter, r *http.Request) {
+	v := h.base(r, "Avisos", SecTienda)
+	f := r.PostForm
+	fail := func(msg string) { v.Error, v.Form = msg, f; h.renderTienda(w, v, "avisos") }
+	mail := clipS(f.Get("correo_comercio"), 120)
+	if mail != "" && (!strings.Contains(mail, "@") || strings.ContainsAny(mail, " <>,;")) {
+		fail("Correo inválido.")
+		return
+	}
+	tel := digitsN(f.Get("tel_comercio"), 13)
+	if tel != "" && len(tel) < 10 {
+		fail("Teléfono a 10 dígitos.")
+		return
+	}
+	if on(f, "sms_nuevo") && tel == "" {
+		fail("Para el SMS de pedido nuevo escribe el teléfono que lo recibe.")
+		return
+	}
+	err := updateConfig(models.DB(), v.Tenant, func(c *storecfg.Config) {
+		c.Notify = storecfg.Notify{MerchantEmail: mail, MerchantPhone: tel, SmsNew: on(f, "sms_nuevo"), SmsReceived: on(f, "sms_recibido"),
+			SmsReady: on(f, "sms_listo"), SmsDelivered: on(f, "sms_entregado"), SmsCancelled: on(f, "sms_cancelado")}
+	})
+	h.afterTienda(w, r, v, err, "/admin/tienda/avisos", fail)
+}
+
 // ── SEO y analítica ──────────────────────────────────────────────────────────
 
 func (h *Handler) tiendaSEOPost(w http.ResponseWriter, r *http.Request) {
@@ -543,6 +591,8 @@ func (h *Handler) routesTienda(a *mux.Router) {
 	a.HandleFunc("/tienda/entrega", h.need(SecTienda, h.tiendaEntregaPost)).Methods("POST")
 	a.HandleFunc("/tienda/paginas", h.need(SecTienda, h.tiendaGet("paginas", "Páginas", SecTienda))).Methods("GET")
 	a.HandleFunc("/tienda/paginas", h.need(SecTienda, h.paginasPost)).Methods("POST")
+	a.HandleFunc("/tienda/avisos", h.need(SecTienda, h.tiendaGet("avisos", "Avisos", SecTienda))).Methods("GET")
+	a.HandleFunc("/tienda/avisos", h.need(SecTienda, h.avisosPost)).Methods("POST")
 	a.HandleFunc("/tienda/seo", h.need(SecTienda, h.tiendaGet("seo", "SEO", SecTienda))).Methods("GET")
 	a.HandleFunc("/tienda/seo", h.need(SecTienda, h.tiendaSEOPost)).Methods("POST")
 	a.HandleFunc("/pagos", h.need(SecPagos, h.tiendaGet("pagos", "Pagos", SecPagos))).Methods("GET")

@@ -88,6 +88,7 @@ var (
 	tTiendaPagos   = page("tienda_pagos")
 	tTiendaPaginas = page("tienda_paginas", "tienda")
 	tTiendaSEO     = page("tienda_seo", "tienda")
+	tTiendaAvisos  = page("tienda_avisos", "tienda")
 	tPedido        = page("pedido")
 )
 
@@ -99,6 +100,7 @@ type Handler struct {
 	Media        *media.Store // fotos de productos
 	Invalidate   func()       // olvida la caché del sitio tras un cambio
 	Themes       *theme.Registry
+	SMSBalance   func() (int, error) // saldo de SMS del cliente en nfact (-1 = sin paquete)
 }
 
 // avisos — mensajes de una sola vez tras una redirección (?aviso=clave).

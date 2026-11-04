@@ -117,6 +117,16 @@ func (in *instance) status() map[string]any {
 	return out
 }
 
+// client — el cliente de nfact de la instancia (nil si no está activada).
+func (in *instance) client() *nfact.Client {
+	in.mu.RLock()
+	defer in.mu.RUnlock()
+	if in.syncer == nil {
+		return nil
+	}
+	return in.syncer.Client
+}
+
 // progress — para el asistente: ¿ya quedó registrada la tienda?
 func (in *instance) progress() map[string]any { return in.status() }
 

@@ -77,6 +77,15 @@ var ErrUnauthorized = errors.New("nfact rechazó la credencial de la instancia")
 // ErrStoreDeleted — la tienda se eliminó en nfact (410): la instancia se apaga.
 var ErrStoreDeleted = errors.New("la tienda fue eliminada en nfact")
 
+// ErrNoBalance — el cliente no tiene paquete de SMS con saldo (402): el SMS no sale.
+var ErrNoBalance = errors.New("sin saldo de SMS")
+
+// ErrRejected — nfact rechazó el mensaje (datos inválidos, tienda inactiva): no
+// tiene caso reintentarlo.
+type ErrRejected struct{ Msg string }
+
+func (e *ErrRejected) Error() string { return "nfact rechazó el mensaje: " + e.Msg }
+
 type envelope struct {
 	OK      bool            `json:"ok"`
 	Message string          `json:"message"`
@@ -113,6 +122,12 @@ func (c *Client) do(method, path string, body any, out any) error {
 	}
 	if res.StatusCode == http.StatusUnauthorized && c.Token != "" {
 		return ErrUnauthorized
+	}
+	if res.StatusCode == http.StatusPaymentRequired {
+		return ErrNoBalance
+	}
+	if res.StatusCode == http.StatusBadRequest || res.StatusCode == http.StatusForbidden {
+		return &ErrRejected{Msg: env.Message}
 	}
 	if res.StatusCode >= 300 || !env.OK {
 		msg := env.Message
@@ -165,6 +180,30 @@ func Activate(nfactURL, code, urlBase string) (*Identity, *Store, error) {
 	}
 	id := &Identity{NfactURL: c.Base, Token: out.Token, StoreID: out.Tienda.ID, Slug: out.Tienda.Slug}
 	return id, &out.Tienda, nil
+}
+
+// Message — un correo o SMS que nfact manda por la tienda (avisos y códigos).
+type Message struct {
+	Canal   string `json:"canal"` // email | sms
+	Tipo    string `json:"tipo"`  // tienda_…
+	Destino string `json:"destino"`
+	Asunto  string `json:"asunto,omitempty"`
+	HTML    string `json:"html,omitempty"`
+	Texto   string `json:"texto,omitempty"`
+}
+
+// SendMessage — POST /store-instance/v1/mensajes.
+func (c *Client) SendMessage(m Message) error {
+	return c.do(http.MethodPost, "/store-instance/v1/mensajes", m, nil)
+}
+
+// SMSBalance — SMS que le quedan al cliente (-1 = sin paquete configurado).
+func (c *Client) SMSBalance() (int, error) {
+	var out struct {
+		Left int `json:"sms_restantes"`
+	}
+	err := c.do(http.MethodGet, "/store-instance/v1/mensajes/saldo", nil, &out)
+	return out.Left, err
 }
 
 func (c *Client) Store() (*Store, error) {

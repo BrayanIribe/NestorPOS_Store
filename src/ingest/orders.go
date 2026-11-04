@@ -12,6 +12,7 @@ import (
 
 	"nestorpos_store/src/httpx"
 	"nestorpos_store/src/models"
+	"nestorpos_store/src/notify"
 	"nestorpos_store/src/stock"
 )
 
@@ -100,6 +101,7 @@ func (h *Handlers) OrderStatus(w http.ResponseWriter, r *http.Request, t *models
 	if body.TicketFolio != "" {
 		vals["ticket_folio"] = body.TicketFolio
 	}
+	prevStatus := o.Status
 	if len(vals) > 0 {
 		err := db.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Model(&o).Updates(vals).Error; err != nil {
@@ -111,6 +113,15 @@ func (h *Handlers) OrderStatus(w http.ResponseWriter, r *http.Request, t *models
 			}
 			// Existencias: cancelar devuelve; venta registrada o entregado libera
 			// los apartados (y, si se paga al recoger, descuenta lo del gestor).
+			if body.Status != "" && body.Status != prevStatus {
+				if k := notify.KindForStatus(body.Status); k != "" {
+					cp := o
+					if body.Note != "" {
+						cp.StatusNote = body.Note
+					}
+					notify.Order(tx, &cp, k)
+				}
+			}
 			switch {
 			case body.Status == models.OrderCancelled:
 				return stock.Cancelled(tx, &o)

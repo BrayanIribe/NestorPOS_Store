@@ -1,0 +1,29 @@
+{{define "content"}}
+{{template "subnav-tienda" .}}
+{{$f := .Form}}{{$c := index .Data "cfg"}}
+<form method="post" action="/admin/tienda/avisos" class="card stack narrow-wide">
+  <input type="hidden" name="_csrf" value="{{.CSRF}}">
+  <h2>Avisos de pedidos</h2>
+  <p class="small muted">Los avisos salen por correo desde la cuenta de tu negocio en Nestor. Los que marques también se mandan por SMS y se descuentan de tu paquete de SMS.</p>
+  <p class="small">{{with index .Data "saldoError"}}No se pudo consultar tu saldo de SMS: {{.}}{{else}}{{$s := index .Data "saldo"}}{{if eq $s -1}}<b>No tienes paquete de SMS</b>: los avisos saldrán sólo por correo. Pide un paquete a Nestor para activarlos.{{else}}Saldo de SMS: <b>{{$s}}</b>{{end}}{{end}}</p>
+  <h3 class="small">Para ti (pedido nuevo)</h3>
+  <div class="row2">
+    <label>Correo que recibe los pedidos<input name="correo_comercio" value="{{$f.Get "correo_comercio"}}" maxlength="120" placeholder="{{with $c.Contact.Email}}{{.}} (el de contacto){{else}}tu@correo.mx{{end}}"></label>
+    <label>Teléfono para el SMS<input name="tel_comercio" value="{{$f.Get "tel_comercio"}}" inputmode="tel" placeholder="10 dígitos"></label>
+  </div>
+  <label class="check"><input type="checkbox" name="sms_nuevo" value="1" {{if $f.Get "sms_nuevo"}}checked{{end}}> También por SMS</label>
+  <h3 class="small">Para tus compradores (siempre por correo, si dejaron uno)</h3>
+  <label class="check"><input type="checkbox" name="sms_recibido" value="1" {{if $f.Get "sms_recibido"}}checked{{end}}> Pedido recibido, también por SMS</label>
+  <label class="check"><input type="checkbox" name="sms_listo" value="1" {{if $f.Get "sms_listo"}}checked{{end}}> Listo para recoger / en camino, también por SMS</label>
+  <label class="check"><input type="checkbox" name="sms_entregado" value="1" {{if $f.Get "sms_entregado"}}checked{{end}}> Entregado, también por SMS</label>
+  <label class="check"><input type="checkbox" name="sms_cancelado" value="1" {{if $f.Get "sms_cancelado"}}checked{{end}}> Cancelado, también por SMS</label>
+  <button class="btn primary">Guardar</button>
+</form>
+<div class="card narrow-wide">
+  <h2>Últimos avisos</h2>
+  {{with index .Data "avisos"}}<div class="plist">{{range .}}
+    <div class="prow qrow"><span class="pinfo"><b>{{.Subject}}{{if eq .Channel "sms"}}SMS{{end}}</b><small>{{.Channel}} · {{.To}} · {{.CreatedAt.Format "02/01 15:04"}}{{with .LastError}} · {{.}}{{end}}</small></span>
+    <span class="tag nst-{{.Status}}">{{if eq .Status "sent"}}Enviado{{else if eq .Status "pending"}}En cola{{else if eq .Status "no_balance"}}Sin saldo{{else}}No se pudo{{end}}</span></div>
+  {{end}}</div>{{else}}<p class="small muted">Todavía no se han mandado avisos.</p>{{end}}
+</div>
+{{end}}

@@ -123,7 +123,7 @@ func autoMigrate(g *gorm.DB) error {
 		&Order{}, &OrderItem{}, &OrderEvent{},
 		&EditorSession{}, &Asset{},
 		&AdminUser{}, &AdminSession{},
-		&Review{}, &SearchUsage{},
+		&Review{}, &SearchUsage{}, &Notification{},
 	); err != nil {
 		return err
 	}

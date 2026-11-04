@@ -92,3 +92,29 @@ type OrderEvent struct {
 	Detail    string `gorm:"size:500"`
 	CreatedAt time.Time
 }
+
+// Notification — un aviso (correo o SMS) en cola para mandarse por nfact.
+type Notification struct {
+	ID        uint      `gorm:"primaryKey"`
+	TenantID  uint      `gorm:"index"`
+	OrderID   uint      `gorm:"index"`
+	Kind      string    `gorm:"size:40"` // tienda_pedido_…
+	Channel   string    `gorm:"size:8"`  // email | sms
+	To        string    `gorm:"size:160"`
+	Subject   string    `gorm:"size:200"`
+	Body      string    `gorm:"type:text"`
+	Status    string    `gorm:"size:12;index:ix_notif_due,priority:1"` // pending | sent | no_balance | failed
+	NextAt    time.Time `gorm:"index:ix_notif_due,priority:2"`
+	Attempts  int
+	LastError string `gorm:"size:255"`
+	SentAt    *time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+const (
+	NotifyPending   = "pending"
+	NotifySent      = "sent"
+	NotifyNoBalance = "no_balance"
+	NotifyFailed    = "failed"
+)

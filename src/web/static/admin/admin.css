@@ -289,3 +289,4 @@ body.modal-open{overflow:hidden}
 .imged__frame--gen{margin:0 auto;width:100%}
 .imged__frame--gen img{position:absolute;max-width:none;pointer-events:none}
 .iconprev{width:48px;height:48px;border-radius:12px;border:1px solid #e3e6ef;object-fit:cover;vertical-align:middle;background:#fff}
+.tag.nst-sent{background:#dcfce7;color:#15803d}.tag.nst-pending{background:#e0e7ff;color:#4338ca}.tag.nst-no_balance{background:#fff7ed;color:#c2410c}.tag.nst-failed{background:#fee2e2;color:#b91c1c}

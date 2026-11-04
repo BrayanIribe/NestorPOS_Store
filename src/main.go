@@ -39,6 +39,7 @@ import (
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/nfact"
+	"nestorpos_store/src/notify"
 	"nestorpos_store/src/search"
 	"nestorpos_store/src/servers"
 	"nestorpos_store/src/setup"
@@ -134,6 +135,16 @@ func main() {
 	finder := search.New(cfg.Location)
 	catalog.TextSearch = finder.Query
 	go finder.Run(ctx, models.InstanceTenant)
+	// Avisos de pedidos (correo y SMS por nfact).
+	notify.StoreURL = gestor.PublicURL
+	gestor.SMSBalance = func() (int, error) {
+		c := inst.client()
+		if c == nil {
+			return 0, errors.New("la tienda no está activada")
+		}
+		return c.SMSBalance()
+	}
+	go notify.Run(ctx, inst.client)
 	shop := servers.NewRouter(servers.Deps{Cfg: cfg, Themes: themes, Media: store, Resolver: resolver,
 		Static: staticFS, Admin: gestor, Ingest: ih, Build: build, Status: inst.status})
 	wz := &setup.Wizard{DefaultNfact: cfg.NfactURL, Activated: inst.activated, Progress: inst.progress,

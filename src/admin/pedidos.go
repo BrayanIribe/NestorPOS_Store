@@ -13,6 +13,7 @@ import (
 
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/money"
+	"nestorpos_store/src/notify"
 	"nestorpos_store/src/stock"
 )
 
@@ -257,11 +258,23 @@ func (h *Handler) pedidoAccion(w http.ResponseWriter, r *http.Request) {
 		}
 		switch {
 		case acc == "pagado":
+			if o.Status == models.OrderPendingPayment { // ahora sí es un pedido
+				o.Status = models.OrderNew
+				notify.Order(tx, o, notify.KindNew)
+				notify.Order(tx, o, notify.KindReceived)
+			}
 			return stock.Paid(tx, o)
 		case acc == "cancelar":
+			o.StatusNote = fmt.Sprint(vals["status_note"])
+			notify.Order(tx, o, notify.KindCancelled)
 			return stock.Cancelled(tx, o)
-		case acc == "estado:"+models.OrderDelivered:
-			return stock.HandedToPOS(tx, o) // entregado = venta concretada
+		case strings.HasPrefix(acc, "estado:"):
+			if k := notify.KindForStatus(strings.TrimPrefix(acc, "estado:")); k != "" {
+				notify.Order(tx, o, k)
+			}
+			if acc == "estado:"+models.OrderDelivered {
+				return stock.HandedToPOS(tx, o) // entregado = venta concretada
+			}
 		}
 		return nil
 	})

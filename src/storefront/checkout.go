@@ -21,6 +21,7 @@ import (
 	"nestorpos_store/src/httpx"
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/money"
+	"nestorpos_store/src/notify"
 	"nestorpos_store/src/payments"
 	"nestorpos_store/src/secrets"
 	"nestorpos_store/src/stock"
@@ -220,6 +221,10 @@ func (s *Server) CheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		s.render(w, r, pd, "page:checkout", http.StatusInternalServerError)
 		return
 	}
+	if order.Status == models.OrderNew { // con pago en línea, al confirmarse el pago
+		notify.Order(nil, order, notify.KindNew)
+		notify.Order(nil, order, notify.KindReceived)
+	}
 	c.Lines = nil
 	c.write(w, s.Cfg.SecretKey, s.secure())
 
@@ -342,6 +347,12 @@ func (s *Server) MercadoPagoWebhook(w http.ResponseWriter, r *http.Request, tena
 			return err
 		}
 		if ev.Status == "paid" && o.Status != models.OrderCancelled {
+			if o.Status == models.OrderPendingPayment && o.StockState == "" {
+				// Pagado en línea: ahora sí es un pedido (avisos al comercio y al comprador).
+				o.Status = models.OrderNew
+				notify.Order(tx, &o, notify.KindNew)
+				notify.Order(tx, &o, notify.KindReceived)
+			}
 			return stock.Paid(tx, &o) // al pagarse se descuenta / aparta
 		}
 		return nil
