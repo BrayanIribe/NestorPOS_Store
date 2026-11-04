@@ -138,7 +138,7 @@ func (s *Server) Search(w http.ResponseWriter, r *http.Request) {
 	if q == "" {
 		pd.Title = "Buscar"
 	}
-	s.listing(r, cat, catalog.Query{Terms: textutil.SearchTerms(q)}, pd)
+	s.listing(r, cat, catalog.Query{Terms: textutil.SearchTerms(q), Raw: q}, pd)
 	pd.Crumbs = []Crumb{{"Inicio", "/"}, {"Búsqueda", ""}}
 	pd.Meta.Title = "Buscar «" + q + "» · " + pd.S.Name
 	pd.Meta.Robots = "noindex, follow"

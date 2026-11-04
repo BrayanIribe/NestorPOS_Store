@@ -31,6 +31,7 @@ import (
 	_ "time/tzdata"
 
 	"nestorpos_store/src/admin"
+	"nestorpos_store/src/catalog"
 	"nestorpos_store/src/config"
 	"nestorpos_store/src/editor"
 	"nestorpos_store/src/httpx"
@@ -38,6 +39,7 @@ import (
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/nfact"
+	"nestorpos_store/src/search"
 	"nestorpos_store/src/servers"
 	"nestorpos_store/src/setup"
 	"nestorpos_store/src/storefront"
@@ -128,6 +130,10 @@ func main() {
 	worker := ingest.NewWorker(applier)
 	ih := &ingest.Handlers{Applier: applier, Worker: worker}
 	go worker.Run(ctx)
+	// Búsqueda avanzada (Algolia): sólo trabaja si la tienda la contrató en nfact.
+	finder := search.New(cfg.Location)
+	catalog.TextSearch = finder.Query
+	go finder.Run(ctx, models.InstanceTenant)
 	shop := servers.NewRouter(servers.Deps{Cfg: cfg, Themes: themes, Media: store, Resolver: resolver,
 		Static: staticFS, Admin: gestor, Ingest: ih, Build: build, Status: inst.status})
 	wz := &setup.Wizard{DefaultNfact: cfg.NfactURL, Activated: inst.activated, Progress: inst.progress,

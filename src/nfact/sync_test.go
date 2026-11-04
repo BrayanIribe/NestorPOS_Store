@@ -9,8 +9,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"nestorpos_store/src/models"
+	"nestorpos_store/src/secrets"
 )
 
 // fakeNfact implementa GET /store-instance/v1/tienda con datos en memoria. La API
@@ -82,6 +84,38 @@ func TestRegistrySync(t *testing.T) {
 	if ten.Status != models.TenantSuspended || ten.StatusReason != "baja" || ten.Slug != "el-tornillo" ||
 		ten.CustomDomain == nil || *ten.CustomDomain != "www.eltornillo.mx" {
 		t.Fatalf("registro no aplicado: %+v", ten)
+	}
+
+	// ── Búsqueda avanzada: llega del registro, la llave cifrada; apagar la quita ──
+	f.mu.Lock()
+	f.store.Search = &SearchService{Provider: "algolia", AppID: "APP", APIKey: "k1", Index: "nstore_7_productos"}
+	f.mu.Unlock()
+	s.Once()
+	ten = s.Tenant()
+	if k, _ := secrets.Get(ten.ID, secrets.AlgoliaKey); k != "k1" || ten.SearchIndex != "nstore_7_productos" || ten.SearchAppID != "APP" {
+		t.Fatalf("búsqueda encendida: key=%q %+v", k, ten)
+	}
+	var raw string
+	models.DB().Raw("SELECT cipher FROM tenant_secrets WHERE tenant_id = ? AND name = ?", ten.ID, secrets.AlgoliaKey).Scan(&raw)
+	if raw == "" || strings.Contains(raw, "k1") {
+		t.Fatalf("la llave debe ir cifrada: %q", raw)
+	}
+	now := time.Now()
+	models.DB().Model(&models.Tenant{}).Where("id = ?", ten.ID).Update("search_full_at", now)
+	f.mu.Lock()
+	f.store.Search.APIKey = "k2" // nfact la regeneró: hay que reconstruir
+	f.mu.Unlock()
+	s.Once()
+	if ten = s.Tenant(); ten.SearchFullAt != nil {
+		t.Fatal("una llave nueva debe obligar a reconstruir el índice")
+	}
+	f.mu.Lock()
+	f.store.Search = nil
+	f.mu.Unlock()
+	s.Once()
+	ten = s.Tenant()
+	if k, _ := secrets.Get(ten.ID, secrets.AlgoliaKey); k != "" || ten.SearchIndex != "" {
+		t.Fatalf("búsqueda apagada: key=%q index=%q", k, ten.SearchIndex)
 	}
 
 	// ── Credencial revocada: se queda con lo último conocido ──

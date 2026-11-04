@@ -400,6 +400,17 @@ func (h *Handler) inicio(w http.ResponseWriter, r *http.Request) {
 		db.Model(&models.Product{}).Where("tenant_id = ? AND deleted = ? AND is_hidden = ?", v.Tenant.ID, false, false).Count(&publicados)
 		db.Model(&models.Order{}).Where("tenant_id = ?", v.Tenant.ID).Count(&pedidos)
 		v.Data["productos"], v.Data["publicados"], v.Data["pedidos"] = productos, publicados, pedidos
+		if t := v.Tenant; t.SearchIndex != "" {
+			var hoy, mes int64
+			now := time.Now().In(h.loc())
+			db.Model(&models.SearchUsage{}).Where("tenant_id = ? AND day = ?", t.ID, now.Format("2006-01-02")).Select("COALESCE(SUM(queries),0)").Scan(&hoy)
+			db.Model(&models.SearchUsage{}).Where("tenant_id = ? AND day >= ?", t.ID, now.Format("2006-01")+"-01").Select("COALESCE(SUM(queries),0)").Scan(&mes)
+			bs := map[string]any{"registros": t.SearchRecords, "error": t.SearchError, "hoy": hoy, "mes": mes, "listo": t.SearchFullAt != nil}
+			if t.SearchSyncedAt != nil {
+				bs["sync"] = t.SearchSyncedAt.In(h.loc()).Format("02/01 15:04")
+			}
+			v.Data["busqueda"] = bs
+		}
 	}
 	render(w, tInicio, v)
 }

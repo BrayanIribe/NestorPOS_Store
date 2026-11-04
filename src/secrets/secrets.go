@@ -22,6 +22,9 @@ import (
 
 const MercadoPagoToken = "mercadopago_access_token"
 
+// AlgoliaKey — llave de búsqueda de la tienda (la entrega nfact; ver search).
+const AlgoliaKey = "algolia_api_key"
+
 func gcm() (cipher.AEAD, error) {
 	block, err := aes.NewCipher(config.Get().SecretKey)
 	if err != nil {

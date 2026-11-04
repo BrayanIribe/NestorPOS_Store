@@ -70,6 +70,16 @@ type Tenant struct {
 	// versión para cachés (ETag) sin tener que rastrear qué cambió.
 	ContentRev int64 `json:"content_rev"`
 
+	// Búsqueda avanzada (Algolia, cuenta de Nestor). La llave llega del registro
+	// de nfact y vive cifrada en tenant_secrets (secrets.AlgoliaKey). SearchIndex
+	// vacío = servicio apagado.
+	SearchAppID    string     `gorm:"size:40;not null;default:''" json:"-"`
+	SearchIndex    string     `gorm:"size:120;not null;default:''" json:"-"`
+	SearchSyncedAt *time.Time `json:"-"` // último envío de cambios
+	SearchFullAt   *time.Time `json:"-"` // última reconstrucción completa
+	SearchRecords  int64      `gorm:"not null;default:0" json:"-"`
+	SearchError    string     `gorm:"size:255;not null;default:''" json:"-"`
+
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 }

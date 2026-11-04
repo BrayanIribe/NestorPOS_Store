@@ -7,6 +7,15 @@
   <div class="card stat"><small>Publicados</small><b>{{index .Data "publicados"}}</b><span>los ven tus compradores</span></div>
   <div class="card stat"><small>Pedidos</small><b>{{index .Data "pedidos"}}</b><span>desde que abriste</span></div>
 </div>
+{{with index .Data "busqueda"}}
+<div class="card">
+  <small class="muted">Búsqueda avanzada</small>
+  {{if .error}}<p class="alert warn small">Algolia no respondió en la última sincronización; la tienda usa la búsqueda normal mientras tanto. ({{.error}})</p>{{end}}
+  {{if .listo}}<p><b>Activa</b> · {{.registros}} productos indexados{{with .sync}} · al día a las {{.}}{{end}}</p>
+  <p class="small muted">Búsquedas atendidas: {{.hoy}} hoy · {{.mes}} este mes</p>
+  {{else}}<p>Preparando el índice de tu catálogo… la tienda usa la búsqueda normal mientras tanto.</p>{{end}}
+</div>
+{{end}}
 {{if .StoreURL}}
 <div class="card">
   <small class="muted">Dirección de tu tienda</small>

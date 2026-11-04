@@ -13,6 +13,7 @@ import (
 
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/money"
+	"nestorpos_store/src/secrets"
 	"nestorpos_store/src/storecfg"
 )
 
@@ -143,7 +144,7 @@ func (s *Syncer) apply(st *Store) error {
 		}
 		log.Printf("[nfact] tienda «%s» registrada en esta instancia (plantilla %s)", st.Name, theme)
 		s.invalidate()
-		return nil
+		return applySearch(t, st.Search)
 	}
 	if err != nil {
 		return err
@@ -159,7 +160,35 @@ func (s *Syncer) apply(st *Store) error {
 		log.Printf("[nfact] registro actualizado: %s, estado %s", st.Slug, status)
 		s.invalidate()
 	}
-	return nil
+	return applySearch(t, st.Search)
+}
+
+// applySearch guarda (o quita) la búsqueda avanzada que contrató la tienda. Un
+// índice o una llave distintos obligan a reconstruir el índice desde cero.
+func applySearch(t *models.Tenant, sv *SearchService) error {
+	db := models.DB()
+	if sv == nil || sv.Provider != "algolia" || sv.AppID == "" || sv.APIKey == "" || sv.Index == "" {
+		if t.SearchIndex == "" {
+			return nil
+		}
+		log.Printf("[nfact] búsqueda avanzada apagada: vuelve la búsqueda normal")
+		if err := secrets.Set(t.ID, secrets.AlgoliaKey, ""); err != nil {
+			return err
+		}
+		return db.Model(&models.Tenant{}).Where("id = ?", t.ID).Updates(map[string]any{
+			"search_app_id": "", "search_index": "", "search_synced_at": nil, "search_full_at": nil,
+			"search_records": 0, "search_error": ""}).Error
+	}
+	cur, _ := secrets.Get(t.ID, secrets.AlgoliaKey)
+	if cur == sv.APIKey && t.SearchIndex == sv.Index && t.SearchAppID == sv.AppID {
+		return nil
+	}
+	if err := secrets.Set(t.ID, secrets.AlgoliaKey, sv.APIKey); err != nil {
+		return err
+	}
+	log.Printf("[nfact] búsqueda avanzada encendida (índice %s): se indexa el catálogo", sv.Index)
+	return db.Model(&models.Tenant{}).Where("id = ?", t.ID).Updates(map[string]any{
+		"search_app_id": sv.AppID, "search_index": sv.Index, "search_synced_at": nil, "search_full_at": nil, "search_error": ""}).Error
 }
 
 func ptr(s *string) string {

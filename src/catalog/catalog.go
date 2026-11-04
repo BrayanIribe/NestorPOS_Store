@@ -278,9 +278,14 @@ func (c *Catalog) DepartmentBySlug(slug string) *DeptView {
 
 // ---- Consultas de productos ----
 
+// TextSearch — búsqueda avanzada (package search). Devuelve los sync_uuid que
+// coinciden, en orden de relevancia; ok=false = usar la búsqueda normal (SQL).
+var TextSearch func(t *models.Tenant, q string, limit int) (ids []string, ok bool)
+
 type Query struct {
 	DeptUUID   string
 	Terms      []string
+	Raw        string // lo que escribió el comprador (para la búsqueda avanzada)
 	FamilyUUID string
 	MinCents   int64
 	MaxCents   int64
@@ -319,8 +324,26 @@ func (c *Catalog) Search(q Query) Result {
 	if q.DeptUUID != "" {
 		db = db.Where("department_uuid = ?", q.DeptUUID)
 	}
-	for _, term := range q.Terms {
-		db = db.Where("search_text LIKE ? ESCAPE '!'", "%"+escapeLike(term)+"%")
+	// Con búsqueda avanzada, Algolia decide qué coincide y en qué orden; lo demás
+	// (visibilidad, filtros, precio, existencia) sigue siendo esta consulta.
+	var ranked []string
+	if len(q.Terms) > 0 && TextSearch != nil {
+		raw := strings.TrimSpace(q.Raw)
+		if raw == "" {
+			raw = strings.Join(q.Terms, " ")
+		}
+		if ids, ok := TextSearch(c.T, raw, 1000); ok {
+			ranked = ids
+			if len(ids) == 0 {
+				ids = []string{""} // nada coincide
+			}
+			db = db.Where("sync_uuid IN ?", ids)
+		}
+	}
+	if ranked == nil {
+		for _, term := range q.Terms {
+			db = db.Where("search_text LIKE ? ESCAPE '!'", "%"+escapeLike(term)+"%")
+		}
 	}
 	if q.OnlyOffers {
 		ids := c.offerProductUUIDs()
@@ -377,6 +400,9 @@ func (c *Catalog) Search(q Query) Result {
 		res.Pages = 1
 	}
 
+	if ranked != nil && q.Sort == "" {
+		return c.rankedPage(db, ranked, q, res)
+	}
 	switch q.Sort {
 	case "price_asc":
 		db = db.Order("price_cents ASC")
@@ -402,6 +428,60 @@ func (c *Catalog) Search(q Query) Result {
 	db.Offset((q.Page - 1) * q.PerPage).Limit(q.PerPage).Find(&rows)
 	for i := range rows {
 		res.Items = append(res.Items, c.view(&rows[i]))
+	}
+	return res
+}
+
+// rankedPage ordena por la relevancia de Algolia (lo agotado al final) y pagina en
+// memoria: son a lo más 1 000 coincidencias.
+func (c *Catalog) rankedPage(db *gorm.DB, ranked []string, q Query, res Result) Result {
+	pos := make(map[string]int, len(ranked))
+	for i, id := range ranked {
+		pos[id] = i
+	}
+	type row struct {
+		SyncUUID     string
+		StockTracked bool
+		Available    int64
+	}
+	var rows []row
+	db.Session(&gorm.Session{}).Select("sync_uuid, stock_tracked, available").Scan(&rows)
+	out := c.TracksStock()
+	sort.SliceStable(rows, func(i, j int) bool {
+		if out {
+			ai := !rows[i].StockTracked || rows[i].Available > 0
+			aj := !rows[j].StockTracked || rows[j].Available > 0
+			if ai != aj {
+				return ai
+			}
+		}
+		return pos[rows[i].SyncUUID] < pos[rows[j].SyncUUID]
+	})
+	from := (q.Page - 1) * q.PerPage
+	if from > len(rows) {
+		from = len(rows)
+	}
+	to := from + q.PerPage
+	if to > len(rows) {
+		to = len(rows)
+	}
+	page := make([]string, 0, to-from)
+	for _, r := range rows[from:to] {
+		page = append(page, r.SyncUUID)
+	}
+	if len(page) == 0 {
+		return res
+	}
+	var ps []models.Product
+	models.DB().Where("tenant_id = ? AND sync_uuid IN ?", c.T.ID, page).Find(&ps)
+	by := make(map[string]*models.Product, len(ps))
+	for i := range ps {
+		by[ps[i].SyncUUID] = &ps[i]
+	}
+	for _, id := range page {
+		if p := by[id]; p != nil {
+			res.Items = append(res.Items, c.view(p))
+		}
 	}
 	return res
 }
@@ -511,7 +591,7 @@ func (c *Catalog) Suggest(q string, limit int) []ProductView {
 	if len(terms) == 0 {
 		return nil
 	}
-	return c.Search(Query{Terms: terms, PerPage: limit, Page: 1}).Items
+	return c.Search(Query{Terms: terms, Raw: q, PerPage: limit, Page: 1}).Items
 }
 
 // AllPublishedSlugs: para el sitemap.

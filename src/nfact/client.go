@@ -140,6 +140,15 @@ type Store struct {
 	Theme        string `json:"theme"`
 	PublicURL    string `json:"public_url"`
 	CustomDomain string `json:"custom_domain"`
+	// Search — búsqueda avanzada contratada (nil = no). La llave es de esta tienda.
+	Search *SearchService `json:"search"`
+}
+
+type SearchService struct {
+	Provider string `json:"provider"`
+	AppID    string `json:"app_id"`
+	APIKey   string `json:"api_key"`
+	Index    string `json:"index"`
 }
 
 // Activate canjea el código de un solo uso por la credencial.

@@ -102,6 +102,10 @@ func autoMigrate(g *gorm.DB) error {
 		{&Offer{}, "offers", "discount_value", "0"},
 		{&Order{}, "orders", "stock_state", "''"},
 		{&Product{}, "products", "rating_count", "0"},
+		{&Tenant{}, "tenants", "search_app_id", "''"},
+		{&Tenant{}, "tenants", "search_index", "''"},
+		{&Tenant{}, "tenants", "search_records", "0"},
+		{&Tenant{}, "tenants", "search_error", "''"},
 		{&Product{}, "products", "rating_sum", "0"},
 	} {
 		if m.HasColumn(c.model, c.col) {
@@ -119,7 +123,7 @@ func autoMigrate(g *gorm.DB) error {
 		&Order{}, &OrderItem{}, &OrderEvent{},
 		&EditorSession{}, &Asset{},
 		&AdminUser{}, &AdminSession{},
-		&Review{},
+		&Review{}, &SearchUsage{},
 	); err != nil {
 		return err
 	}

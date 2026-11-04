@@ -44,3 +44,12 @@ func RecountRating(tx *gorm.DB, tenantID uint, productUUID string) error {
 	return tx.Model(&Product{}).Where("tenant_id = ? AND sync_uuid = ?", tenantID, productUUID).
 		Updates(map[string]any{"rating_count": agg.N, "rating_sum": agg.Sum}).Error
 }
+
+// SearchUsage — búsquedas atendidas por Algolia, por día. Es la base para cobrar
+// el servicio por consumo (se reportará a nfact).
+type SearchUsage struct {
+	ID       uint   `gorm:"primaryKey"`
+	TenantID uint   `gorm:"uniqueIndex:ux_search_usage,priority:1"`
+	Day      string `gorm:"size:10;uniqueIndex:ux_search_usage,priority:2"` // YYYY-MM-DD (hora de México)
+	Queries  int64  `gorm:"not null;default:0"`
+}
