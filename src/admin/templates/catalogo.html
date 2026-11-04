@@ -1,0 +1,54 @@
+{{define "subnav"}}<nav class="tabs"><a href="/admin/catalogo" class="{{if eq .Title "Catálogo"}}on{{end}}">Productos</a><a href="/admin/catalogo/departamentos" class="{{if eq .Title "Departamentos"}}on{{end}}">Departamentos y familias</a></nav>{{end}}
+
+{{define "content"}}
+{{template "subnav" .}}
+{{$f := index .Data "filtro"}}{{$csrf := .CSRF}}
+<div class="toolbar">
+  <form method="get" action="/admin/catalogo" class="filters">
+    <input type="search" name="q" value="{{$f.Get "q"}}" placeholder="Buscar por nombre, SKU, código o marca">
+    <select name="dep"><option value="">Todos los departamentos</option>{{$dsel := $f.Get "dep"}}{{range index .Data "deps"}}<option value="{{.SyncUUID}}" {{if eq .SyncUUID $dsel}}selected{{end}}>{{.Name}}</option>{{end}}</select>
+    <select name="estado">{{$e := $f.Get "estado"}}
+      <option value="">Todos</option>
+      <option value="publicados" {{if eq $e "publicados"}}selected{{end}}>Publicados</option>
+      <option value="ocultos" {{if eq $e "ocultos"}}selected{{end}}>Sin publicar</option>
+      <option value="sin_foto" {{if eq $e "sin_foto"}}selected{{end}}>Sin foto</option>
+      <option value="agotados" {{if eq $e "agotados"}}selected{{end}}>Agotados</option>
+    </select>
+    <select name="origen">{{$o := $f.Get "origen"}}
+      <option value="">Todos los orígenes</option>
+      <option value="manual" {{if eq $o "manual"}}selected{{end}}>Capturados aquí</option>
+      <option value="npos" {{if eq $o "npos"}}selected{{end}}>Nestor POS</option>
+    </select>
+    <button class="btn small">Filtrar</button>
+  </form>
+  <a href="/admin/catalogo/nuevo" class="btn primary small">Nuevo producto</a>
+</div>
+<p class="muted small">{{index .Data "total"}} producto(s). Sólo los <b>publicados</b> aparecen en tu tienda.</p>
+
+{{$ps := index .Data "productos"}}
+{{if not $ps}}
+<div class="card empty"><p>No hay productos{{if or ($f.Get "q") ($f.Get "dep") ($f.Get "estado") ($f.Get "origen")}} con ese filtro{{end}}.</p><a href="/admin/catalogo/nuevo" class="btn primary small">Agregar el primero</a></div>
+{{else}}
+<div class="plist">
+{{range $ps}}
+  <div class="prow{{if .IsHidden}} off{{end}}">
+    <a href="/admin/catalogo/{{.ID}}" class="pthumb">{{if .Thumb}}<img src="{{.Thumb}}" alt="" loading="lazy">{{else}}<span>Sin foto</span>{{end}}</a>
+    <a href="/admin/catalogo/{{.ID}}" class="pinfo">
+      <b>{{.Name}}</b>
+      <small>{{if .AlternCode}}{{.AlternCode}} · {{end}}{{if .DeptName}}{{.DeptName}}{{if .FamilyName}} › {{.FamilyName}}{{end}}{{else}}Sin departamento{{end}}{{if .Brand}} · {{.Brand}}{{end}}</small>
+    </a>
+    <span class="pprice">{{.PriceText}}<small>{{if .StockTracked}}Existencia {{.StockText}}{{else}}Sin control de existencia{{end}}</small></span>
+    <span class="ptags">{{if eq .Source "npos"}}<span class="tag blue">Nestor POS</span>{{end}}{{if .Featured}}<span class="tag">Destacado</span>{{end}}</span>
+    <form method="post" action="/admin/catalogo/{{.ID}}/publicar" class="ptoggle">
+      <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="volver" value="/admin/catalogo">
+      <button class="switch{{if not .IsHidden}} on{{end}}" title="{{if .IsHidden}}Publicar{{else}}Quitar de la tienda{{end}}"><span></span></button>
+    </form>
+  </div>
+{{end}}
+</div>
+{{$pg := index .Data "pagina"}}{{$n := index .Data "paginas"}}
+{{if gt $n 1}}<p class="pager muted small">Página {{$pg}} de {{$n}}
+  {{if gt $pg 1}}<a href="?q={{$f.Get "q"}}&dep={{$f.Get "dep"}}&estado={{$f.Get "estado"}}&origen={{$f.Get "origen"}}&p={{add $pg -1}}">Anterior</a>{{end}}
+  {{if lt $pg $n}}<a href="?q={{$f.Get "q"}}&dep={{$f.Get "dep"}}&estado={{$f.Get "estado"}}&origen={{$f.Get "origen"}}&p={{add $pg 1}}">Siguiente</a>{{end}}</p>{{end}}
+{{end}}
+{{end}}

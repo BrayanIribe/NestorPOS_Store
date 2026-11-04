@@ -83,6 +83,12 @@ func open(driver, dsn string) (*gorm.DB, error) {
 }
 
 func autoMigrate(g *gorm.DB) error {
+	// Antes había UNA foto por producto (índice único); con la galería son varias.
+	if m := g.Migrator(); m.HasIndex(&ProductImage{}, "ux_img_prod") {
+		if err := m.DropIndex(&ProductImage{}, "ux_img_prod"); err != nil {
+			return err
+		}
+	}
 	return g.AutoMigrate(
 		&Tenant{}, &TenantSecret{},
 		&Department{}, &Family{}, &Subfamily{},

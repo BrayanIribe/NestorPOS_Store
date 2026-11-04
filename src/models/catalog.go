@@ -26,6 +26,9 @@ type Family struct {
 	ID         uint   `gorm:"primaryKey"`
 	TenantID   uint   `gorm:"uniqueIndex:ux_fam_uuid,priority:1"`
 	SyncUUID   string `gorm:"size:64;uniqueIndex:ux_fam_uuid,priority:2"`
+	// DepartmentUUID: el departamento al que pertenece en el gestor (Departamento ›
+	// Familia). Vacía = suelta (las del POS no traen padre).
+	DepartmentUUID string `gorm:"size:64;index"`
 	Name       string `gorm:"size:160"`
 	IsDisabled bool
 	Deleted    bool
@@ -77,6 +80,17 @@ type Product struct {
 	PriceCents int64 `gorm:"index"`
 	IsBulk     bool
 	IsHidden   bool
+	// Featured: destacado por el comercio (aparece primero en la portada).
+	Featured bool
+	// Brand: marca (dato de la web; el conector de npos no la pisa).
+	Brand string `gorm:"size:120;index"`
+	// Source: "manual" (capturado en el gestor) o "npos" (conector). De un
+	// producto de npos el comercio sólo cambia lo de la web: publicar, destacar,
+	// fotos, descripción y marca; lo demás lo manda la caja.
+	Source string `gorm:"size:16;default:manual;index"`
+	// StockTracked: el producto controla existencia (Available); sin control se
+	// vende sin tope.
+	StockTracked bool
 	Deleted    bool
 	UnitCode   string `gorm:"size:16"`
 
@@ -104,15 +118,19 @@ type Product struct {
 	UpdatedAt time.Time
 }
 
+// ProductImage — una foto de la galería del producto. La de menor Position es la
+// principal (Product.HasImage/ImageVersion la reflejan). Version identifica los
+// archivos en el almacén de medios.
 type ProductImage struct {
 	ID          uint   `gorm:"primaryKey"`
-	TenantID    uint   `gorm:"uniqueIndex:ux_img_prod,priority:1"`
-	ProductUUID string `gorm:"size:64;uniqueIndex:ux_img_prod,priority:2"`
+	TenantID    uint   `gorm:"index:ix_img_prod,priority:1"`
+	ProductUUID string `gorm:"size:64;index:ix_img_prod,priority:2"`
 	Ext         string `gorm:"size:8"`
 	ContentHash string `gorm:"size:64"`
 	Width       int
 	Height      int
 	Version     int64
+	Position    int
 	UpdatedAt   time.Time
 }
 

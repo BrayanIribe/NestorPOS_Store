@@ -120,6 +120,8 @@ type ProductView struct {
 	MxIva, MxIeps                 int64
 	PricesIncludeTaxes            bool
 	RawPrice                      int64 // crudo del nivel elegido (para el pedido)
+	Brand                         string
+	Gallery                       []GalleryImage // todas las fotos (sólo en la ficha)
 	CreatedAt                     time.Time
 }
 
@@ -130,7 +132,7 @@ func (c *Catalog) view(p *models.Product) ProductView {
 		Barcode: p.Barcode, SKU: firstNonEmpty(p.AlternCode, p.Barcode),
 		URL: "/p/" + p.Slug, HasImage: p.HasImage, IsBulk: p.IsBulk,
 		MxIva: p.MxIva, MxIeps: p.MxIeps, PricesIncludeTaxes: p.PricesIncludeTaxes,
-		DeptUUID: p.DepartmentUUID, CreatedAt: p.CreatedAt,
+		DeptUUID: p.DepartmentUUID, CreatedAt: p.CreatedAt, Brand: p.Brand,
 	}
 	if d := c.deptByID[p.DepartmentUUID]; d != nil {
 		v.DeptName, v.DeptSlug = d.Name, d.Slug
@@ -430,12 +432,21 @@ func (c *Catalog) Shelf(source, deptUUID string, limit int) []ProductView {
 }
 
 // ProductBySlug: la ficha. Devuelve también productos no publicados como nil.
+// GalleryImage — una foto en sus tres tamaños.
+type GalleryImage struct{ Sm, Md, Lg string }
+
 func (c *Catalog) ProductBySlug(slug string) *ProductView {
 	var p models.Product
 	if err := c.base().Where("slug = ?", slug).First(&p).Error; err != nil {
 		return nil
 	}
 	v := c.view(&p)
+	var imgs []models.ProductImage
+	models.DB().Where("tenant_id = ? AND product_uuid = ?", c.T.ID, p.SyncUUID).Order("position, id").Find(&imgs)
+	for _, im := range imgs {
+		rel := func(size string) string { return "/media/" + media.ProductImageRel(c.T.UUID, p.SyncUUID, im.Version, size) }
+		v.Gallery = append(v.Gallery, GalleryImage{Sm: rel("sm"), Md: rel("md"), Lg: rel("lg")})
+	}
 	return &v
 }
 

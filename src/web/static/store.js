@@ -279,4 +279,17 @@
     var rfcToggle = $('[data-toggle-rfc]', co);
     if (rfcToggle) rfcToggle.addEventListener('change', function () { var f = $('[data-rfc]', co); if (f) f.hidden = !rfcToggle.checked; });
   }
+
+  // Galería de la ficha: la miniatura cambia la foto grande (sin JS, abre la foto).
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-gallery-md]')
+    if (!a) return
+    var main = document.querySelector('[data-gallery-main]')
+    if (!main) return
+    e.preventDefault()
+    main.src = a.getAttribute('data-gallery-lg')
+    main.srcset = a.getAttribute('data-gallery-md') + ' 720w, ' + a.getAttribute('data-gallery-lg') + ' 1200w'
+    document.querySelectorAll('.pdp__thumb.is-on').forEach(function (x) { x.classList.remove('is-on') })
+    a.classList.add('is-on')
+  })
 })();

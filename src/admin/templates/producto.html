@@ -1,0 +1,93 @@
+{{define "content"}}
+{{$p := index .Data "producto"}}{{$npos := index .Data "npos"}}{{$f := .Form}}{{$csrf := .CSRF}}
+<p class="muted small"><a href="/admin/catalogo">Catálogo</a> › {{if $p}}{{$p.Name}}{{else}}Nuevo producto{{end}}
+  {{if $p}}· Precio al público <b>{{index .Data "precioPublico"}}</b>{{with index .Data "urlPublica"}}{{if not $p.IsHidden}} · <a href="{{.}}" target="_blank" rel="noopener">Ver en la tienda</a>{{end}}{{end}}{{end}}</p>
+{{if $npos}}<p class="alert warn">Este producto viene de <b>Nestor POS</b>: el nombre, los códigos, el precio, los impuestos y la existencia se cambian en la caja. Aquí decides lo de la web: publicar, destacar, fotos, marca y descripción.</p>{{end}}
+
+<form method="post" action="{{if $p}}/admin/catalogo/{{$p.ID}}{{else}}/admin/catalogo/nuevo{{end}}" class="grid2" autocomplete="off">
+  <input type="hidden" name="_csrf" value="{{$csrf}}">
+  <div class="card stack">
+    <h2>Datos</h2>
+    <label>Nombre<input name="nombre" value="{{$f.Get "nombre"}}" maxlength="255" required {{if $npos}}disabled{{end}}></label>
+    <div class="row2">
+      <label>SKU<input name="sku" value="{{$f.Get "sku"}}" maxlength="64" class="mono" {{if $npos}}disabled{{end}}></label>
+      <label>Código de barras<input name="barcode" value="{{$f.Get "barcode"}}" maxlength="64" class="mono" {{if $npos}}disabled{{end}}></label>
+    </div>
+    <label>Marca<input name="marca" value="{{$f.Get "marca"}}" maxlength="120"></label>
+    <div class="row2">
+      <label>Departamento<select name="departamento" {{if $npos}}disabled{{end}}><option value="">Sin departamento</option>{{$d := $f.Get "departamento"}}{{range index .Data "deps"}}<option value="{{.SyncUUID}}" {{if eq .SyncUUID $d}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
+      <label>Familia<select name="familia" {{if $npos}}disabled{{end}}><option value="">Sin familia</option>{{$fa := $f.Get "familia"}}{{range index .Data "deps"}}{{if .Families}}<optgroup label="{{.Name}}">{{range .Families}}<option value="{{.SyncUUID}}" {{if eq .SyncUUID $fa}}selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}{{end}}</select><small>Debe ser del mismo departamento.</small></label>
+    </div>
+    <label>Descripción<textarea name="descripcion" rows="7" maxlength="20000">{{$f.Get "descripcion"}}</textarea><small>Formato básico: **negritas**, *cursivas* y listas con «- » al inicio del renglón.</small></label>
+  </div>
+
+  <div class="stack">
+    <div class="card stack">
+      <h2>Precio</h2>
+      <div class="row2">
+        <label>Precio<input name="precio" value="{{$f.Get "precio"}}" inputmode="decimal" placeholder="0.00" {{if $npos}}disabled{{end}}></label>
+        <label>Unidad<select name="unidad" {{if $npos}}disabled{{end}}>{{$u := $f.Get "unidad"}}{{range index .Data "unidades"}}<option value="{{.Code}}" {{if eq .Code $u}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+      </div>
+      <label class="check"><input type="checkbox" name="incluye" value="1" {{if eq ($f.Get "incluye") "1"}}checked{{end}} {{if $npos}}disabled{{end}}> El precio que escribo incluye impuestos</label>
+      <div class="row2">
+        <label>IVA %<input name="iva" value="{{$f.Get "iva"}}" inputmode="decimal" {{if $npos}}disabled{{end}}></label>
+        <label>IEPS %<input name="ieps" value="{{$f.Get "ieps"}}" inputmode="decimal" {{if $npos}}disabled{{end}}></label>
+      </div>
+    </div>
+    <div class="card stack">
+      <h2>Existencia</h2>
+      <label class="check"><input type="checkbox" name="controla" value="1" {{if eq ($f.Get "controla") "1"}}checked{{end}} {{if $npos}}disabled{{end}}> Controlar existencia (en cero no se puede comprar)</label>
+      <label class="check"><input type="checkbox" name="granel" value="1" {{if eq ($f.Get "granel") "1"}}checked{{end}} {{if $npos}}disabled{{end}}> Se vende a granel (cantidades con decimales)</label>
+      <label>Existencia<input name="existencia" value="{{$f.Get "existencia"}}" inputmode="decimal" {{if $npos}}disabled{{end}}><small>Sólo si controla existencia.</small></label>
+    </div>
+    <div class="card stack">
+      <h2>En la tienda</h2>
+      <label class="check"><input type="checkbox" name="publicado" value="1" {{if eq ($f.Get "publicado") "1"}}checked{{end}}> Publicado</label>
+      <label class="check"><input type="checkbox" name="destacado" value="1" {{if eq ($f.Get "destacado") "1"}}checked{{end}}> Destacado</label>
+      <button class="btn primary">Guardar</button>
+    </div>
+  </div>
+</form>
+
+{{if $p}}
+<div class="card stack" id="fotos">
+  <h2>Fotos</h2>
+  <p class="muted small">La primera es la principal. Hasta 12 fotos de 8 MB (JPEG, PNG o WebP).</p>
+  {{with index .Data "fotos"}}
+  <div class="gallery">
+    {{range $i, $ft := .}}
+    <div class="gitem">
+      <img src="{{$ft.URL}}" alt="">
+      {{if eq $i 0}}<span class="tag main">Principal</span>{{end}}
+      <form method="post" action="/admin/catalogo/{{$p.ID}}/fotos/{{$ft.ID}}" class="gtools">
+        <input type="hidden" name="_csrf" value="{{$csrf}}">
+        <button name="accion" value="antes" title="Mover antes">&lsaquo;</button>
+        {{if ne $i 0}}<button name="accion" value="principal" title="Hacer principal">Principal</button>{{end}}
+        <button name="accion" value="quitar" class="danger" title="Quitar">Quitar</button>
+        <button name="accion" value="despues" title="Mover después">&rsaquo;</button>
+      </form>
+    </div>
+    {{end}}
+  </div>
+  {{end}}
+  <form method="post" action="/admin/catalogo/{{$p.ID}}/fotos" enctype="multipart/form-data" class="inline">
+    <input type="hidden" name="_csrf" value="{{$csrf}}">
+    <input type="file" name="fotos" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
+    <button class="btn small">Subir fotos</button>
+  </form>
+</div>
+
+{{if eq $p.Source "manual"}}
+<div class="card">
+  <details>
+    <summary class="danger">Archivar producto</summary>
+    <form method="post" action="/admin/catalogo/{{$p.ID}}/archivar" class="inline">
+      <input type="hidden" name="_csrf" value="{{$csrf}}">
+      <span class="small">Sale de la tienda y del catálogo. Los pedidos que ya lo tienen no cambian.</span>
+      <button class="btn small danger">Sí, archivar</button>
+    </form>
+  </details>
+</div>
+{{end}}
+{{end}}
+{{end}}

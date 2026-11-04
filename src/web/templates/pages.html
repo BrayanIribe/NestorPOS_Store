@@ -47,11 +47,11 @@
 <div class="wrap page">
 {{template "crumbs" .}}
 <div class="pdp">
-<div class="pdp__media">{{if $p.HasImage}}<img src="{{$p.ImageLg}}" srcset="{{$p.Image}} 720w, {{$p.ImageLg}} 1200w" sizes="(max-width: 900px) 100vw, 560px" alt="{{$p.Name}}">{{else}}<span class="ph ph--lg" aria-hidden="true">{{icon "package"}}</span>{{end}}{{if $p.DiscountPct}}<span class="card__flag card__flag--lg">{{pct $p.DiscountPct}}</span>{{end}}</div>
+<div class="pdp__gallery"><div class="pdp__media">{{if $p.HasImage}}<img data-gallery-main src="{{$p.ImageLg}}" srcset="{{$p.Image}} 720w, {{$p.ImageLg}} 1200w" sizes="(max-width: 900px) 100vw, 560px" alt="{{$p.Name}}">{{else}}<span class="ph ph--lg" aria-hidden="true">{{icon "package"}}</span>{{end}}{{if $p.DiscountPct}}<span class="card__flag card__flag--lg">{{pct $p.DiscountPct}}</span>{{end}}</div>{{if gt (len $p.Gallery) 1}}<div class="pdp__thumbs">{{range $i, $g := $p.Gallery}}<a href="{{$g.Lg}}" class="pdp__thumb{{if eq $i 0}} is-on{{end}}" data-gallery-md="{{$g.Md}}" data-gallery-lg="{{$g.Lg}}"><img src="{{$g.Sm}}" alt="{{$p.Name}}, foto {{add $i 1}}" loading="lazy"></a>{{end}}</div>{{end}}</div>
 <div class="pdp__info">
 {{with $p.DeptName}}<a class="pdp__dept" href="/d/{{$p.DeptSlug}}">{{.}}</a>{{end}}
 <h1 class="pdp__title">{{$p.Name}}</h1>
-{{if $pd.Cfg.Catalog.ShowSKU}}<p class="pdp__sku">{{with $p.SKU}}{{$pd.Cfg.Catalog.SKULabel}}: <span>{{.}}</span>{{end}}{{if and $p.Barcode (ne $p.Barcode $p.SKU)}} · EAN {{$p.Barcode}}{{end}}</p>{{end}}
+{{with $p.Brand}}<p class="pdp__sku">Marca: <span>{{.}}</span></p>{{end}}{{if $pd.Cfg.Catalog.ShowSKU}}<p class="pdp__sku">{{with $p.SKU}}{{$pd.Cfg.Catalog.SKULabel}}: <span>{{.}}</span>{{end}}{{if and $p.Barcode (ne $p.Barcode $p.SKU)}} · EAN {{$p.Barcode}}{{end}}</p>{{end}}
 <div class="pdp__price">{{template "price" $p}}<p class="muted small">Precio con impuestos incluidos{{if $p.IsBulk}} · se vende por {{$p.UnitLabel}}{{end}}</p></div>
 {{with $p.OfferName}}<p class="pdp__offer">{{icon "tag"}}<span>{{.}}</span></p>{{end}}
 {{if $pd.TracksStock}}<p class="stock {{if $p.InStock}}{{if $p.LowStock}}stock--low{{else}}stock--ok{{end}}{{else}}stock--out{{end}}">{{if $p.InStock}}{{if $p.LowStock}}¡Últimas piezas!{{else}}{{icon "check"}}Disponible{{end}}{{else}}Agotado por ahora{{end}}</p>{{end}}

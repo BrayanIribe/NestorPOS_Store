@@ -17,6 +17,7 @@ import (
 	"gorm.io/gorm"
 
 	"nestorpos_store/src/httpx"
+	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 )
 
@@ -26,6 +27,8 @@ var files embed.FS
 var funcs = template.FuncMap{
 	"roleLabel": RoleLabel,
 	"can":       Can,
+	"add":       func(a, b int) int { return a + b },
+	"hasPrefix": strings.HasPrefix,
 	"fecha": func(t *time.Time) string {
 		if t == nil {
 			return "nunca"
@@ -34,8 +37,15 @@ var funcs = template.FuncMap{
 	},
 }
 
-func page(name string) *template.Template {
-	return template.Must(template.New("").Funcs(funcs).ParseFS(files, "templates/layout.html", "templates/"+name+".html"))
+// page — layout + la página. extra: plantillas de las que toma bloques (la
+// página se parsea AL FINAL para que su "content" sea el que manda).
+func page(name string, extra ...string) *template.Template {
+	pats := []string{"templates/layout.html"}
+	for _, e := range extra {
+		pats = append(pats, "templates/"+e+".html")
+	}
+	pats = append(pats, "templates/"+name+".html")
+	return template.Must(template.New("").Funcs(funcs).ParseFS(files, pats...))
 }
 
 var (
@@ -45,6 +55,10 @@ var (
 	tUsuarios  = page("usuarios")
 	tCuenta    = page("cuenta")
 	tPronto    = page("pronto")
+
+	tCatalogo      = page("catalogo")
+	tProducto      = page("producto")
+	tDepartamentos = page("departamentos", "catalogo")
 )
 
 // Handler — el gestor. VerifyAccess pregunta a nfact por un código de acceso
@@ -52,6 +66,8 @@ var (
 type Handler struct {
 	VerifyAccess func(code string) error
 	PublicURL    func(t *models.Tenant) string
+	Media        *media.Store // fotos de productos
+	Invalidate   func()       // olvida la caché del sitio tras un cambio
 }
 
 // avisos — mensajes de una sola vez tras una redirección (?aviso=clave).
@@ -64,6 +80,8 @@ var avisos = map[string]string{
 	"recuperada":   "Contraseña restablecida. Ya estás dentro.",
 	"sin_permiso":  "Tu usuario no tiene acceso a esa sección.",
 	"sesion_cerro": "Tu sesión terminó. Vuelve a entrar.",
+	"archivado":    "Producto archivado: ya no aparece en la tienda.",
+	"fotos":        "Fotos agregadas.",
 }
 
 type view struct {
@@ -129,7 +147,19 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/usuarios/{id:[0-9]+}/contrasena", h.need(SecUsuarios, h.usuarioContrasena)).Methods("POST")
 	a.HandleFunc("/usuarios/{id:[0-9]+}/borrar", h.need(SecUsuarios, h.usuarioBorrar)).Methods("POST")
 
-	for sec, titulo := range map[string]string{SecCatalogo: "Catálogo", SecPedidos: "Pedidos", SecPagos: "Pagos", SecApariencia: "Apariencia"} {
+	a.HandleFunc("/catalogo", h.need(SecCatalogo, h.catalogo)).Methods("GET")
+	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoNuevo)).Methods("GET")
+	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoGuardar)).Methods("POST")
+	a.HandleFunc("/catalogo/departamentos", h.need(SecCatalogo, h.departamentos)).Methods("GET")
+	a.HandleFunc("/catalogo/departamentos", h.need(SecCatalogo, h.departamentosPost)).Methods("POST")
+	a.HandleFunc("/catalogo/{id:[0-9]+}", h.need(SecCatalogo, h.productoEditar)).Methods("GET")
+	a.HandleFunc("/catalogo/{id:[0-9]+}", h.need(SecCatalogo, h.productoGuardar)).Methods("POST")
+	a.HandleFunc("/catalogo/{id:[0-9]+}/archivar", h.need(SecCatalogo, h.productoArchivar)).Methods("POST")
+	a.HandleFunc("/catalogo/{id:[0-9]+}/publicar", h.need(SecCatalogo, h.productoPublicar)).Methods("POST")
+	a.HandleFunc("/catalogo/{id:[0-9]+}/fotos", h.need(SecCatalogo, h.fotosSubir)).Methods("POST")
+	a.HandleFunc("/catalogo/{id:[0-9]+}/fotos/{foto:[0-9]+}", h.need(SecCatalogo, h.fotoAccion)).Methods("POST")
+
+	for sec, titulo := range map[string]string{SecPedidos: "Pedidos", SecPagos: "Pagos", SecApariencia: "Apariencia"} {
 		sec, titulo := sec, titulo
 		a.HandleFunc("/"+sec, h.need(sec, func(w http.ResponseWriter, r *http.Request) {
 			render(w, tPronto, h.base(r, titulo, sec))
@@ -154,7 +184,16 @@ func (h *Handler) need(section string, next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		if r.Method == http.MethodPost {
-			if err := r.ParseForm(); err != nil || !checkCSRF(r, cur) {
+			// Multipart (fotos): ParseForm NO lee ese cuerpo, y luego PostFormValue
+			// tampoco (ya hay PostForm): el _csrf llegaría vacío. Se parsea completo.
+			var err error
+			if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+				r.Body = http.MaxBytesReader(w, r.Body, maxPhotos*maxPhotoBytes+(1<<20))
+				err = r.ParseMultipartForm(32 << 20)
+			} else {
+				err = r.ParseForm()
+			}
+			if err != nil || !checkCSRF(r, cur) {
 				http.Error(w, "Formulario vencido: recarga la página e inténtalo de nuevo.", http.StatusForbidden)
 				return
 			}
