@@ -47,6 +47,16 @@ type StoreInfo struct {
 type Meta struct {
 	Title, Description, Canonical, Image, Robots, OGType string
 	JSONLD                                               []any
+	// Para la tarjeta al compartir (WhatsApp, Facebook): medidas y texto de la
+	// imagen, fotos extra y los datos de producto que lee Facebook.
+	ImageW, ImageH int
+	ImageAlt       string
+	MoreImages     []string
+	Product        *ProductOG
+}
+
+type ProductOG struct {
+	Price, Availability, Brand, SKU string
 }
 
 type Crumb struct{ Name, URL string }

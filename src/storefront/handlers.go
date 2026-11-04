@@ -187,12 +187,42 @@ func (s *Server) Product(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	pd.Meta.Title = p.Name + " · " + pd.S.Name
-	desc := textutil.Excerpt(p.Description, 150)
-	if desc == "" {
-		desc = fmt.Sprintf("%s a %s en %s. Compra en línea y recoge en tienda.", p.Name, money.Format(p.PriceCents), pd.S.Name)
+	// La tarjeta al compartir: precio (y el de antes, si hay oferta), marca y
+	// disponibilidad SIEMPRE, y luego la descripción del producto.
+	price := money.Format(p.PriceCents)
+	if p.CompareCents > 0 {
+		price += " (antes " + money.Format(p.CompareCents) + ")"
+	}
+	parts := []string{price}
+	if p.Brand != "" {
+		parts = append(parts, p.Brand)
+	}
+	avail := "Disponible"
+	if !p.InStock {
+		avail = "Agotado"
+	}
+	parts = append(parts, avail)
+	desc := strings.Join(parts, " · ")
+	if ex := textutil.Excerpt(p.Description, 160); ex != "" {
+		desc += ". " + ex
+	} else {
+		desc += fmt.Sprintf(". Compra en línea en %s y recoge en tienda.", pd.S.Name)
 	}
 	pd.Meta.Description = desc
-	pd.Meta.Image = absURL(pd.S.URL, p.ImageLg)
+	pd.Meta.Image, pd.Meta.ImageAlt = absURL(pd.S.URL, p.ImageLg), p.Name
+	if len(p.Gallery) > 0 {
+		pd.Meta.Image, pd.Meta.ImageW, pd.Meta.ImageH = absURL(pd.S.URL, p.Gallery[0].Lg), p.Gallery[0].LgW, p.Gallery[0].LgH
+		for i, g := range p.Gallery {
+			if i > 0 && i < 4 {
+				pd.Meta.MoreImages = append(pd.Meta.MoreImages, absURL(pd.S.URL, g.Lg))
+			}
+		}
+	}
+	availOG := "in stock"
+	if !p.InStock {
+		availOG = "out of stock"
+	}
+	pd.Meta.Product = &ProductOG{Price: fmt.Sprintf("%.2f", float64(p.PriceCents)/100), Availability: availOG, Brand: p.Brand, SKU: p.SKU}
 	pd.Meta.OGType = "product"
 	pd.Meta.JSONLD = []any{productLD(pd, p), breadcrumbLD(pd)}
 	s.render(w, r, pd, "page:product", http.StatusOK)

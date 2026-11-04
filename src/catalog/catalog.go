@@ -539,7 +539,10 @@ func (c *Catalog) Shelf(source, deptUUID string, limit int) []ProductView {
 
 // ProductBySlug: la ficha. Devuelve también productos no publicados como nil.
 // GalleryImage — una foto en sus tres tamaños.
-type GalleryImage struct{ Sm, Md, Lg string }
+type GalleryImage struct {
+	Sm, Md, Lg string
+	LgW, LgH   int // medidas de la versión grande (para og:image)
+}
 
 func (c *Catalog) ProductBySlug(slug string) *ProductView {
 	var p models.Product
@@ -553,7 +556,11 @@ func (c *Catalog) ProductBySlug(slug string) *ProductView {
 		rel := func(size string) string {
 			return "/media/" + media.ProductImageRel(c.T.UUID, p.SyncUUID, im.Version, size)
 		}
-		v.Gallery = append(v.Gallery, GalleryImage{Sm: rel("sm"), Md: rel("md"), Lg: rel("lg")})
+		g := GalleryImage{Sm: rel("sm"), Md: rel("md"), Lg: rel("lg"), LgW: im.Width, LgH: im.Height}
+		if g.LgW > 1200 && g.LgH > 0 { // la "lg" se reduce a 1200 de ancho
+			g.LgH, g.LgW = g.LgH*1200/g.LgW, 1200
+		}
+		v.Gallery = append(v.Gallery, g)
 	}
 	if v.ShowRating {
 		var rs []models.Review
