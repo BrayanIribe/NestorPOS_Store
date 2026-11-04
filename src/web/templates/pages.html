@@ -116,12 +116,12 @@
 <form class="checkout" action="/checkout" method="post" data-checkout novalidate>
 <div class="checkout__main">
 <fieldset class="box"><legend><span class="step">1</span>¿Cómo quieres recibirlo?</legend>
-<div class="choice-row">
-{{if $co.PickupOn}}<label class="choice"><input type="radio" name="delivery" value="pickup"{{if eq $f.delivery "pickup"}} checked{{end}}><span>{{icon "store"}}<strong>Recoger en tienda</strong><small>Sin costo</small></span></label>{{end}}
-{{if $co.DeliveryOn}}<label class="choice"><input type="radio" name="delivery" value="delivery"{{if eq $f.delivery "delivery"}} checked{{end}}><span>{{icon "truck"}}<strong>Envío a domicilio</strong><small>{{if $co.ShippingCents}}{{money $co.ShippingCents}}{{else}}Gratis{{end}}</small></span></label>{{end}}
+{{$solaEntrega := not (and $co.PickupOn $co.DeliveryOn)}}<div class="choice-row">
+{{if $co.PickupOn}}<label class="choice{{if $solaEntrega}} choice--only{{end}}"><input type="radio" name="delivery" value="pickup"{{if or (eq $f.delivery "pickup") $solaEntrega}} checked{{end}}><span>{{icon "store"}}<strong>Recoger en tienda</strong><small>Sin costo</small>{{if $solaEntrega}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{end}}
+{{if $co.DeliveryOn}}<label class="choice{{if $solaEntrega}} choice--only{{end}}"><input type="radio" name="delivery" value="delivery"{{if or (eq $f.delivery "delivery") $solaEntrega}} checked{{end}}><span>{{icon "truck"}}<strong>Envío a domicilio</strong><small>{{if $co.ShippingCents}}{{money $co.ShippingCents}}{{else}}Gratis{{end}}</small>{{if $solaEntrega}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{end}}
 </div>
-<div data-for="pickup">{{if $co.Pickup}}<p class="choice-title">¿Dónde lo recoges?</p>
-<div class="choice-row">{{range $i, $p := $co.Pickup}}<label class="choice"><input type="radio" name="pickup" value="{{$p.Key}}"{{if or (eq $f.pickup $p.Key) (and (not $f.pickup) (eq $i 0))}} checked{{end}}><span>{{icon "map-pin"}}<strong>{{$p.Name}}</strong><small>{{if $p.Address}}{{$p.Address}}{{else}}Sucursal{{end}}{{with $p.Hours}} · {{.}}{{end}}</small></span></label>{{end}}</div>{{end}}{{with $e.pickup}}<p class="field__err">{{.}}</p>{{end}}</div>
+<div data-for="pickup">{{if $co.Pickup}}{{$solaSuc := eq (len $co.Pickup) 1}}<p class="choice-title">{{if $solaSuc}}Lo recoges en{{else}}¿Dónde lo recoges?{{end}}</p>
+<div class="choice-row">{{range $i, $p := $co.Pickup}}<label class="choice{{if $solaSuc}} choice--only{{end}}"><input type="radio" name="pickup" value="{{$p.Key}}"{{if or (eq $f.pickup $p.Key) (and (not $f.pickup) (eq $i 0))}} checked{{end}}><span>{{icon "map-pin"}}<strong>{{$p.Name}}</strong><small>{{if $p.Address}}{{$p.Address}}{{else}}Sucursal{{end}}{{with $p.Hours}} · {{.}}{{end}}</small>{{if $solaSuc}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{end}}</div>{{end}}{{with $e.pickup}}<p class="field__err">{{.}}</p>{{end}}</div>
 <div class="fields" data-for="delivery">
 <label class="field field--wide"><span>Calle y número</span><input name="street" value="{{$f.street}}" autocomplete="address-line1">{{with $e.street}}<em class="field__err">{{.}}</em>{{end}}</label>
 <label class="field"><span>Colonia</span><input name="colony" value="{{$f.colony}}" autocomplete="address-level3"></label>
@@ -142,8 +142,8 @@
 </div>
 </fieldset>
 <fieldset class="box"><legend><span class="step">3</span>¿Cómo pagas?</legend>
-<div class="pay-list" data-for="pickup">{{range $co.PickupMethods}}<label class="choice choice--wide"><input type="radio" name="payment" value="{{.ID}}"{{if eq $f.payment .ID}} checked{{end}}><span>{{icon .Icon}}<strong>{{.Label}}</strong><small>{{.Description}}</small></span></label>{{else}}<p class="muted">Este negocio aún no configura formas de pago para recoger.</p>{{end}}</div>
-<div class="pay-list" data-for="delivery">{{range $co.DeliveryMethods}}<label class="choice choice--wide"><input type="radio" name="payment" value="{{.ID}}"{{if eq $f.payment .ID}} checked{{end}}><span>{{icon .Icon}}<strong>{{.Label}}</strong><small>{{.Description}}</small></span></label>{{else}}<p class="muted">Este negocio aún no configura formas de pago para envío.</p>{{end}}</div>
+<div class="pay-list" data-for="pickup">{{$solaPago := eq (len $co.PickupMethods) 1}}{{range $co.PickupMethods}}<label class="choice choice--wide{{if $solaPago}} choice--only{{end}}"><input type="radio" name="payment" value="{{.ID}}"{{if or (eq $f.payment .ID) $solaPago}} checked{{end}}><span>{{icon .Icon}}<strong>{{.Label}}</strong><small>{{.Description}}</small>{{if $solaPago}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{else}}<p class="muted">Este negocio aún no configura formas de pago para recoger.</p>{{end}}</div>
+<div class="pay-list" data-for="delivery">{{$solaPago := eq (len $co.DeliveryMethods) 1}}{{range $co.DeliveryMethods}}<label class="choice choice--wide{{if $solaPago}} choice--only{{end}}"><input type="radio" name="payment" value="{{.ID}}"{{if or (eq $f.payment .ID) $solaPago}} checked{{end}}><span>{{icon .Icon}}<strong>{{.Label}}</strong><small>{{.Description}}</small>{{if $solaPago}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{else}}<p class="muted">Este negocio aún no configura formas de pago para envío.</p>{{end}}</div>
 {{with $e.payment}}<p class="field__err">{{.}}</p>{{end}}
 </fieldset>
 </div>

@@ -401,6 +401,13 @@ p{margin:0}
 .choice--wide>span>.ic{display:none}
 .pay-list .choice--wide>span{grid-template-columns:auto 1fr;grid-template-areas:"ic t" "ic s"}
 .pay-list .choice--wide>span>.ic{display:block}
+/* Opción única: ya está elegida y no hay nada que pulsar. Se ve como dato, no
+   como botón: fondo neutro, sin borde de selección y la marca «Única opción». */
+.choice--only{grid-column:1/-1;cursor:default}
+.choice--only>span,.choice--only input:checked+span,.pay-list .choice--only>span,.pay-list .choice--only input:checked+span{grid-template-columns:auto 1fr auto;grid-template-areas:"ic t o" "ic s o";background:var(--c-surface);border-color:transparent;box-shadow:none;min-height:0}
+.choice--only>span>.ic{color:var(--c-muted)}
+.choice__only{grid-area:o;display:inline-flex;align-items:center;gap:4px;font-style:normal;font-size:12.5px;color:var(--c-muted)}
+.choice__only .ic{width:15px;height:15px;color:var(--c-primary)}
 .fields{display:grid;gap:12px}
 @media (min-width:600px){.fields{grid-template-columns:1fr 1fr}.field--wide{grid-column:1/-1}}
 .field{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600}
