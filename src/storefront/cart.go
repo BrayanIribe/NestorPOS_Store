@@ -265,6 +265,20 @@ func (s *Server) CartPage(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, pd, "page:cart", http.StatusOK)
 }
 
+// CartPanel — el panel lateral del carrito (fragmento HTML, sin la página).
+func (s *Server) CartPanel(w http.ResponseWriter, r *http.Request) {
+	pd, cat, _ := s.base(w, r)
+	c := readCart(r, s.Cfg.SecretKey)
+	cv, changed := buildCartView(cat, pd.Cfg, c)
+	if changed {
+		c.write(w, s.Cfg.SecretKey, s.secure())
+	}
+	pd.CartView = cv
+	pd.Cart.Count = cv.Count
+	w.Header().Set("X-Robots-Tag", "noindex")
+	s.render(w, r, pd, "cart:panel", http.StatusOK)
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")

@@ -28,6 +28,7 @@ func (s *Server) Routes(r *mux.Router) {
 	r.HandleFunc("/p/{slug}", h(s.Product)).Methods("GET", "HEAD")
 	r.HandleFunc("/carrito", h(s.CartPage)).Methods("GET")
 	r.HandleFunc("/carrito/agregar", h(s.CartAdd)).Methods("POST")
+	r.HandleFunc("/carrito/panel", h(s.CartPanel)).Methods("GET")
 	r.HandleFunc("/carrito/actualizar", h(s.CartUpdate)).Methods("POST")
 	r.HandleFunc("/checkout", h(s.CheckoutPage)).Methods("GET")
 	r.HandleFunc("/checkout", h(s.CheckoutSubmit)).Methods("POST")

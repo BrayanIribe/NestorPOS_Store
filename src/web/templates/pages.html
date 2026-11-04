@@ -81,6 +81,34 @@
 </div>
 {{template "foot" .}}{{end}}
 
+{{/* Panel lateral del carrito (lo pide store.js a /carrito/panel). Misma lógica que
+   la página /carrito; las cantidades se cambian aquí sin recargar. */}}
+{{define "cart:panel"}}{{$cv := .CartView}}
+<div class="cartdrawer__head"><h2>Mi carrito{{if $cv.Count}} <span class="muted">({{$cv.Count}})</span>{{end}}</h2><button class="icon-btn" type="button" data-cart-close aria-label="Cerrar carrito">{{icon "x"}}</button></div>
+{{range $cv.Warnings}}<p class="notice notice--warn">{{icon "info"}}<span>{{.}}</span></p>{{end}}
+{{if $cv.Lines}}
+<div class="cartdrawer__lines">
+{{range $cv.Lines}}<div class="cline" data-uuid="{{.P.UUID}}">
+<a class="cline__img" href="{{.P.URL}}">{{template "pimg" .P}}</a>
+<div class="cline__info"><a class="cline__name" href="{{.P.URL}}">{{.P.Name}}</a>
+<p class="muted small">{{money .P.PriceCents}}{{if .P.IsBulk}} / {{.P.UnitLabel}}{{else}} c/u{{end}}{{if .P.CompareCents}} <s>{{money .P.CompareCents}}</s>{{end}}</p>
+<div class="cline__row"><form class="cline__qty" action="/carrito/actualizar" method="post" data-panel-line><input type="hidden" name="u" value="{{.P.UUID}}"><div class="qty qty--sm"><button type="button" data-step="-1" aria-label="Menos">{{icon "minus"}}</button><input name="q" value="{{.QtyInput}}" inputmode="{{if .P.IsBulk}}decimal{{else}}numeric{{end}}" autocomplete="off" aria-label="Cantidad"{{if .P.IsBulk}} data-bulk{{end}}><button type="button" data-step="1" aria-label="Más">{{icon "plus"}}</button></div></form>
+<strong class="cline__total">{{money .LineCents}}</strong>
+<form action="/carrito/actualizar" method="post" data-panel-line><input type="hidden" name="u" value="{{.P.UUID}}"><input type="hidden" name="remove" value="1"><button class="icon-btn cline__rm" type="submit" aria-label="Quitar {{.P.Name}}">{{icon "trash"}}</button></form></div>
+</div></div>{{end}}
+</div>
+<div class="cartdrawer__foot">
+<div class="summary__row summary__total"><span>Subtotal</span><strong>{{money $cv.SubtotalCents}}</strong></div>
+{{if $cv.RemainingForFree}}<p class="notice notice--info">{{icon "truck"}}<span>Te faltan <strong>{{money $cv.RemainingForFree}}</strong> para el envío gratis.</span></p>{{end}}
+{{if $cv.BelowMin}}<p class="notice notice--warn">{{icon "info"}}<span>El pedido mínimo es de {{money $cv.MinOrderCents}}.</span></p>{{end}}
+<p class="muted small">Precios con impuestos incluidos. El envío se calcula al confirmar.</p>
+{{if not $cv.BelowMin}}<a class="btn btn--primary btn--block btn--lg" href="/checkout">{{icon "lock"}}<span>Ir a pagar</span></a>{{end}}
+<div class="cartdrawer__links"><a class="btn btn--ghost btn--block" href="/carrito">Ver carrito</a><button class="btn btn--ghost btn--block" type="button" data-cart-close>Seguir comprando</button></div>
+</div>
+{{else}}
+<div class="cartdrawer__empty">{{icon "cart"}}<p>Tu carrito está vacío.</p><button class="btn btn--primary" type="button" data-cart-close>Seguir comprando</button></div>
+{{end}}{{end}}
+
 {{define "page:cart"}}{{template "head" .}}{{$cv := .CartView}}
 <div class="wrap page page--narrow">
 <h1 class="page__title">Mi carrito</h1>

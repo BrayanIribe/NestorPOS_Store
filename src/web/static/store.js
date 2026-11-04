@@ -276,7 +276,8 @@
       .then(function (d) {
         if (!d.ok) { showToast('<span>' + esc(d.message || 'No se pudo agregar') + '</span>'); return; }
         setCount(d.count);
-        showToast((d.image ? '<img src="' + esc(d.image) + '" alt="">' : '') + '<span>' + esc(d.message) + '</span><a href="/carrito">Ver carrito</a>');
+        var u = form.querySelector('[name=u]');
+        openCart(u ? u.value : '');
         if (btn && btn.classList.contains('round-add')) {
           btn.classList.add('is-done');
           setTimeout(function () { btn.classList.remove('is-done'); }, 1200);
@@ -285,6 +286,72 @@
       .catch(function () { form.submit(); })
       .then(function () { if (btn) btn.disabled = false; });
   });
+
+  // ---- Panel lateral del carrito ----
+  // Se abre al agregar un producto y con el ícono del carrito. El servidor manda el
+  // panel ya armado (/carrito/panel: misma lógica que /carrito); aquí sólo se pinta
+  // y se cambian cantidades sin recargar. Sin JS, todo sigue yendo a /carrito.
+  var drawer = $('#cartdrawer'), panel = drawer && $('[data-cart-panel]', drawer), lastFocus = null;
+  function loadPanel(highlight) {
+    return fetch('/carrito/panel', { cache: 'no-store', headers: { 'X-Requested-With': 'fetch' } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (html) {
+        panel.innerHTML = html;
+        if (highlight) {
+          $$('.cline', panel).forEach(function (row) {
+            if (row.getAttribute('data-uuid') === highlight) { row.classList.add('is-new'); row.scrollIntoView({ block: 'nearest' }); }
+          });
+        }
+      });
+  }
+  function openCart(highlight) {
+    if (!drawer) { location.href = '/carrito'; return; }
+    loadPanel(highlight).then(function () {
+      if (drawer.hidden) {
+        lastFocus = document.activeElement;
+        drawer.hidden = false;
+        document.body.classList.add('cart-open');
+        requestAnimationFrame(function () { drawer.classList.add('is-open'); panel.focus(); });
+      }
+    }).catch(function () { location.href = '/carrito'; });
+  }
+  function closeCart() {
+    if (!drawer || drawer.hidden) return;
+    drawer.classList.remove('is-open');
+    document.body.classList.remove('cart-open');
+    setTimeout(function () { drawer.hidden = true; }, 220);
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  if (drawer) {
+    document.addEventListener('click', function (e) {
+      var link = e.target.closest('a.cart-link');
+      if (link && !e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); openCart(''); return; }
+      if (e.target.closest('[data-cart-close]')) closeCart();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeCart(); });
+    // Cambiar cantidad o quitar dentro del panel: se guarda y se vuelve a pintar.
+    var qtyTimer = null;
+    var sendLine = function (form) {
+      panel.classList.add('is-busy');
+      fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), headers: { Accept: 'application/json', 'X-Requested-With': 'fetch' } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d && d.ok) setCount(d.count); return loadPanel(''); })
+        .catch(function () { location.href = '/carrito'; })
+        .then(function () { panel.classList.remove('is-busy'); });
+    };
+    panel.addEventListener('change', function (e) {
+      var form = e.target.closest('form[data-panel-line]');
+      if (!form) return;
+      clearTimeout(qtyTimer);
+      qtyTimer = setTimeout(function () { sendLine(form); }, e.target.matches('input[name=q]') ? 350 : 0);
+    });
+    panel.addEventListener('submit', function (e) {
+      var form = e.target.closest('form[data-panel-line]');
+      if (!form) return;
+      e.preventDefault();
+      sendLine(form);
+    });
+  }
 
   // ---- Vista previa del editor: la navegación dentro del iframe sigue mostrando el
   // BORRADOR (sin esto, un clic en un departamento mostraría lo publicado). ----

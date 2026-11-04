@@ -184,7 +184,7 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, pd *PageData, pa
 	h.Set("Content-Type", "text/html; charset=utf-8")
 	// La página es cacheable por un CDN mientras el visitante no tenga carrito (el
 	// contador del carrito va en el HTML). Con carrito o en vista previa, privada.
-	if pd.Preview || pd.Cart.Count > 0 || status != http.StatusOK || r.Method != http.MethodGet {
+	if pd.Preview || pd.Cart.Count > 0 || status != http.StatusOK || r.Method != http.MethodGet || strings.HasPrefix(page, "cart:") {
 		h.Set("Cache-Control", "private, no-cache")
 	} else {
 		h.Set("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=600")
