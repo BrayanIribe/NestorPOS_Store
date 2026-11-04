@@ -74,6 +74,9 @@ func NewClient(id *Identity) *Client {
 // misma tienda, o la revocaron). No se reintenta: hay que volver a activar.
 var ErrUnauthorized = errors.New("nfact rechazó la credencial de la instancia")
 
+// ErrStoreDeleted — la tienda se eliminó en nfact (410): la instancia se apaga.
+var ErrStoreDeleted = errors.New("la tienda fue eliminada en nfact")
+
 type envelope struct {
 	OK      bool            `json:"ok"`
 	Message string          `json:"message"`
@@ -105,6 +108,9 @@ func (c *Client) do(method, path string, body any, out any) error {
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 64<<20))
 	var env envelope
 	_ = json.Unmarshal(raw, &env)
+	if res.StatusCode == http.StatusGone && c.Token != "" {
+		return ErrStoreDeleted
+	}
 	if res.StatusCode == http.StatusUnauthorized && c.Token != "" {
 		return ErrUnauthorized
 	}

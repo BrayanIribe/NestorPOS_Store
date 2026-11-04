@@ -30,6 +30,7 @@ type Syncer struct {
 	Client     *Client
 	StoreID    uint
 	Invalidate func() // olvida la caché del resolver tras un cambio
+	OnDeleted  func() // la tienda se eliminó en nfact: la instancia se apaga
 
 	mu       sync.Mutex
 	lastErr  string
@@ -100,6 +101,10 @@ func (s *Syncer) Once() {
 		s.lastErr = err.Error()
 		if errors.Is(err, ErrUnauthorized) {
 			log.Printf("[nfact] la credencial ya no sirve: otra instancia se activó para esta tienda")
+		}
+		if errors.Is(err, ErrStoreDeleted) && s.OnDeleted != nil {
+			// Fuera del candado: OnDeleted detiene este mismo Syncer.
+			go s.OnDeleted()
 		}
 		return
 	}

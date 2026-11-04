@@ -3,9 +3,13 @@ package main
 import (
 	"context"
 	"errors"
+	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"nestorpos_store/src/config"
 	"nestorpos_store/src/media"
@@ -24,6 +28,37 @@ type instance struct {
 
 	mu     sync.RWMutex
 	syncer *nfact.Syncer
+	stop   context.CancelFunc // detiene la consulta del registro
+}
+
+// deletedMarker — existe si la tienda de esta instancia se eliminó en nfact:
+// sobrevive reinicios y apaga el sitio hasta que se active otra tienda.
+func (in *instance) deletedMarker() string {
+	return filepath.Join(filepath.Dir(in.cfg.InstanceFile), "tienda-eliminada")
+}
+
+func (in *instance) deleted() bool {
+	_, err := os.Stat(in.deletedMarker())
+	return err == nil
+}
+
+// onDeleted — nfact dijo que la tienda se eliminó: se detiene la consulta, se
+// borra la credencial (ya no sirve) y queda la marca. Los datos locales se quedan.
+func (in *instance) onDeleted() {
+	in.mu.Lock()
+	if in.stop != nil {
+		in.stop()
+	}
+	in.syncer, in.stop = nil, nil
+	in.mu.Unlock()
+	_ = os.WriteFile(in.deletedMarker(), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600)
+	_ = os.Remove(in.cfg.InstanceFile)
+	models.DB().Model(&models.Tenant{}).Where("nfact_store_id > 0").
+		Updates(map[string]any{"status": models.TenantSuspended, "status_reason": "Tienda eliminada", "nfact_store_id": 0})
+	if in.invalidate != nil {
+		in.invalidate()
+	}
+	log.Printf("[nfact] la tienda fue ELIMINADA en nfact: el sitio queda apagado. Para usar esta instancia con otra tienda abre /instalar")
 }
 
 func (in *instance) activated() bool {
@@ -39,8 +74,10 @@ func (in *instance) start(id *nfact.Identity) {
 	if in.syncer != nil {
 		return
 	}
-	in.syncer = &nfact.Syncer{Client: nfact.NewClient(id), StoreID: id.StoreID, Invalidate: in.invalidate}
-	go in.syncer.Run(in.ctx, in.cfg.SyncEvery)
+	ctx, stop := context.WithCancel(in.ctx)
+	in.syncer = &nfact.Syncer{Client: nfact.NewClient(id), StoreID: id.StoreID, Invalidate: in.invalidate, OnDeleted: in.onDeleted}
+	in.stop = stop
+	go in.syncer.Run(ctx, in.cfg.SyncEvery)
 }
 
 // adopt guarda la identidad recién obtenida y arranca la réplica desde cero.
@@ -48,6 +85,7 @@ func (in *instance) adopt(id *nfact.Identity) error {
 	if err := id.Save(in.cfg.InstanceFile); err != nil {
 		return err
 	}
+	_ = os.Remove(in.deletedMarker()) // otra tienda: el sitio vuelve a encender
 	// Si la carpeta traía otra tienda, deja de ser «la tienda de la instancia». La
 	// misma tienda reactivada (instancia reinstalada) conserva sus datos.
 	models.DB().Model(&models.Tenant{}).Where("nfact_store_id <> ?", id.StoreID).Update("nfact_store_id", 0)
@@ -141,6 +179,15 @@ func setupGate(in *instance, wz *setup.Wizard, shop http.Handler) http.Handler {
 			return
 		}
 		always := strings.HasPrefix(p, "/static/") || p == "/healthz" || p == "/api/v1/system/status"
+		// Tienda eliminada en nfact: todo apagado; el asistente sólo en /instalar.
+		if !always && !in.activated() && in.deleted() {
+			if p == "/instalar" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+				wz.Page(w, r)
+				return
+			}
+			unavailable(w)
+			return
+		}
 		if always || (in.activated() && (!in.needsAdmin() || p == "/admin" || strings.HasPrefix(p, "/admin/"))) {
 			shop.ServeHTTP(w, r)
 			return
@@ -151,4 +198,13 @@ func setupGate(in *instance, wz *setup.Wizard, shop http.Handler) http.Handler {
 		}
 		wz.Page(w, r)
 	})
+}
+
+// unavailable — la página de una tienda eliminada.
+func unavailable(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex")
+	w.WriteHeader(http.StatusGone)
+	_, _ = w.Write([]byte(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Tienda no disponible</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6fa;color:#1b2230;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:24px}main{max-width:420px;text-align:center}h1{font-size:22px;margin:0 0 8px}p{color:#5b6475;margin:0}</style></head><body><main><h1>Esta tienda ya no está disponible</h1><p>La tienda en línea que buscas fue dada de baja.</p></main></body></html>`))
 }
