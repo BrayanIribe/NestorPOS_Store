@@ -93,7 +93,10 @@ func load() *Config {
 		InvoicePortalBase: strings.TrimRight(env("STORE_INVOICE_PORTAL_BASE", "https://facturacion.nestor-pos.mx"), "/"),
 	}
 	c.InstanceFile = env("STORE_INSTANCE_FILE", "data/instancia.json")
-	c.NfactURL = strings.TrimRight(env("STORE_NFACT_URL", "https://pos-api.tecpyme.mx"), "/")
+	// Por omisión el nfact LOCAL (desarrollo, puerto de Fact). En producción el
+	// instalador escribe STORE_NFACT_URL=https://pos-api.tecpyme.mx; si faltara,
+	// la instancia no se conecta a nada (falla cerrada), nunca a otro servidor.
+	c.NfactURL = strings.TrimRight(env("STORE_NFACT_URL", "http://localhost:8530"), "/")
 	c.ActivationCode = env("STORE_ACTIVATION_CODE", "")
 	c.SyncEvery = 30 * time.Second
 	if d, err := time.ParseDuration(env("STORE_SYNC_EVERY", "30s")); err == nil && d >= 5*time.Second {

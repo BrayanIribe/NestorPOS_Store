@@ -47,7 +47,7 @@ var build = "dev"
 
 func main() {
 	activar := flag.String("activar", "", "canjea un código de activación (NST-XXXX-XXXX) por la credencial de esta instancia y sale")
-	nfactURL := flag.String("nfact", "", "URL de nfact para -activar (p. ej. http://127.0.0.1:8530)")
+	nfactURL := flag.String("nfact", "", "URL de nfact para -activar (p. ej. http://localhost:8530)")
 	urlBase := flag.String("url-base", "", "URL donde nfact puede alcanzar esta instancia (por omisión http://127.0.0.1:<puerto>)")
 	port := flag.String("port", "", "puerto HTTP (sobrescribe STORE_PORT)")
 	flag.Parse()

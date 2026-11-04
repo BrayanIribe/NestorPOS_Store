@@ -38,7 +38,7 @@ ncfdi ──▶ nfact (fuente de verdad, MySQL)
 
 ## En local
 
-Con nfact corriendo en `127.0.0.1:8530` y la tienda creada en `/admin/tiendas`:
+Con nfact corriendo en `localhost:8530` (la dirección que el asistente propone por omisión) y la tienda creada en `/admin/tiendas`:
 
 ```bash
 cp .env.example .env
