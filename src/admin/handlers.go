@@ -21,6 +21,7 @@ import (
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/theme"
+	"nestorpos_store/src/web"
 )
 
 //go:embed templates/*.html
@@ -30,6 +31,7 @@ var funcs = template.FuncMap{
 	"roleLabel": RoleLabel,
 	"can":       Can,
 	"add":       func(a, b int) int { return a + b },
+	"v":         web.Version, // versión de los estáticos: la caché del navegador se renueva en cada publicación
 	"dict": func(kv ...any) map[string]any {
 		m := map[string]any{}
 		for i := 0; i+1 < len(kv); i += 2 {

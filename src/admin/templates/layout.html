@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>{{.Title}} · {{if .Tenant}}{{.Tenant.Name}}{{else}}Nestor Store{{end}}</title>
-<link rel="stylesheet" href="/static/admin/admin.css">
+<link rel="stylesheet" href="/static/admin/admin.css?v={{v}}">
 </head>
 <body class="{{if .NoLayout}}solo{{else}}app{{end}}">
 {{if .NoLayout}}
