@@ -63,6 +63,8 @@ var (
 	tOfertas       = page("ofertas", "catalogo")
 	tOferta        = page("oferta", "catalogo")
 	tImportar      = page("importar", "catalogo")
+	tPedidos       = page("pedidos")
+	tPedido        = page("pedido")
 )
 
 // Handler — el gestor. VerifyAccess pregunta a nfact por un código de acceso
@@ -174,7 +176,11 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/catalogo/{id:[0-9]+}/fotos", h.need(SecCatalogo, h.fotosSubir)).Methods("POST")
 	a.HandleFunc("/catalogo/{id:[0-9]+}/fotos/{foto:[0-9]+}", h.need(SecCatalogo, h.fotoAccion)).Methods("POST")
 
-	for sec, titulo := range map[string]string{SecPedidos: "Pedidos", SecPagos: "Pagos", SecApariencia: "Apariencia"} {
+	a.HandleFunc("/pedidos", h.need(SecPedidos, h.pedidos)).Methods("GET")
+	a.HandleFunc("/pedidos/{id:[0-9]+}", h.need(SecPedidos, h.pedidoVer)).Methods("GET")
+	a.HandleFunc("/pedidos/{id:[0-9]+}", h.need(SecPedidos, h.pedidoAccion)).Methods("POST")
+
+	for sec, titulo := range map[string]string{SecPagos: "Pagos", SecApariencia: "Apariencia"} {
 		sec, titulo := sec, titulo
 		a.HandleFunc("/"+sec, h.need(sec, func(w http.ResponseWriter, r *http.Request) {
 			render(w, tPronto, h.base(r, titulo, sec))

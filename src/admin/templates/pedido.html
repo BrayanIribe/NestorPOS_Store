@@ -1,0 +1,58 @@
+{{define "content"}}
+{{$o := index .Data "o"}}{{$csrf := .CSRF}}
+<p class="muted small"><a href="/admin/pedidos">Pedidos</a> › {{$o.Number}} · {{$o.When}}</p>
+<div class="row2 top">
+  <div class="stack">
+    <div class="card stack">
+      <div class="ptags"><span class="tag ost-{{$o.Status}}">{{$o.StatusLabel}}</span><span class="tag pst-{{$o.PaymentStatus}}">{{$o.PayLabel}}</span>{{if index .Data "enCaja"}}<span class="tag blue">En la caja{{with $o.TicketFolio}} · ticket {{.}}{{end}}</span>{{end}}</div>
+      {{with $o.StatusNote}}<p class="small">Nota: {{.}}</p>{{end}}
+      <div class="inline wrap">
+      {{range index .Data "acciones"}}
+        <form method="post" action="/admin/pedidos/{{$o.ID}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="{{.Key}}"><button class="btn small {{.Class}}">{{.Label}}</button></form>
+      {{end}}
+      </div>
+      {{if index .Data "cancelable"}}
+      <details><summary class="danger small">Cancelar pedido</summary>
+        <form method="post" action="/admin/pedidos/{{$o.ID}}" class="stack">
+          <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="cancelar">
+          <label>Motivo (lo ve el comprador)<input name="motivo" maxlength="200" placeholder="Ej. sin existencia"></label>
+          {{if eq $o.PaymentStatus "paid"}}<p class="alert warn small">Este pedido ya está pagado: el reembolso se hace aparte, en la pasarela o por transferencia.</p>{{end}}
+          {{if index $.Data "enCaja"}}<p class="alert warn small">El pedido ya está en Nestor POS: cancélalo también en la caja.</p>{{end}}
+          <button class="btn small danger">Sí, cancelar</button>
+        </form>
+      </details>
+      {{end}}
+    </div>
+    <div class="card">
+      <h2>Productos</h2>
+      <div class="plist">
+      {{range index .Data "items"}}
+        <div class="prow irow2"><span class="pinfo"><b>{{.Name}}</b><small>{{.Qty}} × {{.Unit}}{{with .Code}} · {{.}}{{end}}</small></span><span class="pprice">{{.Total}}</span></div>
+      {{end}}
+      </div>
+      <table class="totals">
+        <tr><td>Subtotal</td><td>{{index .Data "subtotal"}}</td></tr>
+        <tr><td>Envío</td><td>{{index .Data "envio"}}</td></tr>
+        <tr><td><b>Total</b></td><td><b>{{$o.Total}}</b></td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="stack">
+    <div class="card stack small">
+      <h2>Cliente</h2>
+      <p><b>{{$o.CustomerName}}</b><br>{{with $o.CustomerPhone}}{{.}}<br>{{end}}{{with $o.CustomerEmail}}{{.}}{{end}}</p>
+      <h2>Entrega</h2>
+      {{if eq $o.DeliveryMethod "delivery"}}<p>A domicilio<br>{{$o.AddrStreet}}, {{$o.AddrColony}}<br>{{$o.AddrZip}} {{$o.AddrCity}}{{with $o.AddrRefs}}<br>Referencias: {{.}}{{end}}</p>
+      {{else}}<p>Recoger{{with $o.PickupName}}: {{.}}{{end}}</p>{{end}}
+      <h2>Pago</h2>
+      <p>{{$o.MethodLabel}}{{with $o.PaymentRef}}<br>Referencia: {{.}}{{end}}</p>
+      {{if $o.InvoiceRequested}}<h2>Factura</h2><p>Pide factura{{with $o.InvoiceRFC}} · RFC {{.}}{{end}}</p>{{end}}
+      {{with $o.Notes}}<h2>Notas del comprador</h2><p>{{.}}</p>{{end}}
+    </div>
+    <div class="card small">
+      <h2>Historial</h2>
+      <ul class="timeline">{{range index .Data "eventos"}}<li><span class="muted">{{.When}}</span> {{.Text}}</li>{{end}}</ul>
+    </div>
+  </div>
+</div>
+{{end}}
