@@ -111,8 +111,32 @@
       st.tx = (st.W - st.nw * st.s) / 2; st.ty = (st.H - st.nh * st.s) / 2;
       paint();
     }
+    // El texto de la diapositiva encima de la imagen, como lo pinta la tienda
+    // (.slide__cap): sólo si hay título, subtítulo o botón.
+    function caption() {
+      var cap = $('[data-ed-cap]'), hint = $('[data-ed-caphint]');
+      var title = $('[name="titulo"]').value.trim(), sub = $('[name="subtitulo"]').value.trim(), cta = $('[name="boton"]').value.trim();
+      var on = !!(title || sub || cta);
+      cap.hidden = !on; hint.hidden = !on;
+      cap.replaceChildren();
+      if (!on) return;
+      if (title) { var t = document.createElement('strong'); t.textContent = title; cap.appendChild(t); }
+      if (sub) { var s = document.createElement('span'); s.textContent = sub; cap.appendChild(s); }
+      if (cta) {
+        var em = document.createElement('em'); em.textContent = cta;
+        if (/^#[0-9a-f]{3,6}$/i.test(form.dataset.accent || '')) { em.style.background = form.dataset.accent; em.style.color = ink(form.dataset.accent); }
+        cap.appendChild(em);
+      }
+    }
+    // Texto legible sobre el color (como inkFor de la tienda).
+    function ink(hex) {
+      var h = hex.replace('#', ''); if (h.length === 3) h = h.replace(/./g, '$&$&');
+      var r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 160 ? '#111827' : '#ffffff';
+    }
     function open(k, url, file, cropStr, keep) {
       st = { k: k, file: file, url: url, keep: keep };
+      caption();
       ed.hidden = false;
       document.body.classList.add('modal-open');
       edImg.onload = function () {

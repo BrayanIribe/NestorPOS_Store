@@ -240,7 +240,11 @@ body.modal-open{overflow:hidden}
   background:#fff;outline:1px solid #d6dae3}
 .imged__frame:active{cursor:grabbing}
 .imged__frame img{position:absolute;max-width:none;pointer-events:none}
-.imged__safe{position:absolute;left:4%;right:40%;bottom:6%;height:30%;border:1.5px dashed rgba(255,255,255,.9);outline:1.5px dashed rgba(0,0,0,.35);border-radius:6px;pointer-events:none}
+/* Igual que .slide__cap de la tienda (store.css): franja inferior con degradado. */
+.imged__cap{position:absolute;left:0;right:0;bottom:0;padding:2.2% 2.4%;display:flex;flex-direction:column;align-items:flex-start;gap:6px;color:#fff;
+  background:linear-gradient(transparent,rgba(0,0,0,.55));pointer-events:none;font-size:clamp(11px,1.4vw,15px)}
+.imged__cap strong{font-size:1.5em}
+.imged__cap em{font-style:normal;font-weight:700;background:var(--brand,#4f46e5);color:#fff;border-radius:999px;padding:6px 14px}
 .imged__tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .imged__zoom{flex:1 1 220px;flex-direction:row!important;align-items:center;gap:10px!important}
 .imged__zoom input{flex:1}

@@ -28,7 +28,7 @@
 </div>
 {{end}}
 
-<form method="post" action="/admin/apariencia/carrusel" enctype="multipart/form-data" class="card stack ratio-{{index .Data "alto"}}" data-slide-form data-ratio="{{index .Data "ratio"}}"{{if $ed}} data-orig-src="{{or $ed.OrigURL $ed.URL}}" data-crop="{{$ed.Crop}}" data-mob-src="{{$ed.MobileURL}}"{{end}}>
+<form method="post" action="/admin/apariencia/carrusel" enctype="multipart/form-data" class="card stack ratio-{{index .Data "alto"}}" data-slide-form data-ratio="{{index .Data "ratio"}}" data-accent="{{index .Data "accent"}}"{{if $ed}} data-orig-src="{{or $ed.OrigURL $ed.URL}}" data-crop="{{$ed.Crop}}" data-mob-src="{{$ed.MobileURL}}"{{end}}>
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">
   {{if $ed}}<input type="hidden" name="i" value="{{$ed.I}}">{{end}}
   <h2>{{if $ed}}Editar diapositiva{{else}}Agregar diapositiva{{end}}</h2>
@@ -73,7 +73,7 @@
   <div class="imged" hidden data-editor role="dialog" aria-modal="true" aria-labelledby="imged-title">
     <div class="imged__box">
       <div class="imged__head"><b id="imged-title">Acomoda la imagen en el cuadro</b><small class="muted" data-ed-hint>Arrastra para moverla; usa el zoom para acercarla o alejarla.</small></div>
-      <div class="imged__frame" data-ed-frame><img alt="" draggable="false" data-ed-img><span class="imged__safe" aria-hidden="true"></span></div>
+      <div class="imged__frame" data-ed-frame><img alt="" draggable="false" data-ed-img><span class="imged__cap" aria-hidden="true" data-ed-cap hidden></span></div>
       <div class="imged__tools">
         <label class="imged__zoom">Zoom<input type="range" min="0" max="1000" value="0" data-ed-zoom></label>
         <button type="button" class="btn small" data-ed-fit="cover">Llenar el cuadro</button>
@@ -81,7 +81,7 @@
         <button type="button" class="btn small" data-ed-center>Centrar</button>
         <label class="imged__bg">Relleno<input type="color" value="#ffffff" data-ed-bg></label>
       </div>
-      <p class="small muted">La línea punteada marca la zona segura: abajo a la izquierda va el título si lo escribes.</p>
+      <p class="small muted" data-ed-caphint hidden>El título y el botón que escribiste se ven abajo, encima de la imagen, igual que en tu tienda: acomódala para que no tapen nada importante.</p>
       <div class="imged__foot"><button type="button" class="btn small" data-ed-cancel>Cancelar</button><button type="button" class="btn primary" data-ed-apply>Aplicar</button></div>
     </div>
   </div>

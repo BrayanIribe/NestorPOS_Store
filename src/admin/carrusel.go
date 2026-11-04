@@ -103,6 +103,11 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 	hero := h.heroSection(cfg)
 	v.Data["slides"], v.Data["tipos"], v.Data["max"] = rows, slideKinds, maxSlides
 	v.Data["focos"] = slideFocus
+	// Colores reales de la tienda para la vista previa del texto (botón = secundario).
+	if h.Themes != nil {
+		tk := theme.Effective(h.Themes.Get(cfg.Theme), cfg, v.Tenant.BrandPrimary, v.Tenant.BrandSecondary)
+		v.Data["accent"] = tk.Accent
+	}
 	// Proporción real del cuadro según el alto elegido (store.css: .hero--sm/md/lg .slide).
 	alto := setting(hero, "height", "md")
 	v.Data["ratio"] = map[string]string{"sm": "16 / 5", "md": "16 / 6", "lg": "16 / 7"}[alto]
