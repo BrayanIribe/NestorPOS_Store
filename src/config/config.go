@@ -34,15 +34,11 @@ type Config struct {
 	// vacío detrás del proxy de producción).
 	PublicPort string
 
-	// IngestBaseURL es la URL que el POS registra como `ip_address` del sistema
-	// conectado. Es fija e independiente del slug: si el comercio cambia el nombre
-	// de su tienda, el POS no tiene que re-registrarse. La api key identifica al
-	// tenant.
-	IngestBaseURL string
-
-	// InternalSecret autentica a Fact (plano de control) contra /internal/v1/*.
-	InternalSecret   string
-	InternalAllowIPs []string
+	// InstanceFile guarda la identidad de esta instancia ante nfact (URL, credencial
+	// e id de la tienda). Se escribe al activar (nstore -activar) con permisos 0600.
+	InstanceFile string
+	// SyncEvery: cada cuánto se pregunta a nfact si hay cambios.
+	SyncEvery time.Duration
 	// TrustProxy: tomar la IP del cliente de X-Forwarded-For (sólo detrás del proxy de
 	// producción; sin proxy delante permitiría falsificar la IP).
 	TrustProxy bool
@@ -86,17 +82,15 @@ func load() *Config {
 		BaseDomain:        strings.ToLower(env("STORE_BASE_DOMAIN", "localhost")),
 		PublicScheme:      env("STORE_PUBLIC_SCHEME", "http"),
 		PublicPort:        envKeepEmpty("STORE_PUBLIC_PORT", ":8640"),
-		InternalSecret:    env("STORE_INTERNAL_SECRET", ""),
 		TrustProxy:        env("STORE_TRUST_PROXY", "0") == "1",
 		MediaDir:          env("STORE_MEDIA_DIR", "media"),
 		DevTenant:         env("STORE_DEV_TENANT", ""),
 		InvoicePortalBase: strings.TrimRight(env("STORE_INVOICE_PORTAL_BASE", "https://facturacion.nestor-pos.mx"), "/"),
 	}
-	c.IngestBaseURL = strings.TrimRight(env("STORE_INGEST_BASE_URL", fmt.Sprintf("%s://ingest.%s%s", c.PublicScheme, c.BaseDomain, c.PublicPort)), "/")
-	for _, ip := range strings.Split(env("STORE_INTERNAL_ALLOW_IPS", ""), ",") {
-		if ip = strings.TrimSpace(ip); ip != "" {
-			c.InternalAllowIPs = append(c.InternalAllowIPs, ip)
-		}
+	c.InstanceFile = env("STORE_INSTANCE_FILE", "data/instancia.json")
+	c.SyncEvery = 30 * time.Second
+	if d, err := time.ParseDuration(env("STORE_SYNC_EVERY", "30s")); err == nil && d >= 5*time.Second {
+		c.SyncEvery = d
 	}
 
 	secret := env("STORE_SECRET_KEY", "")
@@ -109,9 +103,6 @@ func load() *Config {
 	sum := sha256.Sum256([]byte(secret))
 	c.SecretKey = sum[:]
 
-	if c.InternalSecret == "" {
-		log.Println("[config] STORE_INTERNAL_SECRET vacío: la API interna (Fact) queda DESHABILITADA")
-	}
 
 	tz := env("STORE_TZ", "America/Mexico_City")
 	loc, err := time.LoadLocation(tz)

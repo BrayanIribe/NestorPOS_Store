@@ -49,7 +49,7 @@ func (r *Resolver) SlugFromHost(host string) string {
 	return slug
 }
 
-// ByHost: nil si el host no es de ninguna tienda (p. ej. ingest.<base>).
+// ByHost: la tienda del host; en una instancia, la única tienda si el host no dice nada.
 func (r *Resolver) ByHost(host string) *models.Tenant {
 	host = httpx.HostOnly(host)
 	key := "h:" + host
@@ -66,6 +66,14 @@ func (r *Resolver) ByHost(host string) *models.Tenant {
 			t = found
 		} else if found, err := models.FindTenantByDomain(host); err == nil {
 			t = found
+		}
+	}
+	// Una instancia sirve UNA tienda: cualquier host que no resolvió arriba
+	// (localhost:8641, la IP del nodo, un dominio aún no registrado) es ella.
+	if t == nil {
+		var single models.Tenant
+		if err := models.DB().Where("nfact_store_id > 0").Order("id").First(&single).Error; err == nil {
+			t = &single
 		}
 	}
 	if t != nil {

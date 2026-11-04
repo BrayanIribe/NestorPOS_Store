@@ -5,7 +5,6 @@ import (
 	"html/template"
 	"io"
 	"io/fs"
-	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -13,7 +12,6 @@ import (
 	"github.com/gorilla/mux"
 
 	"nestorpos_store/src/config"
-	"nestorpos_store/src/ingest"
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/secrets"
@@ -191,7 +189,6 @@ func (e *Editor) SaveDraft(w http.ResponseWriter, r *http.Request, t *models.Ten
 }
 
 func (e *Editor) Publish(w http.ResponseWriter, r *http.Request, t *models.Tenant) {
-	before := storecfg.ForTenant(t, false)
 	raw := t.ConfigDraft
 	if strings.TrimSpace(raw) == "" {
 		raw = storecfg.ForTenant(t, true).JSON()
@@ -206,19 +203,9 @@ func (e *Editor) Publish(w http.ResponseWriter, r *http.Request, t *models.Tenan
 	}
 	var fresh models.Tenant
 	db.First(&fresh, t.ID)
-	after := storecfg.ForTenant(&fresh, false)
-	// El nivel de precio y las ubicaciones surtibles cambian datos precalculados del
-	// catálogo; la huella por fila no se entera, así que se recalcula aquí.
-	if before.Catalog.PriceLevel != after.Catalog.PriceLevel {
-		if err := ingest.RecomputePrices(&fresh); err != nil {
-			log.Printf("[editor] %s: recalcular precios: %v", t.Slug, err)
-		}
-	}
-	if strings.Join(before.Catalog.StockKeys, ",") != strings.Join(after.Catalog.StockKeys, ",") {
-		if err := ingest.RecomputeAvailable(&fresh); err != nil {
-			log.Printf("[editor] %s: recalcular disponible: %v", t.Slug, err)
-		}
-	}
+	// Con datos de nfact el precio y la existencia llegan ya resueltos (un solo
+	// precio efectivo, una sola existencia): el nivel de precio y los almacenes
+	// del POS ya no recalculan nada aquí.
 	models.BumpContentRev(db, t.ID)
 	e.Resolver.Invalidate()
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "version": fresh.ConfigVersion, "published_at": now})

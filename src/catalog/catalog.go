@@ -15,7 +15,6 @@ import (
 
 	"gorm.io/gorm"
 
-	"nestorpos_store/src/ingest"
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/money"
@@ -85,8 +84,8 @@ func (c *Catalog) hiddenDepts() []string {
 // base: el filtro de "publicado".
 func (c *Catalog) base() *gorm.DB {
 	q := models.DB().Model(&models.Product{}).
-		Where("tenant_id = ? AND deleted = ? AND is_hidden = ? AND price_cents > 0 AND missing_snapshots < ?",
-			c.T.ID, false, false, ingest.MissingUnpublishAfter())
+		Where("tenant_id = ? AND deleted = ? AND is_hidden = ? AND price_cents > 0",
+			c.T.ID, false, false)
 	if hd := c.hiddenDepts(); len(hd) > 0 {
 		q = q.Where("department_uuid NOT IN ?", hd)
 	}
@@ -142,7 +141,7 @@ func (c *Catalog) view(p *models.Product) ProductView {
 		v.ImageLg = "/media/" + media.ProductImageRel(c.T.UUID, p.SyncUUID, p.ImageVersion, "lg")
 	}
 	list := [5]int64{p.Price0, p.Price1, p.Price2, p.Price3, p.Price4}
-	raw := ingest.RawForLevel(list, c.Cfg.Catalog.PriceLevel)
+	raw := money.RawForLevel(list, c.Cfg.Catalog.PriceLevel)
 	v.RawPrice = raw
 	v.PriceCents = money.UnitPriceCents(raw, c.Scale, p.MxIva, p.MxIeps, p.PricesIncludeTaxes)
 	if od, ok := c.offers[p.SyncUUID]; ok {

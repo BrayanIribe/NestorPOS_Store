@@ -14,8 +14,6 @@ import (
 	"nestorpos_store/src/config"
 	"nestorpos_store/src/editor"
 	"nestorpos_store/src/httpx"
-	"nestorpos_store/src/ingest"
-	"nestorpos_store/src/internalapi"
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/storefront"
 	"nestorpos_store/src/theme"
@@ -26,8 +24,9 @@ type Deps struct {
 	Themes   *theme.Registry
 	Media    *media.Store
 	Resolver *storefront.Resolver
-	Ingest   *ingest.Handlers
 	Static   fs.FS
+	Build    string
+	Status   func() map[string]any // estado de la réplica (nil si no hay)
 }
 
 func NewRouter(d Deps) http.Handler {
@@ -36,27 +35,22 @@ func NewRouter(d Deps) http.Handler {
 		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "time": time.Now().UTC()})
 	}).Methods("GET")
 
-	// Canal de sucursal (lo llama el POS). Vale en cualquier host: la api key
-	// identifica a la tienda; si el host es de una tienda, además deben coincidir.
-	b := r.PathPrefix("/api/v1/branch").Subrouter()
-	b.HandleFunc("/ping", d.Ingest.Auth(d.Ingest.Ping)).Methods("GET")
-	b.HandleFunc("/sync/inbox", d.Ingest.Auth(d.Ingest.Inbox)).Methods("POST")
-	b.HandleFunc("/receive-sync", d.Ingest.Auth(d.Ingest.ReceiveSync)).Methods("POST")
-	b.HandleFunc("/sync/product-image", d.Ingest.Auth(d.Ingest.ProductImage)).Methods("POST")
-	b.HandleFunc("/store/orders", d.Ingest.Auth(d.Ingest.PendingOrders)).Methods("GET")
-	b.HandleFunc("/store/orders/ack", d.Ingest.Auth(d.Ingest.AckOrders)).Methods("POST")
-	b.HandleFunc("/store/orders/status", d.Ingest.Auth(d.Ingest.OrderStatus)).Methods("POST")
-	// Cualquier otra ruta /api/v1/branch/* → 404 JSON (nunca HTML: el POS lo reporta
-	// como "página HTML de error" sin más detalle).
-	b.PathPrefix("/").HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		httpx.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
-	})
+	// Estado de la instancia: lo sondea nfact (salud y versión) con la misma forma
+	// que el /api/v1/system/status del POS.
+	r.HandleFunc("/api/v1/system/status", func(w http.ResponseWriter, _ *http.Request) {
+		out := map[string]any{"ok": true, "product": "nstore", "build_commit": d.Build, "version": d.Build}
+		if d.Status != nil {
+			for k, v := range d.Status() {
+				out[k] = v
+			}
+		}
+		httpx.WriteJSON(w, http.StatusOK, out)
+	}).Methods("GET")
 
-	api := &internalapi.API{Cfg: d.Cfg, Themes: d.Themes, Invalidate: d.Resolver.Invalidate}
-	api.Routes(r)
-
-	ed := &editor.Editor{Cfg: d.Cfg, Themes: d.Themes, Resolver: d.Resolver, Media: d.Media, Static: d.Static}
-	ed.Routes(r)
+	// El editor visual de la instancia queda DESMONTADO: la apariencia se edita en
+	// nfact (ncfdi › Tienda › Apariencia) y llega por la réplica; un cambio hecho
+	// aquí se perdería en la siguiente sincronización. Su código se conserva para
+	// la decisión pendiente sobre el editor (duda 4 del plan).
 
 	staticFS, _ := fs.Sub(d.Static, "static")
 	r.PathPrefix("/static/").Handler(cacheFor(30*24*time.Hour, http.StripPrefix("/static/", http.FileServer(http.FS(staticFS)))))

@@ -21,13 +21,9 @@ func TestPublicPortVacioEnProduccion(t *testing.T) {
 	t.Setenv("STORE_PUBLIC_SCHEME", "https")
 	t.Setenv("STORE_BASE_DOMAIN", "tienda.nestor-pos.mx")
 	t.Setenv("STORE_PUBLIC_PORT", "")
-	unsetForTest(t, "STORE_INGEST_BASE_URL")
 	c := load()
 	if got, want := c.StoreURL("ferreteria-el-tornillo"), "https://ferreteria-el-tornillo.tienda.nestor-pos.mx"; got != want {
 		t.Fatalf("StoreURL = %q, quiero %q", got, want)
-	}
-	if got, want := c.IngestBaseURL, "https://ingest.tienda.nestor-pos.mx"; got != want {
-		t.Fatalf("IngestBaseURL = %q, quiero %q", got, want)
 	}
 }
 

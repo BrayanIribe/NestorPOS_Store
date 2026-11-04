@@ -185,3 +185,18 @@ func DiscountPercent(before, after int64) int {
 	}
 	return int(math.Round(float64(before-after) * 100 / float64(before)))
 }
+
+// RawForLevel recorre el nivel hacia atrás hasta un precio vendible, como hace el
+// POS con el nivel del cliente: nivel 3 en cero → 2 → 1 → 0. Con datos de nfact
+// sólo viene el nivel 0 (el precio efectivo de la tienda).
+func RawForLevel(prices [5]int64, level int) int64 {
+	if level < 0 || level > 4 {
+		level = 0
+	}
+	for l := level; l >= 0; l-- {
+		if prices[l] > 0 {
+			return prices[l]
+		}
+	}
+	return 0
+}
