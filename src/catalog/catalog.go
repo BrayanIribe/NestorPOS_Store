@@ -444,7 +444,9 @@ func (c *Catalog) ProductBySlug(slug string) *ProductView {
 	var imgs []models.ProductImage
 	models.DB().Where("tenant_id = ? AND product_uuid = ?", c.T.ID, p.SyncUUID).Order("position, id").Find(&imgs)
 	for _, im := range imgs {
-		rel := func(size string) string { return "/media/" + media.ProductImageRel(c.T.UUID, p.SyncUUID, im.Version, size) }
+		rel := func(size string) string {
+			return "/media/" + media.ProductImageRel(c.T.UUID, p.SyncUUID, im.Version, size)
+		}
 		v.Gallery = append(v.Gallery, GalleryImage{Sm: rel("sm"), Md: rel("md"), Lg: rel("lg")})
 	}
 	return &v

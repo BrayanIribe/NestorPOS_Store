@@ -474,10 +474,10 @@ func (h *Handler) productoGuardar(w http.ResponseWriter, r *http.Request) {
 		"department_uuid": in.dept, "family_uuid": in.family, "mx_iva": in.iva, "mx_ieps": in.ieps,
 		"prices_include_taxes": in.includes, "price0": in.price, "price1": 0, "price2": 0, "price3": 0, "price4": 0,
 		"price_cents": money.UnitPriceCents(in.price, money.ScaleMicro, in.iva, in.ieps, in.includes),
-		"is_bulk": in.bulk, "is_hidden": !in.published, "featured": in.featured, "unit_code": in.unit,
+		"is_bulk":     in.bulk, "is_hidden": !in.published, "featured": in.featured, "unit_code": in.unit,
 		"stock_tracked": in.tracked, "stock_json": stockJSON, "stock_total": available, "available": available,
 		"search_text": textutil.Fold(strings.Join([]string{in.name, in.sku, in.barcode, in.brand}, " ")),
-		"updated_at": time.Now().UTC(),
+		"updated_at":  time.Now().UTC(),
 	}
 	err := models.DB().Transaction(func(tx *gorm.DB) error {
 		if p == nil {

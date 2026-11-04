@@ -23,17 +23,17 @@ type Department struct {
 // Family / Subfamily: en el POS son planas (la subfamilia no apunta a su familia),
 // así que en la tienda se usan como facetas de filtro, no como árbol.
 type Family struct {
-	ID         uint   `gorm:"primaryKey"`
-	TenantID   uint   `gorm:"uniqueIndex:ux_fam_uuid,priority:1"`
-	SyncUUID   string `gorm:"size:64;uniqueIndex:ux_fam_uuid,priority:2"`
+	ID       uint   `gorm:"primaryKey"`
+	TenantID uint   `gorm:"uniqueIndex:ux_fam_uuid,priority:1"`
+	SyncUUID string `gorm:"size:64;uniqueIndex:ux_fam_uuid,priority:2"`
 	// DepartmentUUID: el departamento al que pertenece en el gestor (Departamento ›
 	// Familia). Vacía = suelta (las del POS no traen padre).
 	DepartmentUUID string `gorm:"size:64;index"`
-	Name       string `gorm:"size:160"`
-	IsDisabled bool
-	Deleted    bool
-	RowHash    string `gorm:"size:64"`
-	UpdatedAt  time.Time
+	Name           string `gorm:"size:160"`
+	IsDisabled     bool
+	Deleted        bool
+	RowHash        string `gorm:"size:64"`
+	UpdatedAt      time.Time
 }
 
 type Subfamily struct {
@@ -91,8 +91,8 @@ type Product struct {
 	// StockTracked: el producto controla existencia (Available); sin control se
 	// vende sin tope.
 	StockTracked bool
-	Deleted    bool
-	UnitCode   string `gorm:"size:16"`
+	Deleted      bool
+	UnitCode     string `gorm:"size:16"`
 
 	RowHash    string `gorm:"size:64"`
 	SearchText string `gorm:"type:text"`
