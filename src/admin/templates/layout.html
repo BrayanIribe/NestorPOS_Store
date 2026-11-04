@@ -26,6 +26,7 @@
     {{if can $r "pagos"}}<a href="/admin/pagos" class="{{if eq $s "pagos"}}on{{end}}">Pagos</a>{{end}}
     {{if can $r "apariencia"}}<a href="/admin/apariencia" class="{{if eq $s "apariencia"}}on{{end}}">Apariencia</a>{{end}}
     {{if can $r "usuarios"}}<a href="/admin/usuarios" class="{{if eq $s "usuarios"}}on{{end}}">Usuarios</a>{{end}}
+    {{if can $r "conectores"}}<a href="/admin/conectores" class="{{if eq $s "conectores"}}on{{end}}">Conectores</a>{{end}}
   </nav>
   <div class="side-foot">
     {{if .StoreURL}}<a href="{{.StoreURL}}" target="_blank" rel="noopener" class="ghost">Ver mi tienda</a>{{end}}

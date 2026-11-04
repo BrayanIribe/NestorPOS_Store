@@ -5,7 +5,6 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -145,13 +144,12 @@ func rateText(v int64) string {
 	return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.4f", float64(v)/10000), "0"), ".")
 }
 
-// recount actualiza el número de productos visibles por departamento (el sitio
-// oculta los departamentos vacíos).
+// recount — regla de publicación de npos y conteo por departamento.
 func recount(tx *gorm.DB, tenantID uint) error {
-	return tx.Exec(`UPDATE departments SET product_count = (
-		SELECT COUNT(*) FROM products p WHERE p.tenant_id = departments.tenant_id
-		AND p.department_uuid = departments.sync_uuid AND p.deleted = ? AND p.is_hidden = ? AND p.price_cents > 0)
-		WHERE tenant_id = ?`, false, false, tenantID).Error
+	if err := models.ApplyNposPublishRule(tx, tenantID); err != nil {
+		return err
+	}
+	return models.RecountDepartments(tx, tenantID)
 }
 
 // ensureStockLocation — el sitio respeta existencias sólo si hay al menos una
@@ -243,9 +241,11 @@ func (h *Handler) catalogo(w http.ResponseWriter, r *http.Request) {
 	dn, fn := map[string]string{}, map[string]string{}
 	for _, d := range depts {
 		dn[d.SyncUUID] = d.Name
-		for _, f := range d.Families {
-			fn[f.SyncUUID] = f.Name
-		}
+	}
+	var fams []models.Family
+	db.Where("tenant_id = ?", t.ID).Find(&fams)
+	for _, f := range fams {
+		fn[f.SyncUUID] = f.Name
 	}
 	rows := make([]productRow, 0, len(ps))
 	for _, p := range ps {
@@ -445,10 +445,13 @@ func (h *Handler) productoGuardar(w http.ResponseWriter, r *http.Request) {
 			h.renderProducto(w, v, p)
 			return
 		}
+		hidden := r.PostFormValue("publicado") != "1"
+		upd := map[string]any{"brand": brand, "description": desc, "featured": r.PostFormValue("destacado") == "1"}
+		if hidden != p.IsHidden {
+			upd["is_hidden"], upd["publish_locked"] = hidden, true
+		}
 		err := models.DB().Transaction(func(tx *gorm.DB) error {
-			if err := tx.Model(&models.Product{}).Where("id = ?", p.ID).Updates(map[string]any{
-				"brand": brand, "description": desc, "is_hidden": r.PostFormValue("publicado") != "1",
-				"featured": r.PostFormValue("destacado") == "1"}).Error; err != nil {
+			if err := tx.Model(&models.Product{}).Where("id = ?", p.ID).Updates(upd).Error; err != nil {
 				return err
 			}
 			return recount(tx, t.ID)
@@ -550,7 +553,9 @@ func (h *Handler) productoPublicar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = models.DB().Transaction(func(tx *gorm.DB) error {
-		if err := tx.Model(&models.Product{}).Where("id = ?", p.ID).Update("is_hidden", !p.IsHidden).Error; err != nil {
+		// Al publicar u ocultar a mano, la regla automática de npos deja de aplicar.
+		if err := tx.Model(&models.Product{}).Where("id = ?", p.ID).
+			Updates(map[string]any{"is_hidden": !p.IsHidden, "publish_locked": true}).Error; err != nil {
 			return err
 		}
 		return recount(tx, v.Tenant.ID)
@@ -565,17 +570,8 @@ func (h *Handler) productoPublicar(w http.ResponseWriter, r *http.Request) {
 
 // ── Fotos ────────────────────────────────────────────────────────────────────
 
-// syncMain — la foto de menor posición es la principal del producto.
 func syncMain(tx *gorm.DB, tenantID uint, uuid string) error {
-	var first models.ProductImage
-	err := tx.Where("tenant_id = ? AND product_uuid = ?", tenantID, uuid).Order("position, id").First(&first).Error
-	upd := map[string]any{"has_image": false, "image_version": 0}
-	if err == nil {
-		upd = map[string]any{"has_image": true, "image_version": first.Version}
-	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return err
-	}
-	return tx.Model(&models.Product{}).Where("tenant_id = ? AND sync_uuid = ?", tenantID, uuid).Updates(upd).Error
+	return models.SyncMainImage(tx, tenantID, uuid)
 }
 
 func (h *Handler) fotosSubir(w http.ResponseWriter, r *http.Request) {

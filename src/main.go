@@ -34,6 +34,7 @@ import (
 	"nestorpos_store/src/config"
 	"nestorpos_store/src/editor"
 	"nestorpos_store/src/httpx"
+	"nestorpos_store/src/ingest"
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/nfact"
@@ -123,8 +124,12 @@ func main() {
 		}
 		return cfg.StoreURL(t.Slug)
 	}}
+	applier := &ingest.Applier{Media: store}
+	worker := ingest.NewWorker(applier)
+	ih := &ingest.Handlers{Applier: applier, Worker: worker}
+	go worker.Run(ctx)
 	shop := servers.NewRouter(servers.Deps{Cfg: cfg, Themes: themes, Media: store, Resolver: resolver,
-		Static: staticFS, Admin: gestor, Build: build, Status: inst.status})
+		Static: staticFS, Admin: gestor, Ingest: ih, Build: build, Status: inst.status})
 	wz := &setup.Wizard{DefaultNfact: cfg.NfactURL, Activated: inst.activated, Progress: inst.progress,
 		EnsureTenant: inst.ensureTenant, NeedsAdmin: inst.needsAdmin,
 		TokenFile:   filepath.Join(filepath.Dir(cfg.InstanceFile), "permiso-asistente"),
@@ -140,6 +145,7 @@ func main() {
 				return
 			case <-t.C:
 				editor.PurgeExpired()
+				ingest.PurgeApplied(7 * 24 * time.Hour)
 			}
 		}
 	}()

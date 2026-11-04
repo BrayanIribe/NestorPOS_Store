@@ -188,7 +188,8 @@ func setupGate(in *instance, wz *setup.Wizard, shop http.Handler) http.Handler {
 			unavailable(w)
 			return
 		}
-		if always || (in.activated() && (!in.needsAdmin() || p == "/admin" || strings.HasPrefix(p, "/admin/"))) {
+		branch := strings.HasPrefix(p, "/api/v1/branch/")
+		if always || (in.activated() && (branch || !in.needsAdmin() || p == "/admin" || strings.HasPrefix(p, "/admin/"))) {
 			shop.ServeHTTP(w, r)
 			return
 		}

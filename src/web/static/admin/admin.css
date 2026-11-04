@@ -138,3 +138,8 @@ input.strong{font-weight:600}
   .ptags{justify-content:flex-start}
   .ptoggle{grid-row:1;grid-column:3}
 }
+
+.kv{display:grid;grid-template-columns:max-content 1fr;gap:6px 18px;font-size:14px}
+.kv span{color:var(--muted)}
+code.big{font-size:15px;padding:6px 10px;background:#fff;border:1px solid var(--line);border-radius:8px;display:inline-block;margin-top:6px;user-select:all}
+.narrow-wide{max-width:760px}

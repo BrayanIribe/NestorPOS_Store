@@ -59,6 +59,7 @@ var (
 	tCatalogo      = page("catalogo")
 	tProducto      = page("producto")
 	tDepartamentos = page("departamentos", "catalogo")
+	tConectores    = page("conectores")
 )
 
 // Handler — el gestor. VerifyAccess pregunta a nfact por un código de acceso
@@ -147,6 +148,8 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/usuarios/{id:[0-9]+}/contrasena", h.need(SecUsuarios, h.usuarioContrasena)).Methods("POST")
 	a.HandleFunc("/usuarios/{id:[0-9]+}/borrar", h.need(SecUsuarios, h.usuarioBorrar)).Methods("POST")
 
+	a.HandleFunc("/conectores", h.need(SecConectores, h.conectores)).Methods("GET")
+	a.HandleFunc("/conectores", h.need(SecConectores, h.conectoresPost)).Methods("POST")
 	a.HandleFunc("/catalogo", h.need(SecCatalogo, h.catalogo)).Methods("GET")
 	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoNuevo)).Methods("GET")
 	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoGuardar)).Methods("POST")

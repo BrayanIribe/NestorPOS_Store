@@ -1,6 +1,11 @@
 package models
 
-import "time"
+import (
+	"errors"
+	"time"
+
+	"gorm.io/gorm"
+)
 
 // Department = product_section del POS ("departamento").
 type Department struct {
@@ -91,8 +96,13 @@ type Product struct {
 	// StockTracked: el producto controla existencia (Available); sin control se
 	// vende sin tope.
 	StockTracked bool
-	Deleted      bool
-	UnitCode     string `gorm:"size:16"`
+	// PosHidden: el producto está oculto EN LA CAJA (bandera de npos). IsHidden es
+	// la visibilidad en la TIENDA, que para productos de npos sigue la regla de
+	// ApplyNposPublishRule mientras el comercio no decida (PublishLocked).
+	PosHidden     bool
+	PublishLocked bool
+	Deleted       bool
+	UnitCode      string `gorm:"size:16"`
 
 	RowHash    string `gorm:"size:64"`
 	SearchText string `gorm:"type:text"`
@@ -131,7 +141,10 @@ type ProductImage struct {
 	Height      int
 	Version     int64
 	Position    int
-	UpdatedAt   time.Time
+	// FromSource: la mandó la caja (conector npos). Es la única que el conector
+	// reemplaza o borra; las que sube el comercio en el gestor no las toca.
+	FromSource bool
+	UpdatedAt  time.Time
 }
 
 // StockLocation: la llave es COMPUESTA (local:1, up:1, sys:7:1) porque los
@@ -178,4 +191,41 @@ type OfferProductDiscount struct {
 	DiscountValue   int64  // % entero, o dinero ×1_000_000 (escala del motor de ofertas)
 	MinQty          int64
 	ApplicationMode uint
+}
+
+// SyncMainImage — la foto de menor posición es la principal del producto
+// (Product.HasImage / ImageVersion la reflejan para el sitio).
+func SyncMainImage(tx *gorm.DB, tenantID uint, productUUID string) error {
+	var first ProductImage
+	err := tx.Where("tenant_id = ? AND product_uuid = ?", tenantID, productUUID).Order("position, id").First(&first).Error
+	upd := map[string]any{"has_image": false, "image_version": 0}
+	if err == nil {
+		upd = map[string]any{"has_image": true, "image_version": first.Version}
+	} else if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return err
+	}
+	return tx.Model(&Product{}).Where("tenant_id = ? AND sync_uuid = ?", tenantID, productUUID).Updates(upd).Error
+}
+
+// ApplyNposPublishRule — visibilidad en la tienda de los productos de npos:
+//
+//   - falta en 3 fotos completas seguidas de la caja (o se borró): oculto siempre;
+//   - el comercio ya decidió en el gestor (PublishLocked): se respeta;
+//   - si no: publicado sólo si la caja no lo oculta, tiene precio y tiene foto.
+func ApplyNposPublishRule(tx *gorm.DB, tenantID uint) error {
+	return tx.Exec(`UPDATE products SET is_hidden = CASE
+		WHEN deleted = 1 OR missing_snapshots >= 3 THEN 1
+		WHEN publish_locked = 1 THEN is_hidden
+		WHEN pos_hidden = 0 AND price_cents > 0 AND has_image = 1 THEN 0
+		ELSE 1 END
+		WHERE tenant_id = ? AND source = 'npos'`, tenantID).Error
+}
+
+// RecountDepartments — productos visibles por departamento (el sitio oculta los
+// departamentos vacíos).
+func RecountDepartments(tx *gorm.DB, tenantID uint) error {
+	return tx.Exec(`UPDATE departments SET product_count = (
+		SELECT COUNT(*) FROM products p WHERE p.tenant_id = departments.tenant_id
+		AND p.department_uuid = departments.sync_uuid AND p.deleted = 0 AND p.is_hidden = 0 AND p.price_cents > 0)
+		WHERE tenant_id = ?`, tenantID).Error
 }

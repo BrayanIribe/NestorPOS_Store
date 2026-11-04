@@ -15,6 +15,7 @@ import (
 	"nestorpos_store/src/config"
 	"nestorpos_store/src/editor"
 	"nestorpos_store/src/httpx"
+	"nestorpos_store/src/ingest"
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/storefront"
 	"nestorpos_store/src/theme"
@@ -26,7 +27,8 @@ type Deps struct {
 	Media    *media.Store
 	Resolver *storefront.Resolver
 	Static   fs.FS
-	Admin    *admin.Handler // el gestor (/admin); nil = sin gestor
+	Admin    *admin.Handler   // el gestor (/admin); nil = sin gestor
+	Ingest   *ingest.Handlers // canal de sucursal (conector de npos); nil = sin conector
 	Build    string
 	Status   func() map[string]any // estado de la réplica (nil si no hay)
 }
@@ -53,6 +55,25 @@ func NewRouter(d Deps) http.Handler {
 	// nfact (ncfdi › Tienda › Apariencia) y llega por la réplica; un cambio hecho
 	// aquí se perdería en la siguiente sincronización. Su código se conserva para
 	// la decisión pendiente sobre el editor (duda 4 del plan).
+
+	// Canal de sucursal: el conector de Nestor POS (sistema conectado) empuja el
+	// catálogo y jala los pedidos con su X-Branch-Key (se genera en el gestor,
+	// Conectores).
+	if d.Ingest != nil {
+		b := r.PathPrefix("/api/v1/branch").Subrouter()
+		b.HandleFunc("/ping", d.Ingest.Auth(d.Ingest.Ping)).Methods("GET")
+		b.HandleFunc("/sync/inbox", d.Ingest.Auth(d.Ingest.Inbox)).Methods("POST")
+		b.HandleFunc("/receive-sync", d.Ingest.Auth(d.Ingest.ReceiveSync)).Methods("POST")
+		b.HandleFunc("/sync/product-image", d.Ingest.Auth(d.Ingest.ProductImage)).Methods("POST")
+		b.HandleFunc("/store/orders", d.Ingest.Auth(d.Ingest.PendingOrders)).Methods("GET")
+		b.HandleFunc("/store/orders/ack", d.Ingest.Auth(d.Ingest.AckOrders)).Methods("POST")
+		b.HandleFunc("/store/orders/status", d.Ingest.Auth(d.Ingest.OrderStatus)).Methods("POST")
+		// Cualquier otra ruta /api/v1/branch/* → 404 JSON (nunca HTML: el POS lo
+		// reporta como "página HTML de error" sin más detalle).
+		b.PathPrefix("/").HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			httpx.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
+		})
+	}
 
 	// El gestor va ANTES de las rutas de la tienda: /admin nunca es una página.
 	if d.Admin != nil {

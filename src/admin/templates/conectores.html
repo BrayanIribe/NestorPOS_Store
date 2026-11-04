@@ -1,0 +1,38 @@
+{{define "content"}}
+{{$csrf := .CSRF}}
+<div class="card stack narrow-wide">
+  <h2>Nestor POS</h2>
+  <p class="muted">Tu punto de venta alimenta el catálogo de la tienda: productos, precios, existencias, departamentos, ofertas y la foto de cada producto. En la tienda tú decides lo de la web: qué se publica, qué se destaca, más fotos, marca y descripción.</p>
+
+  {{with index .Data "llave"}}
+  <div class="alert ok">
+    <b>Llave del conector</b> (cópiala ahora, no se vuelve a mostrar):
+    <div class="copy"><code class="mono big">{{.}}</code></div>
+  </div>
+  {{end}}
+
+  <div class="kv">
+    <span>Estado</span><b>{{if index .Data "conectado"}}Llave generada (termina en {{index .Data "pista"}}){{else}}Sin conectar{{end}}</b>
+    <span>Último catálogo completo</span><b>{{fecha .Tenant.LastSnapshotAt}}</b>
+    <span>Último cambio recibido</span><b>{{fecha .Tenant.LastInboxAt}}</b>
+    <span>Productos de Nestor POS</span><b>{{index .Data "npos"}} ({{index .Data "publicados"}} publicados)</b>
+    <span>Cambios en cola / con error</span><b>{{index .Data "pendientes"}} / {{index .Data "fallidos"}}</b>
+  </div>
+
+  <details {{if not (index .Data "conectado")}}open{{end}}>
+    <summary>Cómo conectarlo</summary>
+    <ol class="small">
+      <li>Genera la llave aquí abajo y cópiala.</li>
+      <li>En Nestor POS (la matriz), en <b>Configuración › Sistemas conectados</b>, agrega uno nuevo:
+        dirección <code class="mono">{{index .Data "url"}}</code>, la llave del paso 1 y modo «push».</li>
+      <li>En unos minutos llega el catálogo completo. Se publican solos los productos con precio y foto; los demás quedan para que los revises.</li>
+    </ol>
+  </details>
+
+  <form method="post" action="/admin/conectores" class="inline">
+    <input type="hidden" name="_csrf" value="{{$csrf}}">
+    <button class="btn primary small" name="accion" value="generar">{{if index .Data "conectado"}}Generar llave nueva{{else}}Generar llave{{end}}</button>
+    {{if index .Data "conectado"}}<button class="btn small danger" name="accion" value="desconectar">Desconectar</button>{{end}}
+  </form>
+</div>
+{{end}}
