@@ -85,7 +85,7 @@
 {{template "logo" .}}
 <div class="hdr__side hdr__side--end">{{if .Cfg.Nav.ShowLocations}}<a class="icon-btn only-desktop" href="/sucursales" aria-label="Sucursales">{{icon "map-pin"}}</a>{{end}}{{template "cart-link" .}}</div>
 </div>
-<nav class="hdr__cats only-desktop" aria-label="Departamentos"><div class="wrap">{{range $i, $d := .Depts}}{{if lt $i 7}}<a href="{{$d.URL}}">{{$d.Name}}</a>{{end}}{{end}}{{if .Cfg.Nav.ShowOffers}}<a class="is-accent" href="/ofertas">Ofertas</a>{{end}}</div></nav>
+<nav class="hdr__cats only-desktop" aria-label="Departamentos"><div class="wrap">{{range $i, $d := .Depts}}{{if lt $i 7}}<a href="{{$d.URL}}">{{$d.Name}}</a>{{end}}{{end}}<a href="/catalogo">Ver todo</a>{{if .Cfg.Nav.ShowOffers}}<a class="is-accent" href="/ofertas">Ofertas</a>{{end}}</div></nav>
 <div class="search-pop" hidden><div class="wrap">{{template "searchbar" .}}</div></div>
 </header>{{end}}
 

@@ -21,6 +21,7 @@ import (
 func (s *Server) Routes(r *mux.Router) {
 	h := func(fn http.HandlerFunc) http.HandlerFunc { return s.withTenant(fn) }
 	r.HandleFunc("/", h(s.Home)).Methods("GET", "HEAD")
+	r.HandleFunc("/catalogo", h(s.Catalog)).Methods("GET", "HEAD")
 	r.HandleFunc("/d/{slug}", h(s.Department)).Methods("GET", "HEAD")
 	r.HandleFunc("/buscar", h(s.Search)).Methods("GET", "HEAD")
 	r.HandleFunc("/ofertas", h(s.Offers)).Methods("GET", "HEAD")
@@ -143,6 +144,17 @@ func (s *Server) Search(w http.ResponseWriter, r *http.Request) {
 	s.render(w, r, pd, "page:listing", http.StatusOK)
 }
 
+// Catalog — todo el catálogo publicado, con los departamentos como filtro.
+func (s *Server) Catalog(w http.ResponseWriter, r *http.Request) {
+	pd, cat, _ := s.base(w, r)
+	pd.Title, pd.ShowDepts = "Catálogo", true
+	s.listing(r, cat, catalog.Query{}, pd)
+	pd.Crumbs = []Crumb{{"Inicio", "/"}, {"Catálogo", "/catalogo"}}
+	pd.Meta.Title = "Catálogo · " + pd.S.Name
+	pd.Meta.Description = fmt.Sprintf("Compra en línea en %s: %d productos.", pd.S.Name, pd.Result.Total)
+	s.render(w, r, pd, "page:listing", http.StatusOK)
+}
+
 func (s *Server) Offers(w http.ResponseWriter, r *http.Request) {
 	pd, cat, _ := s.base(w, r)
 	pd.Title = "Ofertas"
@@ -245,7 +257,7 @@ func (s *Server) Sitemap(w http.ResponseWriter, r *http.Request) {
 		URLs    []u      `xml:"url"`
 	}
 	out := set{NS: "http://www.sitemaps.org/schemas/sitemap/0.9"}
-	out.URLs = append(out.URLs, u{pd.S.URL + "/"})
+	out.URLs = append(out.URLs, u{pd.S.URL + "/"}, u{pd.S.URL + "/catalogo"})
 	for _, d := range pd.Depts {
 		out.URLs = append(out.URLs, u{pd.S.URL + d.URL})
 	}

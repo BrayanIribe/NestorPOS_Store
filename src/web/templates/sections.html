@@ -8,7 +8,7 @@
 <div class="slider hero__main" data-slider data-autoplay="{{settingI $s.S "autoplay" 6}}">
 <div class="slider__track">
 {{if $s.Banners}}{{range $s.Banners}}<a class="slide" href="{{safeURL .Link}}"><img src="{{.URL}}" alt="{{.Alt}}">{{if or .Title .CTA}}<span class="slide__cap">{{with .Title}}<strong>{{.}}</strong>{{end}}{{with .Subtitle}}<span>{{.}}</span>{{end}}{{with .CTA}}<em class="btn btn--accent">{{.}}</em>{{end}}</span>{{end}}</a>{{end}}
-{{else}}<div class="slide slide--text"><div class="slide__text"><p class="eyebrow">Tienda en línea</p><h1>{{$pd.S.Name}}</h1><p>Compra desde casa y recoge en tienda.{{if $pd.Depts}} {{len $pd.Depts}} departamentos con los mismos precios de mostrador.{{end}}</p><a class="btn btn--accent" href="#catalogo">Ver departamentos {{icon "arrow-right"}}</a></div><span class="slide__art" aria-hidden="true">{{icon "bag"}}</span></div>{{end}}
+{{else}}<div class="slide slide--text"><div class="slide__text"><p class="eyebrow">Tienda en línea</p><h1>{{$pd.S.Name}}</h1><p>Compra desde casa y recoge en tienda.{{if $pd.Depts}} {{len $pd.Depts}} departamentos con los mismos precios de mostrador.{{end}}</p><a class="btn btn--accent" href="/catalogo">Ver catálogo {{icon "arrow-right"}}</a></div><span class="slide__art" aria-hidden="true">{{icon "bag"}}</span></div>{{end}}
 </div>
 {{if gt (len $s.Banners) 1}}<button class="slider__nav slider__nav--prev" type="button" aria-label="Anterior">{{icon "chevron-left"}}</button><button class="slider__nav slider__nav--next" type="button" aria-label="Siguiente">{{icon "chevron-right"}}</button><div class="slider__dots"></div>{{end}}
 </div>
@@ -64,7 +64,7 @@
 {{define "sec:showcase"}}{{$s := .S}}{{$pd := .PD}}
 <section class="sec showcase" id="catalogo"><div class="wrap">
 <div class="sec__head"><h2 class="sec__title">{{settingS $s.S "title" "Nuestro catálogo"}}</h2></div>
-<nav class="chips showcase__nav" aria-label="Ir a departamento">{{range $s.Groups}}<a class="chip" href="#d-{{.Dept.Slug}}">{{icon .Dept.Icon}}{{.Dept.Name}}</a>{{end}}</nav>
+<nav class="chips showcase__nav" aria-label="Ir a departamento">{{range $s.Groups}}<a class="chip" href="{{.Dept.URL}}">{{icon .Dept.Icon}}{{.Dept.Name}}</a>{{end}}</nav>
 {{range $s.Groups}}<div class="showcase__group" id="d-{{.Dept.Slug}}">
 <div class="sec__head"><h3>{{.Dept.Name}}</h3><a class="sec__more" href="{{.Dept.URL}}">Ver todo {{icon "chevron-right"}}</a></div>
 <div class="list">{{range .Products}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div>

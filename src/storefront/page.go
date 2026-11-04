@@ -78,6 +78,7 @@ type PageData struct {
 	PageLinks []PageLink
 	Sections  []RenderedSection
 	Dept      *catalog.DeptView
+	ShowDepts bool // /catalogo: departamentos como filtro (ligas a /d/…)
 	Result    *catalog.Result
 	Q         string
 	Sort      string

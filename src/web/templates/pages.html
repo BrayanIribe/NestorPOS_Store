@@ -9,6 +9,9 @@
 <form method="get" action="{{.Path}}" class="filters__form">
 {{if .Q}}<input type="hidden" name="q" value="{{.Q}}">{{end}}
 {{if .Sort}}<input type="hidden" name="orden" value="{{.Sort}}">{{end}}
+{{if .ShowDepts}}{{with .Depts}}<fieldset><legend>Departamento</legend>
+{{range .}}<a class="opt" href="{{.URL}}"><span>{{.Name}}</span><em>{{.Count}}</em></a>{{end}}
+</fieldset>{{end}}{{end}}
 {{with .Result.Families}}<fieldset><legend>Categoría</legend>
 <label class="opt"><input type="radio" name="familia" value="" data-autosubmit{{if not $pd.Family}} checked{{end}}><span>Todas</span></label>
 {{range .}}<label class="opt"><input type="radio" name="familia" value="{{.UUID}}" data-autosubmit{{if eq .UUID $pd.Family}} checked{{end}}><span>{{.Name}}</span><em>{{.Count}}</em></label>{{end}}
