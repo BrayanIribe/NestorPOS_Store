@@ -1,8 +1,8 @@
-// Package nfact conecta la instancia con nfact, la fuente de verdad de la tienda.
+// Package nfact conecta la instancia con nfact, la plataforma.
 //
-// La instancia sirve UNA tienda. Todo lo que muestra (la tienda, su apariencia,
-// el catálogo y las fotos) lo replica de nfact por la API /store-instance/v1/* y
-// lo guarda en su propia base, para vender aunque nfact no responda. Plan:
+// La instancia sirve UNA tienda y es dueña de sus datos. De nfact obtiene su
+// credencial (activación con código de un solo uso) y consulta periódicamente el
+// registro de la tienda: estado comercial, dirección y dominio. Plan:
 // TEC/PLAN_TIENDA_INSTANCIAS.md.
 package nfact
 
@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -124,65 +123,17 @@ func (c *Client) do(method, path string, body any, out any) error {
 
 // ── Contrato /store-instance/v1 ──────────────────────────────────────────────
 
+// Store — el registro de la tienda en nfact. Theme es la plantilla con la que
+// NACE; después manda el gestor de la instancia.
 type Store struct {
-	ID            uint            `json:"id"`
-	Name          string          `json:"name"`
-	Slug          string          `json:"slug"`
-	Status        string          `json:"status"`
-	StatusReason  string          `json:"status_reason"`
-	Theme         string          `json:"theme"`
-	Config        json.RawMessage `json:"config"`
-	ConfigVersion int             `json:"config_version"`
-	PublicURL     string          `json:"public_url"`
-	CustomDomain  string          `json:"custom_domain"`
-	Rev           int64           `json:"rev"`
-}
-
-type Change struct {
-	Rev    int64  `json:"rev"`
-	Entity string `json:"entity"`
-	ID     uint   `json:"id"`
-	Op     string `json:"op"`
-}
-
-type Category struct {
-	ID       uint   `json:"id"`
-	ParentID *uint  `json:"parent_id"`
-	Name     string `json:"name"`
-	Visible  bool   `json:"visible"`
-	Position int    `json:"position"`
-	Removed  bool   `json:"removed"`
-}
-
-type Image struct {
-	ID          uint   `json:"id"`
-	Hash        string `json:"hash"`
-	ContentType string `json:"content_type"`
-	Position    int    `json:"position"`
-}
-
-// Product — valores efectivos (curación aplicada). Precio SIN impuestos; importes,
-// existencia y tasas ×1 000 000.
-type Product struct {
-	ID          uint    `json:"id"`
-	ExternalID  string  `json:"external_id"`
-	SKU         string  `json:"sku"`
-	Barcode     string  `json:"barcode"`
-	Name        string  `json:"name"`
-	Description string  `json:"description"`
-	CategoryID  *uint   `json:"category_id"`
-	Unit        string  `json:"unit"`
-	IsBulk      bool    `json:"is_bulk"`
-	PriceMx     int64   `json:"price_mx"`
-	IvaMx       int64   `json:"iva_mx"`
-	IepsMx      int64   `json:"ieps_mx"`
-	TrackStock  bool    `json:"track_stock"`
-	StockMx     int64   `json:"stock_mx"`
-	Active      bool    `json:"active"`
-	Published   bool    `json:"published"`
-	Featured    bool    `json:"featured"`
-	Position    int     `json:"position"`
-	Images      []Image `json:"images"`
+	ID           uint   `json:"id"`
+	Name         string `json:"name"`
+	Slug         string `json:"slug"`
+	Status       string `json:"status"`
+	StatusReason string `json:"status_reason"`
+	Theme        string `json:"theme"`
+	PublicURL    string `json:"public_url"`
+	CustomDomain string `json:"custom_domain"`
 }
 
 // Activate canjea el código de un solo uso por la credencial.
@@ -206,69 +157,8 @@ func (c *Client) Store() (*Store, error) {
 	return &s, c.do("GET", "/store-instance/v1/tienda", nil, &s)
 }
 
-func (c *Client) Changes(since int64) (rev int64, changes []Change, more bool, err error) {
-	var out struct {
-		Rev     int64    `json:"rev"`
-		Cambios []Change `json:"cambios"`
-		Mas     bool     `json:"mas"`
-	}
-	err = c.do("GET", fmt.Sprintf("/store-instance/v1/cambios?desde=%d", since), nil, &out)
-	return out.Rev, out.Cambios, out.Mas, err
-}
-
-func idList(ids []uint) string {
-	parts := make([]string, len(ids))
-	for i, id := range ids {
-		parts[i] = fmt.Sprint(id)
-	}
-	return strings.Join(parts, ",")
-}
-
-// Categories — todas (ids vacío) o las indicadas.
-func (c *Client) Categories(ids []uint) ([]Category, error) {
-	path := "/store-instance/v1/categorias"
-	if len(ids) > 0 {
-		path += "?ids=" + url.QueryEscape(idList(ids))
-	}
-	var out []Category
-	return out, c.do("GET", path, nil, &out)
-}
-
-func (c *Client) ProductsByID(ids []uint) ([]Product, error) {
-	var out struct {
-		Productos []Product `json:"productos"`
-	}
-	err := c.do("GET", "/store-instance/v1/productos?ids="+url.QueryEscape(idList(ids)), nil, &out)
-	return out.Productos, err
-}
-
-func (c *Client) ProductsPage(afterID uint) ([]Product, bool, error) {
-	var out struct {
-		Productos []Product `json:"productos"`
-		Mas       bool      `json:"mas"`
-	}
-	err := c.do("GET", fmt.Sprintf("/store-instance/v1/productos?desde_id=%d", afterID), nil, &out)
-	return out.Productos, out.Mas, err
-}
-
-// ImageBytes baja el original de una foto.
-func (c *Client) ImageBytes(id uint) ([]byte, error) {
-	req, err := http.NewRequest("GET", fmt.Sprintf("%s/store-instance/v1/imagenes/%d", c.Base, id), nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.Token)
-	req.Header.Set("X-Nstore-Version", Version)
-	res, err := c.HTTP.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	if res.StatusCode == http.StatusUnauthorized {
-		return nil, ErrUnauthorized
-	}
-	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("foto %d: HTTP %d", id, res.StatusCode)
-	}
-	return io.ReadAll(io.LimitReader(res.Body, 32<<20))
+// VerifyAccess — ¿el código de acceso (NSA-XXXX-XXXX) es el vigente de esta
+// tienda? nfact lo consume si sí: sólo se llama cuando todo lo demás ya se validó.
+func (c *Client) VerifyAccess(code string) error {
+	return c.do("POST", "/store-instance/v1/verificar-acceso", map[string]string{"codigo": code}, nil)
 }

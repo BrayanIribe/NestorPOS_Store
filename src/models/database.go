@@ -91,6 +91,7 @@ func autoMigrate(g *gorm.DB) error {
 		&InboxMessage{},
 		&Order{}, &OrderItem{}, &OrderEvent{},
 		&EditorSession{}, &Asset{},
+		&AdminUser{}, &AdminSession{},
 	)
 }
 

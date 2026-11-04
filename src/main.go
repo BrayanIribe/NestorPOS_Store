@@ -29,6 +29,7 @@ import (
 	// zoneinfo en el servidor time.LoadLocation caería en silencio a UTC.
 	_ "time/tzdata"
 
+	"nestorpos_store/src/admin"
 	"nestorpos_store/src/config"
 	"nestorpos_store/src/editor"
 	"nestorpos_store/src/httpx"
@@ -78,10 +79,8 @@ func main() {
 		if err := id.Save(cfg.InstanceFile); err != nil {
 			log.Fatalf("activada, pero no se pudo guardar %s: %v", cfg.InstanceFile, err)
 		}
-		// Una instancia nueva arranca su réplica desde cero: si la carpeta traía
-		// otra tienda, la revisión vieja no sirve para ésta.
+		// Si la carpeta traía otra tienda, deja de ser «la tienda de la instancia».
 		models.DB().Model(&models.Tenant{}).Where("nfact_store_id <> ?", id.StoreID).Update("nfact_store_id", 0)
-		models.DB().Model(&models.Tenant{}).Where("nfact_store_id = ?", id.StoreID).Update("nfact_rev", 0)
 		fmt.Printf("Instancia activada para «%s» (%s).\nCredencial guardada en %s. Arranca el servicio sin -activar.\n", st.Name, st.PublicURL, cfg.InstanceFile)
 		return
 	}
@@ -117,9 +116,16 @@ func main() {
 	}
 
 	staticFS, _ := fs.Sub(web.FS, ".")
+	gestor := &admin.Handler{VerifyAccess: inst.verifyAccess, PublicURL: func(t *models.Tenant) string {
+		if t.CustomDomain != nil && *t.CustomDomain != "" {
+			return "https://" + *t.CustomDomain
+		}
+		return cfg.StoreURL(t.Slug)
+	}}
 	shop := servers.NewRouter(servers.Deps{Cfg: cfg, Themes: themes, Media: store, Resolver: resolver,
-		Static: staticFS, Build: build, Status: inst.status})
+		Static: staticFS, Admin: gestor, Build: build, Status: inst.status})
 	wz := &setup.Wizard{DefaultNfact: cfg.NfactURL, Activated: inst.activated, Progress: inst.progress,
+		EnsureTenant: inst.ensureTenant, NeedsAdmin: inst.needsAdmin,
 		OnActivated: func(id *nfact.Identity) error { return inst.adopt(id) }}
 	handler := setupGate(inst, wz, shop)
 

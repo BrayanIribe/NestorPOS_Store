@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"sync"
@@ -38,7 +39,7 @@ func (in *instance) start(id *nfact.Identity) {
 	if in.syncer != nil {
 		return
 	}
-	in.syncer = &nfact.Syncer{Client: nfact.NewClient(id), Media: in.media, StoreID: id.StoreID, Invalidate: in.invalidate}
+	in.syncer = &nfact.Syncer{Client: nfact.NewClient(id), StoreID: id.StoreID, Invalidate: in.invalidate}
 	go in.syncer.Run(in.ctx, in.cfg.SyncEvery)
 }
 
@@ -47,11 +48,9 @@ func (in *instance) adopt(id *nfact.Identity) error {
 	if err := id.Save(in.cfg.InstanceFile); err != nil {
 		return err
 	}
-	// Si la carpeta traía otra tienda, deja de ser «la tienda de la instancia»; y
-	// la misma tienda reactivada vuelve a copiarse completa.
-	db := models.DB()
-	db.Model(&models.Tenant{}).Where("nfact_store_id <> ?", id.StoreID).Update("nfact_store_id", 0)
-	db.Model(&models.Tenant{}).Where("nfact_store_id = ?", id.StoreID).Update("nfact_rev", 0)
+	// Si la carpeta traía otra tienda, deja de ser «la tienda de la instancia». La
+	// misma tienda reactivada (instancia reinstalada) conserva sus datos.
+	models.DB().Model(&models.Tenant{}).Where("nfact_store_id <> ?", id.StoreID).Update("nfact_store_id", 0)
 	if in.invalidate != nil {
 		in.invalidate()
 	}
@@ -80,20 +79,53 @@ func (in *instance) status() map[string]any {
 	return out
 }
 
-// progress — para el paso 3 del asistente: revisión aplicada y cuántos productos
-// van copiados.
-func (in *instance) progress() map[string]any {
-	out := in.status()
-	var n int64
-	models.DB().Model(&models.Product{}).
-		Where("tenant_id IN (?)", models.DB().Model(&models.Tenant{}).Select("id").Where("nfact_store_id > 0")).
-		Count(&n)
-	out["products"] = n
-	return out
+// progress — para el asistente: ¿ya quedó registrada la tienda?
+func (in *instance) progress() map[string]any { return in.status() }
+
+// ensureTenant — la tienda registrada; si la primera consulta aún no corre, la
+// hace en este momento.
+func (in *instance) ensureTenant() (*models.Tenant, error) {
+	if t := models.InstanceTenant(); t != nil {
+		return t, nil
+	}
+	in.mu.RLock()
+	s := in.syncer
+	in.mu.RUnlock()
+	if s == nil {
+		return nil, errors.New("sin activar")
+	}
+	s.Once()
+	if t := models.InstanceTenant(); t != nil {
+		return t, nil
+	}
+	return nil, errors.New("la tienda todavía no se registra")
 }
 
-// setupGate — sin activar, toda página es el asistente; lo demás (estáticos, salud
-// y el propio asistente) pasa. Ya activada, el asistente sólo responde su estado.
+// needsAdmin — activada, pero sin superadministrador.
+func (in *instance) needsAdmin() bool {
+	t := models.InstanceTenant()
+	return t == nil || models.CountSuperadmins(t.ID) == 0
+}
+
+// verifyAccess — canjea un código de acceso en nfact (nil si no está activada).
+func (in *instance) verifyAccess(code string) error {
+	in.mu.RLock()
+	s := in.syncer
+	in.mu.RUnlock()
+	if s == nil {
+		return errors.New("sin activar")
+	}
+	return s.Client.VerifyAccess(code)
+}
+
+// setupGate — tres estados:
+//
+//   - sin activar: toda página es el asistente;
+//   - activada sin superadmin: el asistente (paso «Crea tu cuenta») salvo /admin,
+//     donde funcionan entrar y recuperar (código de acceso de nfact);
+//   - lista: tienda y gestor.
+//
+// Estáticos, salud y el propio asistente pasan siempre.
 func setupGate(in *instance, wz *setup.Wizard, shop http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
@@ -104,8 +136,12 @@ func setupGate(in *instance, wz *setup.Wizard, shop http.Handler) http.Handler {
 		case p == "/_setup/activar" && r.Method == http.MethodPost:
 			wz.Activate(w, r)
 			return
+		case p == "/_setup/cuenta" && r.Method == http.MethodPost:
+			wz.Account(w, r)
+			return
 		}
-		if in.activated() || strings.HasPrefix(p, "/static/") || p == "/healthz" || p == "/api/v1/system/status" {
+		always := strings.HasPrefix(p, "/static/") || p == "/healthz" || p == "/api/v1/system/status"
+		if always || (in.activated() && (!in.needsAdmin() || p == "/admin" || strings.HasPrefix(p, "/admin/"))) {
 			shop.ServeHTTP(w, r)
 			return
 		}

@@ -231,7 +231,7 @@ func (s *Server) Suggest(w http.ResponseWriter, r *http.Request) {
 func (s *Server) Robots(w http.ResponseWriter, r *http.Request) {
 	pd, _, _ := s.base(w, r)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	fmt.Fprintf(w, "User-agent: *\nDisallow: /carrito\nDisallow: /checkout\nDisallow: /pedido/\nDisallow: /buscar\nDisallow: /_editor\nAllow: /\n\nSitemap: %s/sitemap.xml\n", pd.S.URL)
+	fmt.Fprintf(w, "User-agent: *\nDisallow: /carrito\nDisallow: /checkout\nDisallow: /pedido/\nDisallow: /buscar\nDisallow: /_editor\nDisallow: /admin\nAllow: /\n\nSitemap: %s/sitemap.xml\n", pd.S.URL)
 }
 
 func (s *Server) Sitemap(w http.ResponseWriter, r *http.Request) {

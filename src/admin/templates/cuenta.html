@@ -1,0 +1,16 @@
+{{define "content"}}
+<form method="post" action="/admin/cuenta" class="card stack narrow" autocomplete="off">
+  <input type="hidden" name="_csrf" value="{{.CSRF}}">
+  <label>Nombre<input name="nombre" value="{{.Form.Get "nombre"}}" maxlength="160" required></label>
+  <label>Correo<input value="{{.User.Email}}" disabled></label>
+  <p class="muted small">Rol: {{roleLabel .User.Role}} · Último acceso: {{fecha .User.LastLoginAt}}</p>
+  <fieldset>
+    <legend>Cambiar contraseña <small class="muted">(opcional)</small></legend>
+    <label>Contraseña actual<input type="password" name="actual" autocomplete="current-password"></label>
+    <label>Nueva<input type="password" name="password" autocomplete="new-password" minlength="10"></label>
+    <label>Repite la nueva<input type="password" name="password2" autocomplete="new-password" minlength="10"></label>
+    <small class="muted">Al cambiarla se cierran tus otras sesiones abiertas.</small>
+  </fieldset>
+  <button class="btn primary">Guardar</button>
+</form>
+{{end}}

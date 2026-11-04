@@ -1,0 +1,16 @@
+{{define "content"}}
+{{if and .Tenant (ne .Tenant.Status "active")}}
+<p class="alert warn">Tu tienda está en pausa: los compradores ven un aviso y no pueden pedir.{{if .Tenant.StatusReason}} Motivo: {{.Tenant.StatusReason}}.{{end}} Comunícate con Nestor para reactivarla.</p>
+{{end}}
+<div class="cards">
+  <div class="card stat"><small>Productos</small><b>{{index .Data "productos"}}</b><span>en tu catálogo</span></div>
+  <div class="card stat"><small>Publicados</small><b>{{index .Data "publicados"}}</b><span>los ven tus compradores</span></div>
+  <div class="card stat"><small>Pedidos</small><b>{{index .Data "pedidos"}}</b><span>desde que abriste</span></div>
+</div>
+{{if .StoreURL}}
+<div class="card">
+  <small class="muted">Dirección de tu tienda</small>
+  <p><a href="{{.StoreURL}}" target="_blank" rel="noopener" class="mono">{{.StoreURL}}</a></p>
+</div>
+{{end}}
+{{end}}

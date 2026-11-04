@@ -18,18 +18,25 @@
 package setup
 
 import (
+	"crypto/rand"
+	"crypto/subtle"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"html/template"
 	"io"
 	"log"
 	"net"
 	"net/http"
+	"net/mail"
 	"net/url"
 	"strings"
 	"sync"
+	"time"
 
+	"nestorpos_store/src/admin"
 	"nestorpos_store/src/httpx"
+	"nestorpos_store/src/models"
 	"nestorpos_store/src/nfact"
 )
 
@@ -39,15 +46,27 @@ var files embed.FS
 var page = template.Must(template.ParseFS(files, "wizard.html"))
 
 // Wizard atiende el asistente. Activated dice si ya hay identidad; OnActivated
-// guarda la identidad y arranca la réplica; Progress describe la primera copia.
+// guarda la identidad y arranca la consulta del registro; EnsureTenant espera a
+// que la tienda quede registrada en la instancia; NeedsAdmin dice si todavía no
+// hay superadministrador.
 type Wizard struct {
 	DefaultNfact string
 	Activated    func() bool
 	OnActivated  func(id *nfact.Identity) error
 	Progress     func() map[string]any
+	EnsureTenant func() (*models.Tenant, error)
+	NeedsAdmin   func() bool
 
-	mu sync.Mutex // una activación a la vez
+	mu sync.Mutex // una activación (o alta de cuenta) a la vez
+
+	// Cookie de un solo uso que recibe el navegador que activó: sólo él puede
+	// crear el superadmin desde el asistente. Si se pierde, la cuenta se crea con
+	// un código de acceso de nfact (/admin/recuperar).
+	setupToken string
+	setupUntil time.Time
 }
+
+const setupCookie = "nstore_setup"
 
 // IsLocal — loopback o red privada (10/8, 172.16/12, 192.168/16, fc00::/7).
 func IsLocal(r *http.Request) bool {
@@ -68,12 +87,13 @@ func (wz *Wizard) Page(w http.ResponseWriter, r *http.Request) {
 		"NfactURL":      wz.DefaultNfact,
 		"NfactEditable": IsLocal(r),
 		"Activated":     wz.Activated(),
+		"PuedeCuenta":   wz.Activated() && wz.hasSetupCookie(r),
 	})
 }
 
-// Status — GET /_setup/estado: ¿activada? y avance de la primera copia.
+// Status — GET /_setup/estado: ¿activada?, ¿registrada? y ¿falta la cuenta?
 func (wz *Wizard) Status(w http.ResponseWriter, r *http.Request) {
-	out := map[string]any{"ok": true, "activated": wz.Activated()}
+	out := map[string]any{"ok": true, "activated": wz.Activated(), "needs_admin": wz.Activated() && wz.NeedsAdmin()}
 	if wz.Activated() && wz.Progress != nil {
 		out["progress"] = wz.Progress()
 	}
@@ -148,6 +168,10 @@ func (wz *Wizard) Activate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("[setup] instancia activada para «%s» (tienda %d) desde %s", st.Name, st.ID, httpx.ClientIP(r))
+	wz.setupToken = randToken()
+	wz.setupUntil = time.Now().Add(2 * time.Hour)
+	http.SetCookie(w, &http.Cookie{Name: setupCookie, Value: wz.setupToken, Path: "/", HttpOnly: true,
+		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil, Expires: wz.setupUntil})
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "store": map[string]any{
 		"name": st.Name, "slug": st.Slug, "public_url": st.PublicURL, "theme": st.Theme}})
 }
@@ -168,4 +192,85 @@ func friendly(err error) string {
 		return "No se pudo contactar a nfact en esa dirección. Revisa que esté en línea."
 	}
 	return "nfact rechazó la activación: " + m
+}
+
+func randToken() string {
+	b := make([]byte, 32)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
+
+func (wz *Wizard) hasSetupCookie(r *http.Request) bool {
+	c, err := r.Cookie(setupCookie)
+	return err == nil && wz.setupToken != "" && time.Now().Before(wz.setupUntil) &&
+		subtle.ConstantTimeCompare([]byte(c.Value), []byte(wz.setupToken)) == 1
+}
+
+// Account — POST /_setup/cuenta {nombre, email, password, password2}: crea el
+// superadmin y abre su sesión. Sólo con la cookie del navegador que activó y
+// mientras la tienda no tenga superadmin.
+func (wz *Wizard) Account(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) || r.Header.Get("X-Nstore-Setup") != "1" {
+		httpx.Error(w, http.StatusForbidden, "origin", "Petición rechazada: ábrela desde el asistente.")
+		return
+	}
+	wz.mu.Lock()
+	defer wz.mu.Unlock()
+	if !wz.Activated() {
+		httpx.Error(w, http.StatusConflict, "sin_activar", "Primero activa la tienda.")
+		return
+	}
+	if !wz.NeedsAdmin() {
+		httpx.Error(w, http.StatusConflict, "ya_hay", "La tienda ya tiene administrador: entra en /admin.")
+		return
+	}
+	if !wz.hasSetupCookie(r) {
+		httpx.Error(w, http.StatusForbidden, "sin_permiso", "Para crear la cuenta desde aquí usa el mismo navegador con el que activaste, o pide un código de acceso a Nestor.")
+		return
+	}
+	var req struct {
+		Nombre    string `json:"nombre"`
+		Email     string `json:"email"`
+		Password  string `json:"password"`
+		Password2 string `json:"password2"`
+	}
+	if err := json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&req); err != nil {
+		httpx.Error(w, http.StatusBadRequest, "cuerpo", "Datos inválidos.")
+		return
+	}
+	email := models.NormalizeEmail(req.Email)
+	if strings.TrimSpace(req.Nombre) == "" {
+		httpx.Error(w, http.StatusBadRequest, "nombre", "Escribe tu nombre.")
+		return
+	}
+	if a, err := mail.ParseAddress(email); err != nil || a.Address != email || !strings.Contains(email, ".") {
+		httpx.Error(w, http.StatusBadRequest, "email", "Escribe un correo válido.")
+		return
+	}
+	if req.Password != req.Password2 {
+		httpx.Error(w, http.StatusBadRequest, "password", "Las contraseñas no coinciden.")
+		return
+	}
+	hash, err := admin.HashPassword(req.Password)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "password", err.Error())
+		return
+	}
+	t, err := wz.EnsureTenant()
+	if err != nil {
+		httpx.Error(w, http.StatusServiceUnavailable, "registro", "La tienda todavía se está registrando; intenta en unos segundos.")
+		return
+	}
+	u, err := admin.CreateUser(t.ID, req.Nombre, email, hash, models.RoleSuperadmin)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "crear", err.Error())
+		return
+	}
+	if err := admin.OpenSession(w, r, u); err != nil {
+		log.Printf("[setup] cuenta creada pero no se abrió la sesión: %v", err)
+	}
+	wz.setupToken = "" // un solo uso
+	http.SetCookie(w, &http.Cookie{Name: setupCookie, Value: "", Path: "/", MaxAge: -1})
+	log.Printf("[setup] superadmin %s creado desde el asistente (%s)", email, httpx.ClientIP(r))
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "redirect": "/admin?aviso=bienvenida"})
 }

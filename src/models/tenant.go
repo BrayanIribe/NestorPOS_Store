@@ -61,10 +61,9 @@ type Tenant struct {
 	LastInboxAt       *time.Time `json:"last_inbox_at"`
 	LastSnapshotStats string     `gorm:"type:text" json:"-"`
 
-	// Réplica desde nfact (la instancia sirve UNA tienda). NfactStoreID es el id de
-	// la tienda en nfact; NfactRev, hasta qué revisión de su bitácora se aplicó.
+	// Registro en nfact (la instancia sirve UNA tienda). NfactStoreID es el id de
+	// la tienda en nfact; LastPullAt, la última vez que se consultó su registro.
 	NfactStoreID uint       `gorm:"index" json:"nfact_store_id"`
-	NfactRev     int64      `json:"nfact_rev"`
 	LastPullAt   *time.Time `json:"last_pull_at"`
 
 	// ContentRev sube con cada cambio de catálogo o de configuración. Sirve de

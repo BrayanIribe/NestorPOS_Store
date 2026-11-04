@@ -11,6 +11,7 @@ import (
 
 	"github.com/gorilla/mux"
 
+	"nestorpos_store/src/admin"
 	"nestorpos_store/src/config"
 	"nestorpos_store/src/editor"
 	"nestorpos_store/src/httpx"
@@ -25,6 +26,7 @@ type Deps struct {
 	Media    *media.Store
 	Resolver *storefront.Resolver
 	Static   fs.FS
+	Admin    *admin.Handler // el gestor (/admin); nil = sin gestor
 	Build    string
 	Status   func() map[string]any // estado de la réplica (nil si no hay)
 }
@@ -51,6 +53,11 @@ func NewRouter(d Deps) http.Handler {
 	// nfact (ncfdi › Tienda › Apariencia) y llega por la réplica; un cambio hecho
 	// aquí se perdería en la siguiente sincronización. Su código se conserva para
 	// la decisión pendiente sobre el editor (duda 4 del plan).
+
+	// El gestor va ANTES de las rutas de la tienda: /admin nunca es una página.
+	if d.Admin != nil {
+		d.Admin.Routes(r)
+	}
 
 	staticFS, _ := fs.Sub(d.Static, "static")
 	r.PathPrefix("/static/").Handler(cacheFor(30*24*time.Hour, http.StripPrefix("/static/", http.FileServer(http.FS(staticFS)))))

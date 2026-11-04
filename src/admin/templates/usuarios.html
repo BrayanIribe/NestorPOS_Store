@@ -1,0 +1,48 @@
+{{define "content"}}
+{{$csrf := .CSRF}}{{$me := .User.ID}}{{$roles := index .Data "roles"}}
+<p class="muted">Superadministrador: todo, incluidos usuarios y pagos. Administrador: todo menos usuarios y pagos. Catálogo: productos. Pedidos: atender pedidos.</p>
+<div class="list">
+    {{range index .Data "usuarios"}}
+      <div class="item">
+          <form method="post" action="/admin/usuarios/{{.ID}}" class="row">
+            <input type="hidden" name="_csrf" value="{{$csrf}}">
+            <span class="who"><input name="nombre" value="{{.Name}}" maxlength="160" aria-label="Nombre"><small>{{.Email}}{{if eq .ID $me}} · tú{{end}}</small></span>
+            <select name="rol" aria-label="Rol">{{$cur := .Role}}{{range $roles}}<option value="{{.}}" {{if eq . $cur}}selected{{end}}>{{roleLabel .}}</option>{{end}}</select>
+            <label class="check"><input type="checkbox" name="activo" value="1" {{if .Active}}checked{{end}}> Activo</label>
+            <small class="muted when">{{fecha .LastLoginAt}}</small>
+            <button class="btn small">Guardar</button>
+          </form>
+          <div class="row-tools">
+            <details>
+              <summary>Nueva contraseña</summary>
+              <form method="post" action="/admin/usuarios/{{.ID}}/contrasena" class="inline">
+                <input type="hidden" name="_csrf" value="{{$csrf}}">
+                <input type="password" name="password" minlength="10" placeholder="Al menos 10 caracteres" autocomplete="new-password" required>
+                <button class="btn small">Fijar</button>
+              </form>
+            </details>
+            {{if ne .ID $me}}
+            <details>
+              <summary class="danger">Eliminar</summary>
+              <form method="post" action="/admin/usuarios/{{.ID}}/borrar" class="inline">
+                <input type="hidden" name="_csrf" value="{{$csrf}}">
+                <span class="small">¿Eliminar a {{.Name}}? No se puede deshacer.</span>
+                <button class="btn small danger">Sí, eliminar</button>
+              </form>
+            </details>
+            {{end}}
+          </div>
+      </div>
+    {{end}}
+</div>
+
+<form method="post" action="/admin/usuarios" class="card stack narrow" autocomplete="off">
+  <h2>Nuevo usuario</h2>
+  <input type="hidden" name="_csrf" value="{{.CSRF}}">
+  <label>Nombre<input name="nombre" value="{{.Form.Get "nombre"}}" maxlength="160" required></label>
+  <label>Correo<input type="email" name="email" value="{{.Form.Get "email"}}" required></label>
+  <label>Rol<select name="rol">{{$sel := .Form.Get "rol"}}{{range $roles}}<option value="{{.}}" {{if or (eq . $sel) (and (eq $sel "") (eq . "admin"))}}selected{{end}}>{{roleLabel .}}</option>{{end}}</select></label>
+  <label>Contraseña inicial<input type="password" name="password" minlength="10" autocomplete="new-password" required><small>Al menos 10 caracteres. Compártela con la persona; puede cambiarla en Mi cuenta.</small></label>
+  <button class="btn primary">Crear usuario</button>
+</form>
+{{end}}

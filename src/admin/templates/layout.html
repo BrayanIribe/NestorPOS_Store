@@ -1,0 +1,46 @@
+{{define "layout"}}<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{.Title}} · {{if .Tenant}}{{.Tenant.Name}}{{else}}Nestor Store{{end}}</title>
+<link rel="stylesheet" href="/static/admin/admin.css">
+</head>
+<body class="{{if .NoLayout}}solo{{else}}app{{end}}">
+{{if .NoLayout}}
+<main class="auth">
+  <div class="auth-card">
+    <div class="brand"><span class="mark">{{template "icon-store"}}</span><span>{{if .Tenant}}{{.Tenant.Name}}{{else}}Nestor Store{{end}}</span></div>
+    {{template "content" .}}
+  </div>
+</main>
+{{else}}
+<aside class="side">
+  <div class="brand"><span class="mark">{{template "icon-store"}}</span><span class="brand-name">{{if .Tenant}}{{.Tenant.Name}}{{end}}</span></div>
+  <nav class="nav">
+    {{$r := .User.Role}}{{$s := .Section}}
+    {{if can $r "inicio"}}<a href="/admin" class="{{if eq $s "inicio"}}on{{end}}">Inicio</a>{{end}}
+    {{if can $r "catalogo"}}<a href="/admin/catalogo" class="{{if eq $s "catalogo"}}on{{end}}">Catálogo</a>{{end}}
+    {{if can $r "pedidos"}}<a href="/admin/pedidos" class="{{if eq $s "pedidos"}}on{{end}}">Pedidos</a>{{end}}
+    {{if can $r "pagos"}}<a href="/admin/pagos" class="{{if eq $s "pagos"}}on{{end}}">Pagos</a>{{end}}
+    {{if can $r "apariencia"}}<a href="/admin/apariencia" class="{{if eq $s "apariencia"}}on{{end}}">Apariencia</a>{{end}}
+    {{if can $r "usuarios"}}<a href="/admin/usuarios" class="{{if eq $s "usuarios"}}on{{end}}">Usuarios</a>{{end}}
+  </nav>
+  <div class="side-foot">
+    {{if .StoreURL}}<a href="{{.StoreURL}}" target="_blank" rel="noopener" class="ghost">Ver mi tienda</a>{{end}}
+    <a href="/admin/cuenta" class="me"><b>{{.User.Name}}</b><small>{{roleLabel .User.Role}}</small></a>
+    <form method="post" action="/admin/salir"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="link">Salir</button></form>
+  </div>
+</aside>
+<main class="main">
+  <header class="head"><h1>{{.Title}}</h1></header>
+  {{if .Aviso}}<p class="alert ok">{{.Aviso}}</p>{{end}}
+  {{if .Error}}<p class="alert err">{{.Error}}</p>{{end}}
+  {{template "content" .}}
+</main>
+{{end}}
+</body>
+</html>{{end}}
+
+{{define "icon-store"}}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 006 0 3 3 0 006 0 3 3 0 006 0"/><path d="M5 12v8h14v-8"/></svg>{{end}}
