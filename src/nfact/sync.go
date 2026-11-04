@@ -378,7 +378,7 @@ func (s *Syncer) applyProducts(t *models.Tenant, prods []Product) error {
 				"is_bulk": p.IsBulk, "is_hidden": !p.Published, "deleted": !p.Active, "unit_code": p.Unit,
 				"search_text": textutil.Fold(strings.Join([]string{p.Name, p.Barcode, p.SKU, desc}, " ")),
 				"price_cents": money.UnitPriceCents(p.PriceMx, money.ScaleMicro, p.IvaMx, p.IepsMx, false),
-				"stock_json": stockJSON, "stock_total": available, "available": available,
+				"stock_json":  stockJSON, "stock_total": available, "available": available,
 				"missing_snapshots": 0, "updated_at": time.Now().UTC(),
 			}
 			var row models.Product

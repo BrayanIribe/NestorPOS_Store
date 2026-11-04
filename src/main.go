@@ -3,8 +3,12 @@
 // Sirve el sitio público (SSR, plantillas), el carrito y el cobro. Todo lo que
 // muestra lo replica de nfact, la fuente de verdad (TEC/PLAN_TIENDA_INSTANCIAS.md).
 //
-//	nstore -activar NST-XXXX-XXXX -nfact http://127.0.0.1:8530   # una vez
-//	nstore -port 8641                                             # servir
+//	nstore -port 8641
+//
+// Sin activar, cualquier página muestra el asistente de bienvenida: se escribe el
+// código de activación (ncfdi › Tiendas en línea › Conectar instancia) y la tienda
+// queda conectada sin reiniciar. Desatendida: STORE_ACTIVATION_CODE en el entorno.
+// -activar sigue disponible para scripts.
 package main
 
 import (
@@ -32,6 +36,7 @@ import (
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/nfact"
 	"nestorpos_store/src/servers"
+	"nestorpos_store/src/setup"
 	"nestorpos_store/src/storefront"
 	"nestorpos_store/src/theme"
 	"nestorpos_store/src/web"
@@ -91,22 +96,33 @@ func main() {
 	store := media.New(cfg.MediaDir)
 	resolver := storefront.NewResolver(cfg)
 
-	id, err := nfact.LoadIdentity(cfg.InstanceFile)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			log.Fatalf("esta instancia no está activada: pide un código en nfact (Tiendas en línea › Conectar instancia) y corre «nstore -activar <código> -nfact <url>»")
-		}
-		log.Fatalf("[nfact] %v", err)
-	}
-	syncer := &nfact.Syncer{Client: nfact.NewClient(id), Media: store, StoreID: id.StoreID, Invalidate: resolver.Invalidate}
-
-	staticFS, _ := fs.Sub(web.FS, ".")
-	handler := servers.NewRouter(servers.Deps{Cfg: cfg, Themes: themes, Media: store, Resolver: resolver,
-		Static: staticFS, Build: build, Status: syncer.Status})
-
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go syncer.Run(ctx, cfg.SyncEvery)
+
+	// La réplica arranca cuando hay identidad: al iniciar si ya estaba activada,
+	// o en caliente cuando el asistente (o la activación desatendida) la obtiene.
+	inst := &instance{cfg: cfg, media: store, invalidate: resolver.Invalidate, ctx: ctx}
+	if id, err := nfact.LoadIdentity(cfg.InstanceFile); err == nil {
+		inst.start(id)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		log.Fatalf("[nfact] %v", err)
+	} else if cfg.ActivationCode != "" {
+		// Desatendida: el instalador dejó el código en el entorno.
+		if err := inst.activate(cfg.NfactURL, cfg.ActivationCode, "http://127.0.0.1:"+cfg.Port); err != nil {
+			log.Printf("[nfact] activación desatendida falló (%v): queda el asistente en el navegador", err)
+		}
+	}
+	if !inst.activated() {
+		log.Printf("[store] instancia SIN ACTIVAR: abre http://localhost:%s para el asistente de bienvenida", cfg.Port)
+	}
+
+	staticFS, _ := fs.Sub(web.FS, ".")
+	shop := servers.NewRouter(servers.Deps{Cfg: cfg, Themes: themes, Media: store, Resolver: resolver,
+		Static: staticFS, Build: build, Status: inst.status})
+	wz := &setup.Wizard{DefaultNfact: cfg.NfactURL, Activated: inst.activated, Progress: inst.progress,
+		OnActivated: func(id *nfact.Identity) error { return inst.adopt(id) }}
+	handler := setupGate(inst, wz, shop)
+
 	go func() {
 		t := time.NewTicker(6 * time.Hour)
 		defer t.Stop()
@@ -129,7 +145,7 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 	go func() {
-		log.Printf("[store] tienda %d («%s») en :%s · nfact %s · %d plantillas", id.StoreID, id.Slug, cfg.Port, id.NfactURL, len(themes.List()))
+		log.Printf("[store] escuchando en :%s · %d plantillas", cfg.Port, len(themes.List()))
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatal(err)
 		}

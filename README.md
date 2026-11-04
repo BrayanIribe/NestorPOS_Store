@@ -24,9 +24,12 @@ ncfdi ──▶ nfact (fuente de verdad, MySQL)
           nstore (esta app, SQLite propio) ──▶ compradores
 ```
 
-1. **Activación (una vez):** staff genera en ncfdi un código de un solo uso
-   (Tiendas en línea › Conectar instancia). La instancia lo canjea por su credencial
-   (`data/instancia.json`, 0600).
+1. **Activación (una vez, desde el navegador):** la instancia arranca sola; mientras
+   no está activada, cualquier página muestra un **asistente de bienvenida**. Staff
+   genera en ncfdi un código de un solo uso (Tiendas en línea › Conectar instancia),
+   se escribe en el asistente y la instancia lo canjea por su credencial
+   (`data/instancia.json`, 0600) y empieza a copiar **sin reiniciar**. Desatendida:
+   `STORE_ACTIVATION_CODE` en el entorno.
 2. **Réplica:** al arrancar sin datos hace una copia completa; luego, cada 30 s, pide
    la bitácora desde su última revisión y baja sólo lo que cambió. Las fotos se bajan
    una vez (por hash) y la instancia genera sus tamaños.
@@ -39,11 +42,11 @@ Con nfact corriendo en `127.0.0.1:8530` y la tienda creada en `/admin/tiendas`:
 
 ```bash
 cp .env.example .env
-go run ./src -activar NST-XXXX-XXXX -nfact http://127.0.0.1:8530   # el código de ncfdi
 go run ./src -port 8641
 ```
 
-Abrir `http://localhost:8641` (o `http://<slug>.localhost:8641`).
+Abrir `http://localhost:8641`: aparece el asistente; escribir el código que da ncfdi.
+Después esa misma dirección (o `http://<slug>.localhost:8641`) es la tienda.
 Estado de la réplica: `http://localhost:8641/api/v1/system/status`.
 
 Pruebas: `go test ./src/...` (dinero, plantillas, markdown seguro, ofertas y la

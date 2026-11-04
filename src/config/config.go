@@ -39,6 +39,11 @@ type Config struct {
 	InstanceFile string
 	// SyncEvery: cada cuánto se pregunta a nfact si hay cambios.
 	SyncEvery time.Duration
+	// NfactURL: la dirección de nfact que propone el asistente de bienvenida.
+	NfactURL string
+	// ActivationCode: activación desatendida. Si la instancia arranca sin
+	// identidad y con este código, se activa sola (lo usa el instalador del gestor).
+	ActivationCode string
 	// TrustProxy: tomar la IP del cliente de X-Forwarded-For (sólo detrás del proxy de
 	// producción; sin proxy delante permitiría falsificar la IP).
 	TrustProxy bool
@@ -88,6 +93,8 @@ func load() *Config {
 		InvoicePortalBase: strings.TrimRight(env("STORE_INVOICE_PORTAL_BASE", "https://facturacion.nestor-pos.mx"), "/"),
 	}
 	c.InstanceFile = env("STORE_INSTANCE_FILE", "data/instancia.json")
+	c.NfactURL = strings.TrimRight(env("STORE_NFACT_URL", "https://pos-api.tecpyme.mx"), "/")
+	c.ActivationCode = env("STORE_ACTIVATION_CODE", "")
 	c.SyncEvery = 30 * time.Second
 	if d, err := time.ParseDuration(env("STORE_SYNC_EVERY", "30s")); err == nil && d >= 5*time.Second {
 		c.SyncEvery = d
@@ -102,7 +109,6 @@ func load() *Config {
 	}
 	sum := sha256.Sum256([]byte(secret))
 	c.SecretKey = sum[:]
-
 
 	tz := env("STORE_TZ", "America/Mexico_City")
 	loc, err := time.LoadLocation(tz)
