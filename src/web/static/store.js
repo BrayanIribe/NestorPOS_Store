@@ -123,14 +123,54 @@
       if (i !== idx) { idx = i; mark(); }
     }, { passive: true });
     mark();
+    // Duración por pieza (como la propaganda de npos): data-dur > 0 manda; si no,
+    // una imagen dura lo del carrusel y un video avanza al terminar (tope 5 min).
+    // Sólo se reproduce el video visible. data-autoplay = 0: no avanza solo.
     var secs = parseInt(sl.getAttribute('data-autoplay') || '0', 10);
-    if (secs > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      var paused = false;
-      sl.addEventListener('mouseenter', function () { paused = true; });
-      sl.addEventListener('mouseleave', function () { paused = false; });
-      setInterval(function () { if (!paused && !document.hidden) go(idx + 1); }, secs * 1000);
+    var auto = secs > 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var timer = null, hover = false, shown = -1;
+    slides.forEach(function (s) { var v = $('video', s); if (v) v.loop = false; });
+    function schedule() {
+      clearTimeout(timer);
+      slides.forEach(function (s, i) {
+        var v = $('video', s);
+        if (!v) return;
+        if (i === idx) { if (shown !== idx) { try { v.currentTime = 0; } catch (e) {} } v.play().catch(function () {}); }
+        else v.pause();
+      });
+      shown = idx;
+      if (!auto) return;
+      var s = slides[idx], v = $('video', s), d = parseInt(s.getAttribute('data-dur') || '0', 10);
+      var ms = d > 0 ? d * 1000 : (v ? 300000 : secs * 1000);
+      timer = setTimeout(function () { if (hover || document.hidden) schedule(); else go(idx + 1); }, ms);
     }
+    slides.forEach(function (s) {
+      var v = $('video', s);
+      if (v) v.addEventListener('ended', function () {
+        if (slides[idx] === s && auto && !(parseInt(s.getAttribute('data-dur') || '0', 10) > 0)) go(idx + 1);
+        else { v.currentTime = 0; v.play().catch(function () {}); }
+      });
+    });
+    var markOrig = mark;
+    mark = function () { markOrig(); schedule(); };
+    sl.addEventListener('mouseenter', function () { hover = true; });
+    sl.addEventListener('mouseleave', function () { hover = false; });
+    schedule();
   });
+
+  // Video del carrusel con audio: el navegador sólo deja reproducirlo en silencio
+  // hasta que la persona lo pida; este botón lo activa o lo vuelve a silenciar.
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-sound]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var v = b.parentNode.querySelector('video');
+    if (!v) return;
+    v.muted = !v.muted;
+    if (!v.muted) v.play().catch(function () {});
+    b.setAttribute('aria-pressed', String(!v.muted));
+    b.setAttribute('aria-label', v.muted ? 'Activar sonido' : 'Silenciar');
+  }, true);
 
   // ---- Carriles de productos con flechas (escritorio) ----
   function wireRail(rail) {

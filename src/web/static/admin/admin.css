@@ -251,3 +251,6 @@ body.modal-open{overflow:hidden}
 .imged__bg{flex-direction:row!important;align-items:center;gap:8px!important}
 .imged__bg input{width:44px;height:34px;padding:2px}
 .imged__foot{display:flex;justify-content:flex-end;gap:8px}
+.alert.info{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
+.tag.st-pausada{background:#f1f3f8;color:#475569}.tag.st-pendiente{background:#fff7ed;color:#c2410c}
+.srow .pinfo .ptags{display:flex;gap:6px;flex-wrap:wrap;margin:3px 0}

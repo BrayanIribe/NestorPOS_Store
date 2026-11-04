@@ -70,6 +70,8 @@ var icons = map[string]string{
 	"info":          `<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>`,
 	"trash":         `<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>`,
 	"arrow-right":   `<path d="M5 12h14M13 6l6 6-6 6"/>`,
+	"volume-x":      `<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>`,
+	"volume-2":      `<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>`,
 	"star":          `<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/>`,
 	"bag":           `<path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>`,
 	"package":       `<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>`,

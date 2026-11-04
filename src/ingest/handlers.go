@@ -33,6 +33,7 @@ type Handlers struct {
 	Applier    *Applier
 	Worker     *Worker
 	HostTenant func(host string) *models.Tenant
+	Invalidate func() // olvida la caché del sitio tras cambiar la configuración
 }
 
 type tenantHandler func(w http.ResponseWriter, r *http.Request, t *models.Tenant)

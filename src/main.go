@@ -128,7 +128,7 @@ func main() {
 	}}
 	applier := &ingest.Applier{Media: store}
 	worker := ingest.NewWorker(applier)
-	ih := &ingest.Handlers{Applier: applier, Worker: worker}
+	ih := &ingest.Handlers{Applier: applier, Worker: worker, Invalidate: resolver.Invalidate}
 	go worker.Run(ctx)
 	// Búsqueda avanzada (Algolia): sólo trabaja si la tienda la contrató en nfact.
 	finder := search.New(cfg.Location)

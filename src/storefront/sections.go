@@ -3,6 +3,7 @@ package storefront
 import (
 	"fmt"
 	"sort"
+	"time"
 
 	"nestorpos_store/src/catalog"
 	"nestorpos_store/src/storecfg"
@@ -59,7 +60,14 @@ func HomeSections(th *theme.Theme, cfg *storecfg.Config, cat *catalog.Catalog, d
 		limit := intSetting(s, "limit", 10)
 		switch s.Type {
 		case "hero":
-			rs.Banners = cfg.Banners.Hero
+			// Sólo lo que se muestra AHORA: sin pausa (en la tienda ni en la caja),
+			// dentro de su vigencia y con su archivo. La hora es la de la tienda.
+			now := time.Now().In(cat.Loc)
+			for _, b := range cfg.Banners.Hero {
+				if b.LiveAt(now) {
+					rs.Banners = append(rs.Banners, b)
+				}
+			}
 			rs.Side = cfg.Banners.Side
 			// Sin banners se muestra un héroe de texto con los colores de la marca.
 		case "category_grid":

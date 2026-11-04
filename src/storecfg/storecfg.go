@@ -69,17 +69,31 @@ type Image struct {
 	// (mostrar completa con relleno Bg); Focus: center | top | bottom | left | right.
 	// Editor de imagen del gestor: la original (para volver a ajustar sin perder
 	// calidad) y su posición en el cuadro («x,y,w,bg» relativos al cuadro).
-	OrigURL  string `json:"orig_url,omitempty"`
-	Crop     string `json:"crop,omitempty"`
-	Fit      string `json:"fit,omitempty"`
-	Focus    string `json:"focus,omitempty"`
-	Bg       string `json:"bg,omitempty"`
-	URL      string `json:"url"`
-	Link     string `json:"link"`
-	Alt      string `json:"alt"`
-	Title    string `json:"title"`
-	Subtitle string `json:"subtitle"`
-	CTA      string `json:"cta"`
+	OrigURL string `json:"orig_url,omitempty"`
+	Crop    string `json:"crop,omitempty"`
+	Fit     string `json:"fit,omitempty"`
+	Focus   string `json:"focus,omitempty"`
+	Bg      string `json:"bg,omitempty"`
+	// Opciones por pieza (las mismas de la propaganda digital de npos).
+	Off      bool   `json:"off,omitempty"`       // en pausa en la tienda
+	StartsAt string `json:"starts_at,omitempty"` // RFC3339; vacío = sin límite
+	EndsAt   string `json:"ends_at,omitempty"`
+	Duration int    `json:"duration,omitempty"` // s en pantalla; 0 = el del carrusel (imagen) o hasta el final (video)
+	Sound    bool   `json:"sound,omitempty"`    // video con audio: el comprador lo activa con un botón
+	// Anuncio de Nestor POS (propaganda digital, conector): imagen/video, vigencia,
+	// duración, audio y orden los manda la caja; la tienda sólo pone lo de la web.
+	Source     string `json:"source,omitempty"` // "npos"
+	SourceID   uint   `json:"source_id,omitempty"`
+	SourceHash string `json:"source_hash,omitempty"`
+	SourceOff  bool   `json:"source_off,omitempty"` // en pausa en la caja
+	SourceSort int    `json:"source_sort,omitempty"`
+	Name       string `json:"name,omitempty"` // nombre interno (el de la campaña en npos)
+	URL        string `json:"url"`
+	Link       string `json:"link"`
+	Alt        string `json:"alt"`
+	Title      string `json:"title"`
+	Subtitle   string `json:"subtitle"`
+	CTA        string `json:"cta"`
 }
 
 // Banners: Hero = carrusel principal; Side = banners laterales del héroe dividido

@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"nestorpos_store/src/media"
@@ -40,6 +41,47 @@ type slideRow struct {
 	storecfg.Image
 	I        int
 	KindName string
+	State    string // vigente | pausada | programada | vencida | pendiente
+	When     string // vigencia legible
+}
+
+// countLocal — diapositivas del comercio (las de la caja no cuentan para el tope).
+func countLocal(hs []storecfg.Image) int {
+	n := 0
+	for _, b := range hs {
+		if !b.FromPOS() {
+			n++
+		}
+	}
+	return n
+}
+
+const dtLocal = "2006-01-02T15:04" // <input type="datetime-local">
+
+func (h *Handler) fmtLocal(rfc string) string {
+	if t, err := time.Parse(time.RFC3339, rfc); err == nil {
+		return t.In(h.loc()).Format(dtLocal)
+	}
+	return ""
+}
+
+func (h *Handler) vigencia(b storecfg.Image) string {
+	f := func(rfc string) string {
+		if t, err := time.Parse(time.RFC3339, rfc); err == nil {
+			return t.In(h.loc()).Format("02/01/2006 15:04")
+		}
+		return ""
+	}
+	a, z := f(b.StartsAt), f(b.EndsAt)
+	switch {
+	case a != "" && z != "":
+		return "del " + a + " al " + z
+	case a != "":
+		return "desde el " + a
+	case z != "":
+		return "hasta el " + z
+	}
+	return ""
 }
 
 func kindOf(b storecfg.Image) string {
@@ -104,7 +146,7 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 				name = sk.Label
 			}
 		}
-		rows = append(rows, slideRow{Image: b, I: i, KindName: name})
+		rows = append(rows, slideRow{Image: b, I: i, KindName: name, State: b.SlideState(time.Now()), When: h.vigencia(b)})
 	}
 	hero := h.heroSection(cfg)
 	v.Data["slides"], v.Data["tipos"], v.Data["max"] = rows, slideKinds, maxSlides
@@ -128,17 +170,27 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 	if s := r.URL.Query().Get("editar"); s != "" {
 		if i, err := strconv.Atoi(s); err == nil && i >= 0 && i < len(cfg.Banners.Hero) {
 			b := cfg.Banners.Hero[i]
-			v.Data["editando"] = slideRow{Image: b, I: i, KindName: kindOf(b)}
+			v.Data["editando"] = slideRow{Image: b, I: i, KindName: kindOf(b), State: b.SlideState(time.Now()), When: h.vigencia(b)}
 			if v.Form.Get("tipo") == "" {
 				for k, val := range map[string]string{"tipo": kindOf(b), "titulo": b.Title, "subtitulo": b.Subtitle, "boton": b.CTA, "liga": b.Link, "alt": b.Alt,
-					"ajuste": b.Fit, "enfoque": b.Focus, "relleno": b.Bg} {
+					"ajuste": b.Fit, "enfoque": b.Focus, "relleno": b.Bg, "desde": h.fmtLocal(b.StartsAt), "hasta": h.fmtLocal(b.EndsAt)} {
 					v.Form.Set(k, val)
+				}
+				if b.Duration > 0 {
+					v.Form.Set("duracion", strconv.Itoa(b.Duration))
+				}
+				if !b.Off {
+					v.Form.Set("activa", "1")
+				}
+				if b.Sound {
+					v.Form.Set("sonido", "1")
 				}
 			}
 		}
 	}
 	if v.Form.Get("tipo") == "" {
 		v.Form.Set("tipo", "image")
+		v.Form.Set("activa", "1")
 	}
 	if v.Form.Get("relleno") == "" {
 		v.Form.Set("relleno", "#ffffff")
@@ -293,6 +345,10 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 			fail("Esa diapositiva ya no existe.")
 			return
 		}
+		if acc == "quitar" && slides[idx].FromPOS() {
+			fail("Ese anuncio viene de Nestor POS (Propaganda digital): se quita en npos. Aquí puedes pausarlo sólo en la tienda.")
+			return
+		}
 		apply = func(c *storecfg.Config) {
 			hs := c.Banners.Hero
 			if idx >= len(hs) {
@@ -317,7 +373,7 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 			fail("Esa diapositiva ya no existe.")
 			return
 		}
-		if !editing && len(slides) >= maxSlides {
+		if !editing && countLocal(slides) >= maxSlides {
 			fail(fmt.Sprintf("El carrusel admite hasta %d diapositivas.", maxSlides))
 			return
 		}
@@ -325,10 +381,49 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 		if editing {
 			b = slides[idx]
 		}
-		b.Kind = f.Get("tipo")
+		pos := b.FromPOS() // de la caja: sólo lo de la web
+		if !pos {
+			b.Kind = f.Get("tipo")
+		}
 		if b.Kind != "image" && b.Kind != "video" && b.Kind != "text" {
 			fail("Elige el tipo de diapositiva.")
 			return
+		}
+		// Cuándo se muestra. En los de la caja, vigencia/duración/audio los manda npos;
+		// aquí sólo la pausa EN LA TIENDA.
+		b.Off = f.Get("activa") != "1"
+		if !pos {
+			var starts, ends time.Time
+			var err error
+			b.StartsAt, b.EndsAt = "", ""
+			if d := strings.TrimSpace(f.Get("desde")); d != "" {
+				if starts, err = time.ParseInLocation(dtLocal, d, h.loc()); err != nil {
+					fail("Fecha «desde» inválida.")
+					return
+				}
+				b.StartsAt = starts.UTC().Format(time.RFC3339)
+			}
+			if d := strings.TrimSpace(f.Get("hasta")); d != "" {
+				if ends, err = time.ParseInLocation(dtLocal, d, h.loc()); err != nil {
+					fail("Fecha «hasta» inválida.")
+					return
+				}
+				b.EndsAt = ends.UTC().Format(time.RFC3339)
+			}
+			if b.StartsAt != "" && b.EndsAt != "" && !ends.After(starts) {
+				fail("La vigencia termina antes de empezar.")
+				return
+			}
+			b.Duration = 0
+			if d := strings.TrimSpace(f.Get("duracion")); d != "" {
+				n, err := strconv.Atoi(d)
+				if err != nil || n < 0 || n > 300 {
+					fail("Duración: de 0 a 300 segundos.")
+					return
+				}
+				b.Duration = n
+			}
+			b.Sound = b.Kind == "video" && f.Get("sonido") == "1"
 		}
 		b.Title, b.Subtitle, b.CTA, b.Alt = strings.TrimSpace(f.Get("titulo")), strings.TrimSpace(f.Get("subtitulo")),
 			strings.TrimSpace(f.Get("boton")), strings.TrimSpace(f.Get("alt"))
@@ -360,8 +455,13 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 		} else if !theme.ValidColor(b.Bg) {
 			b.Bg = "#ffffff"
 		}
-		// Archivos: los que no se suben se conservan (al editar).
-		img, msg := h.saveSlideImage(t, r, "imagen")
+		// Archivos: los que no se suben se conservan (al editar). De la caja sólo se
+		// acepta el encuadre de su imagen; su archivo, su video y su versión de
+		// celular no se cambian aquí.
+		var img, msg string
+		if !pos || b.Kind == "image" {
+			img, msg = h.saveSlideImage(t, r, "imagen")
+		}
 		if msg != "" {
 			fail(msg)
 			return
@@ -384,18 +484,20 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 				b.OrigURL, b.Crop = "", ""
 			}
 		}
-		mob, msg := h.saveSlideImage(t, r, "imagen_movil")
-		if msg != "" {
-			fail(msg)
-			return
+		if !pos {
+			mob, msg := h.saveSlideImage(t, r, "imagen_movil")
+			if msg != "" {
+				fail(msg)
+				return
+			}
+			if mob != "" {
+				b.MobileURL = mob
+			}
+			if f.Get("quitar_movil") == "1" {
+				b.MobileURL = ""
+			}
 		}
-		if mob != "" {
-			b.MobileURL = mob
-		}
-		if f.Get("quitar_movil") == "1" {
-			b.MobileURL = ""
-		}
-		if b.Kind == "video" {
+		if b.Kind == "video" && !pos {
 			data, _, err := readUpload(r, "video")
 			if err != nil {
 				fail("No se pudo leer el video.")
@@ -420,20 +522,22 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 				b.VideoURL = "/media/" + rel
 			}
 		}
-		switch b.Kind {
-		case "image":
+		switch {
+		case pos:
+			// el archivo lo manda la caja (puede estar por llegar)
+		case b.Kind == "image":
 			b.VideoURL = ""
 			if b.URL == "" {
 				fail("Sube la imagen de la diapositiva.")
 				return
 			}
-		case "video":
+		case b.Kind == "video":
 			b.MobileURL = ""
 			if b.VideoURL == "" {
 				fail("Sube el video (MP4 o WebM).")
 				return
 			}
-		case "text":
+		case b.Kind == "text":
 			b.URL, b.MobileURL, b.VideoURL = "", "", ""
 			if b.Title == "" {
 				fail("Un banner de texto necesita al menos el título.")
@@ -441,6 +545,20 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		apply = func(c *storecfg.Config) {
+			if pos {
+				// Por su id de la caja (una sincronización pudo moverla) y sólo lo de la
+				// web: lo demás pudo cambiar en la caja mientras se editaba.
+				for i := range c.Banners.Hero {
+					cur := &c.Banners.Hero[i]
+					if cur.FromPOS() && cur.SourceID == b.SourceID {
+						cur.Title, cur.Subtitle, cur.CTA, cur.Link, cur.Alt, cur.Off = b.Title, b.Subtitle, b.CTA, b.Link, b.Alt, b.Off
+						if cur.SourceHash == b.SourceHash && img != "" {
+							cur.URL, cur.OrigURL, cur.Crop = b.URL, b.OrigURL, b.Crop
+						}
+					}
+				}
+				return
+			}
 			if editing {
 				if idx < len(c.Banners.Hero) {
 					c.Banners.Hero[idx] = b
