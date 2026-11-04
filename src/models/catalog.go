@@ -127,6 +127,10 @@ type Product struct {
 	// POS no mande su ranking.
 	SoldUnits int64
 
+	// Reseñas PUBLICADAS (ver Review / RecountRating).
+	RatingCount int64 `gorm:"not null;default:0"`
+	RatingSum   int64 `gorm:"not null;default:0"`
+
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }

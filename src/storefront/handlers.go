@@ -32,6 +32,7 @@ func (s *Server) Routes(r *mux.Router) {
 	r.HandleFunc("/checkout", h(s.CheckoutPage)).Methods("GET")
 	r.HandleFunc("/checkout", h(s.CheckoutSubmit)).Methods("POST")
 	r.HandleFunc("/pedido/{token}", h(func(w http.ResponseWriter, r *http.Request) { s.OrderPage(w, r, mux.Vars(r)["token"]) })).Methods("GET")
+	r.HandleFunc("/pedido/{token}/resena", h(s.ReviewSubmit)).Methods("POST")
 	r.HandleFunc("/pagina/{slug}", h(s.ContentPage)).Methods("GET", "HEAD")
 	r.HandleFunc("/sucursales", h(s.Locations)).Methods("GET", "HEAD")
 	r.HandleFunc("/api/sugerencias", h(s.Suggest)).Methods("GET")
@@ -249,7 +250,8 @@ func (s *Server) Robots(w http.ResponseWriter, r *http.Request) {
 func (s *Server) Sitemap(w http.ResponseWriter, r *http.Request) {
 	pd, cat, _ := s.base(w, r)
 	type u struct {
-		Loc string `xml:"loc"`
+		Loc     string `xml:"loc"`
+		LastMod string `xml:"lastmod,omitempty"`
 	}
 	type set struct {
 		XMLName xml.Name `xml:"urlset"`
@@ -257,15 +259,19 @@ func (s *Server) Sitemap(w http.ResponseWriter, r *http.Request) {
 		URLs    []u      `xml:"url"`
 	}
 	out := set{NS: "http://www.sitemaps.org/schemas/sitemap/0.9"}
-	out.URLs = append(out.URLs, u{pd.S.URL + "/"}, u{pd.S.URL + "/catalogo"})
+	out.URLs = append(out.URLs, u{Loc: pd.S.URL + "/"}, u{Loc: pd.S.URL + "/catalogo"})
 	for _, d := range pd.Depts {
-		out.URLs = append(out.URLs, u{pd.S.URL + d.URL})
+		out.URLs = append(out.URLs, u{Loc: pd.S.URL + d.URL})
 	}
 	for _, p := range cat.AllPublished(45000) {
-		out.URLs = append(out.URLs, u{pd.S.URL + p.URL})
+		lm := ""
+		if !p.UpdatedAt.IsZero() {
+			lm = p.UpdatedAt.UTC().Format("2006-01-02")
+		}
+		out.URLs = append(out.URLs, u{pd.S.URL + p.URL, lm})
 	}
 	for _, pg := range pd.Cfg.Pages {
-		out.URLs = append(out.URLs, u{pd.S.URL + "/pagina/" + pg.Slug})
+		out.URLs = append(out.URLs, u{Loc: pd.S.URL + "/pagina/" + pg.Slug})
 	}
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")

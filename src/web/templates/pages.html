@@ -54,6 +54,7 @@
 <div class="pdp__info">
 {{with $p.DeptName}}<a class="pdp__dept" href="/d/{{$p.DeptSlug}}">{{.}}</a>{{end}}
 <h1 class="pdp__title">{{$p.Name}}</h1>
+{{if $p.ShowRating}}<p class="rating rating--lg">{{template "stars" (dict "Pct" $p.RatingPct "Label" (printf "%.1f de 5 estrellas" $p.RatingAvg))}}<span>{{printf "%.1f" $p.RatingAvg}} · {{$p.RatingCount}} {{if eq $p.RatingCount 1}}reseña{{else}}reseñas{{end}}</span></p>{{end}}
 {{with $p.Brand}}<p class="pdp__sku">Marca: <span>{{.}}</span></p>{{end}}{{if $pd.Cfg.Catalog.ShowSKU}}<p class="pdp__sku">{{with $p.SKU}}{{$pd.Cfg.Catalog.SKULabel}}: <span>{{.}}</span>{{end}}{{if and $p.Barcode (ne $p.Barcode $p.SKU)}} · EAN {{$p.Barcode}}{{end}}</p>{{end}}
 <div class="pdp__price">{{template "price" $p}}<p class="muted small">Precio con impuestos incluidos{{if $p.IsBulk}} · se vende por {{$p.UnitLabel}}{{end}}</p></div>
 {{with $p.OfferName}}<p class="pdp__offer">{{icon "tag"}}<span>{{.}}</span></p>{{end}}
@@ -72,6 +73,10 @@
 </div>
 </div>
 {{with $p.Description}}<section class="pdp__desc"><h2>Descripción</h2><div class="prose">{{md .}}</div></section>{{end}}
+{{if $p.ShowRating}}<section class="pdp__reviews" id="resenas"><h2>Opiniones de compradores</h2>
+<p class="rating rating--lg">{{template "stars" (dict "Pct" $p.RatingPct "Label" (printf "%.1f de 5 estrellas" $p.RatingAvg))}}<span>{{printf "%.1f" $p.RatingAvg}} de 5 · {{$p.RatingCount}} {{if eq $p.RatingCount 1}}reseña{{else}}reseñas{{end}}</span></p>
+<ul class="reviews">{{range $p.Reviews}}<li><div class="reviews__head">{{template "stars" (dict "Pct" .RatingPct "Label" (printf "%d de 5 estrellas" .Rating))}}<strong>{{.Author}}</strong><span class="muted small">{{.Date}}</span><span class="tag tag--ok">{{icon "check"}}Compra verificada</span></div>{{with .Body}}<p>{{.}}</p>{{end}}</li>{{end}}</ul>
+</section>{{end}}
 {{if .Related}}<section class="sec shelf shelf--related"><div class="sec__head"><h2 class="sec__title">También te puede interesar</h2></div><div class="rail" data-rail>{{range .Related}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div></section>{{end}}
 </div>
 {{template "foot" .}}{{end}}
@@ -171,6 +176,19 @@
 {{if eq $o.DeliveryMethod "delivery"}}<div class="summary__row"><span>Envío</span><strong>{{if $o.ShippingCents}}{{money $o.ShippingCents}}{{else}}Gratis{{end}}</strong></div>{{end}}
 <div class="summary__row summary__total"><span>Total</span><strong>{{money $o.TotalCents}}</strong></div>
 </section>
+{{with $ov.Reviews}}<section class="box box--wide">
+<h2>Califica tu compra</h2>
+{{with $ov.ReviewMsg}}<p class="notice notice--info">{{icon "info"}}<span>{{.}}</span></p>{{end}}
+{{range .}}{{if .Done}}<div class="rv rv--done"><strong>{{.Name}}</strong><span class="muted small">{{icon "check"}} Calificado con {{.Rating}} de 5</span></div>
+{{else}}<form class="rv" method="post" action="/pedido/{{$o.PublicToken}}/resena">
+<input type="hidden" name="producto" value="{{.ProductUUID}}">
+<strong>{{.Name}}</strong>
+{{$pu := .ProductUUID}}<fieldset class="rv__stars"><legend class="sr-only">Calificación</legend><input type="radio" name="calificacion" value="5" id="rv-{{$pu}}-5" required><label for="rv-{{$pu}}-5" title="5 de 5">{{icon "star"}}</label><input type="radio" name="calificacion" value="4" id="rv-{{$pu}}-4" required><label for="rv-{{$pu}}-4" title="4 de 5">{{icon "star"}}</label><input type="radio" name="calificacion" value="3" id="rv-{{$pu}}-3" required><label for="rv-{{$pu}}-3" title="3 de 5">{{icon "star"}}</label><input type="radio" name="calificacion" value="2" id="rv-{{$pu}}-2" required><label for="rv-{{$pu}}-2" title="2 de 5">{{icon "star"}}</label><input type="radio" name="calificacion" value="1" id="rv-{{$pu}}-1" required><label for="rv-{{$pu}}-1" title="1 de 5">{{icon "star"}}</label></fieldset>
+<textarea name="comentario" rows="2" maxlength="1000" placeholder="¿Qué te pareció? (opcional)"></textarea>
+<input name="nombre" maxlength="60" placeholder="Firmar como (opcional)">
+<button class="btn btn--primary btn--sm" type="submit">Enviar reseña</button>
+</form>{{end}}{{end}}
+</section>{{end}}
 <section class="box">
 <h2>Entrega y pago</h2>
 <p><strong>Estado:</strong> {{$ov.StatusLabel}}{{with $o.StatusNote}} — {{.}}{{end}}</p>

@@ -2,6 +2,10 @@
 
 {{define "card"}}{{if eq .PD.Theme.Card "elegant"}}{{template "card:elegant" .}}{{else if eq .PD.Theme.Card "quick"}}{{template "card:quick" .}}{{else if eq .PD.Theme.Card "list"}}{{template "card:list" .}}{{else}}{{template "card:dense" .}}{{end}}{{end}}
 
+{{define "stars"}}<span class="stars" role="img" aria-label="{{.Label}}"><span class="stars__bg" aria-hidden="true">{{icon "star"}}{{icon "star"}}{{icon "star"}}{{icon "star"}}{{icon "star"}}</span><span class="stars__fg" aria-hidden="true" style="width:{{.Pct}}%">{{icon "star"}}{{icon "star"}}{{icon "star"}}{{icon "star"}}{{icon "star"}}</span></span>{{end}}
+
+{{define "rating"}}{{if .ShowRating}}<p class="rating">{{template "stars" (dict "Pct" .RatingPct "Label" (printf "%.1f de 5 estrellas" .RatingAvg))}}<span>{{printf "%.1f" .RatingAvg}} ({{.RatingCount}})</span></p>{{end}}{{end}}
+
 {{define "pimg"}}{{if .HasImage}}<img src="{{.ImageSm}}" srcset="{{.ImageSm}} 360w, {{.Image}} 720w" sizes="(max-width: 700px) 46vw, 260px" alt="{{.Name}}" loading="lazy" decoding="async">{{else}}<span class="ph" aria-hidden="true">{{icon "package"}}</span>{{end}}{{end}}
 
 {{define "price"}}<div class="price">{{if .CompareCents}}<s class="price__was">{{money .CompareCents}}</s>{{end}}<span class="price__now{{if .CompareCents}} is-sale{{end}}">{{money .PriceCents}}</span>{{if .IsBulk}}<span class="price__unit">/ {{.UnitLabel}}</span>{{end}}{{if .DiscountPct}}<span class="price__badge">{{icon "tag"}}{{pct .DiscountPct}}</span>{{end}}</div>{{end}}
@@ -14,7 +18,7 @@
 <div class="card__body">
 {{if and $pd.Cfg.Catalog.ShowSKU $p.SKU}}<p class="card__sku">{{$pd.Cfg.Catalog.SKULabel}}: <span>{{$p.SKU}}</span></p>{{end}}
 <h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
-{{template "price" $p}}
+{{template "rating" $p}}{{template "price" $p}}
 </div>
 {{if $p.InStock}}<form class="card__buy" action="/carrito/agregar" method="post" data-add>
 <input type="hidden" name="u" value="{{$p.UUID}}">{{template "qty" $p}}
@@ -27,7 +31,7 @@
 <div class="card__body">
 {{with $p.DeptName}}<p class="card__dept">{{.}}</p>{{end}}
 <h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
-{{template "price" $p}}
+{{template "rating" $p}}{{template "price" $p}}
 </div>
 {{if $p.InStock}}<form class="card__quick" action="/carrito/agregar" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="1"><button class="btn btn--ghost btn--block" type="submit">{{icon "bag"}}<span>Agregar</span></button></form>{{else}}<p class="card__out">Agotado</p>{{end}}
 </article>{{end}}
@@ -35,7 +39,7 @@
 {{define "card:quick"}}{{$p := .P}}<article class="card card--quick">
 <a class="card__img" href="{{$p.URL}}" tabindex="-1">{{template "pimg" $p}}{{if $p.DiscountPct}}<span class="card__flag">{{pct $p.DiscountPct}}</span>{{end}}</a>
 <div class="card__body">
-{{template "price" $p}}
+{{template "rating" $p}}{{template "price" $p}}
 <h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
 <p class="card__unit">{{if $p.IsBulk}}Precio por {{$p.UnitLabel}}{{else}}{{$p.DeptName}}{{end}}</p>
 </div>
@@ -47,7 +51,7 @@
 <div class="card__body">
 <h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
 {{with $p.Description}}<p class="card__desc">{{excerpt . 96}}</p>{{end}}
-{{template "price" $p}}
+{{template "rating" $p}}{{template "price" $p}}
 </div>
 {{if $p.InStock}}<form class="card__add" action="/carrito/agregar" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="1"><button class="round-add" type="submit" aria-label="Agregar {{$p.Name}}">{{icon "plus"}}</button></form>{{else}}<span class="card__out">Agotado</span>{{end}}
 </article>{{end}}

@@ -179,3 +179,7 @@ table.totals{margin-left:auto;margin-top:10px;border-collapse:collapse}table.tot
 ul.timeline{list-style:none;padding:0;margin:0}ul.timeline li{padding:6px 0;border-bottom:1px solid #eef0f5}
 .pager{display:flex;gap:8px;justify-content:center}
 .toolbar .grow{flex:1}
+.plist .rrow{grid-template-columns:56px 1fr auto;align-items:start}
+.rstars{font-weight:700;color:#b45309}
+.rbody{display:block;margin-top:6px;font-size:14px;white-space:pre-line}
+.plist+.card,.plist+form.card{margin-top:16px}

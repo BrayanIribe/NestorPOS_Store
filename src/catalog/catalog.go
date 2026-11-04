@@ -8,6 +8,7 @@ package catalog
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -40,6 +41,7 @@ type activeDiscount struct {
 	Type      uint
 	Value     int64
 	Color     string
+	EndDate   string // YYYY-MM-DD (priceValidUntil)
 }
 
 func New(t *models.Tenant, cfg *storecfg.Config, loc *time.Location) *Catalog {
@@ -122,7 +124,23 @@ type ProductView struct {
 	RawPrice                      int64 // crudo del nivel elegido (para el pedido)
 	Brand                         string
 	Gallery                       []GalleryImage // todas las fotos (sólo en la ficha)
-	CreatedAt                     time.Time
+	CreatedAt, UpdatedAt          time.Time
+	OfferEnds                     string // último día de la oferta vigente (YYYY-MM-DD)
+
+	// Reseñas publicadas. ShowRating: la tienda las muestra (encendidas y con el
+	// mínimo que pidió el comercio).
+	RatingCount int64
+	RatingAvg   float64 // 1 decimal
+	RatingPct   int     // 0-100, para pintar las estrellas
+	ShowRating  bool
+	Reviews     []ReviewView // sólo en la ficha
+}
+
+type ReviewView struct {
+	Author, Body, Date string
+	DateISO            string
+	Rating             int
+	RatingPct          int
 }
 
 func (c *Catalog) view(p *models.Product) ProductView {
@@ -153,8 +171,16 @@ func (c *Catalog) view(p *models.Product) ProductView {
 			v.PriceCents = money.UnitPriceCents(discRaw, c.Scale, p.MxIva, p.MxIeps, p.PricesIncludeTaxes)
 			v.RawPrice = discRaw
 			v.DiscountPct = money.DiscountPercent(v.CompareCents, v.PriceCents)
-			v.OfferName, v.OfferColor = od.OfferName, od.Color
+			v.OfferName, v.OfferColor, v.OfferEnds = od.OfferName, od.Color, od.EndDate
 		}
+	}
+	v.UpdatedAt = p.UpdatedAt
+	if p.RatingCount > 0 {
+		v.RatingCount = p.RatingCount
+		avg := float64(p.RatingSum) / float64(p.RatingCount)
+		v.RatingAvg = math.Round(avg*10) / 10
+		v.RatingPct = int(math.Round(avg * 20))
+		v.ShowRating = !c.Cfg.Reviews.Off && p.RatingCount >= int64(c.Cfg.Reviews.MinToShow)
 	}
 	if c.TracksStock() && p.StockTracked {
 		v.AvailableUnits = float64(p.Available) / float64(c.Scale)
@@ -449,6 +475,19 @@ func (c *Catalog) ProductBySlug(slug string) *ProductView {
 		}
 		v.Gallery = append(v.Gallery, GalleryImage{Sm: rel("sm"), Md: rel("md"), Lg: rel("lg")})
 	}
+	if v.ShowRating {
+		var rs []models.Review
+		models.DB().Where("tenant_id = ? AND product_uuid = ? AND status = ?", c.T.ID, p.SyncUUID, models.ReviewPublished).
+			Order("COALESCE(published_at, created_at) DESC").Limit(20).Find(&rs)
+		for _, r := range rs {
+			at := r.CreatedAt
+			if r.PublishedAt != nil {
+				at = *r.PublishedAt
+			}
+			v.Reviews = append(v.Reviews, ReviewView{Author: r.AuthorName, Body: r.Body, Rating: r.Rating, RatingPct: r.Rating * 20,
+				Date: at.In(c.Loc).Format("02/01/2006"), DateISO: at.In(c.Loc).Format("2006-01-02")})
+		}
+	}
 	return &v
 }
 
@@ -525,7 +564,7 @@ func (c *Catalog) loadOffers() map[string]activeDiscount {
 	models.DB().Where("tenant_id = ? AND offer_uuid IN ? AND min_qty <= 1", c.T.ID, ids).Find(&ds)
 	for _, d := range ds {
 		o := active[d.OfferUUID]
-		cand := activeDiscount{OfferName: o.Name, Type: d.DiscountType, Value: d.DiscountValue, Color: o.Color}
+		cand := activeDiscount{OfferName: o.Name, Type: d.DiscountType, Value: d.DiscountValue, Color: o.Color, EndDate: o.EndDate}
 		// Si dos ofertas tocan el mismo producto, gana la de mayor descuento
 		// porcentual aproximado (el POS elige el menor precio).
 		if prev, ok := out[d.ProductUUID]; !ok || approxStrength(cand) > approxStrength(prev) {

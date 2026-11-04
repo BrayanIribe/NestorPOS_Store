@@ -64,6 +64,7 @@ var (
 	tOferta        = page("oferta", "catalogo")
 	tImportar      = page("importar", "catalogo")
 	tPedidos       = page("pedidos")
+	tResenas       = page("resenas", "catalogo")
 	tPedido        = page("pedido")
 )
 
@@ -162,6 +163,8 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/catalogo/importar", h.need(SecCatalogo, h.importarSubir)).Methods("POST")
 	a.HandleFunc("/catalogo/importar/aplicar", h.need(SecCatalogo, h.importarAplicar)).Methods("POST")
 	a.HandleFunc("/catalogo/importar/{archivo:(?:plantilla|catalogo)\\.(?:csv|xlsx)}", h.need(SecCatalogo, h.importarDescargar)).Methods("GET")
+	a.HandleFunc("/catalogo/resenas", h.need(SecCatalogo, h.resenas)).Methods("GET")
+	a.HandleFunc("/catalogo/resenas", h.need(SecCatalogo, h.resenasPost)).Methods("POST")
 	a.HandleFunc("/catalogo/ofertas", h.need(SecCatalogo, h.ofertas)).Methods("GET")
 	a.HandleFunc("/catalogo/ofertas/nueva", h.need(SecCatalogo, h.ofertaNueva)).Methods("GET")
 	a.HandleFunc("/catalogo/ofertas/nueva", h.need(SecCatalogo, h.ofertaGuardar)).Methods("POST")

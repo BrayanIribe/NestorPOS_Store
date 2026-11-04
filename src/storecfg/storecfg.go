@@ -34,6 +34,7 @@ type Config struct {
 	Pickup       []PickupPoint `json:"pickup"`
 	Pages        []Page        `json:"pages"`
 	SEO          SEO           `json:"seo"`
+	Reviews      Reviews       `json:"reviews"`
 }
 
 type Brand struct {
@@ -200,7 +201,18 @@ type Page struct {
 	InFooter bool   `json:"in_footer"`
 }
 
+// Reviews — reseñas de compradores verificados. Los ceros son el default:
+// encendidas, con aprobación del comercio y visibles desde la primera.
+type Reviews struct {
+	Off         bool `json:"off"`          // apagadas: ni se piden ni se muestran
+	AutoPublish bool `json:"auto_publish"` // publicar sin aprobación
+	MinToShow   int  `json:"min_to_show"`  // reseñas publicadas para mostrar estrellas
+}
+
 type SEO struct {
+	// ReturnDays — política de devoluciones que se declara a Google (Merchant
+	// listings): 0 = no se declara; -1 = no se aceptan devoluciones; N = N días.
+	ReturnDays  int    `json:"return_days"`
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	ShareImage  string `json:"share_image"`
@@ -308,6 +320,12 @@ func (c *Config) Normalize() {
 		if c.Home[i].ID == "" {
 			c.Home[i].ID = fmt.Sprintf("s%d", i+1)
 		}
+	}
+	if c.Reviews.MinToShow < 1 || c.Reviews.MinToShow > 50 {
+		c.Reviews.MinToShow = 1
+	}
+	if c.SEO.ReturnDays < -1 || c.SEO.ReturnDays > 365 {
+		c.SEO.ReturnDays = 0
 	}
 	if len(c.Announcement.Messages) > 6 {
 		c.Announcement.Messages = c.Announcement.Messages[:6]

@@ -375,6 +375,8 @@ type OrderView struct {
 	InvoiceURL   string
 	Pickup       *storecfg.PickupPoint
 	PayResult    string
+	Reviews      []ReviewItem // productos por calificar (pedido entregado)
+	ReviewMsg    string
 }
 
 var statusLabels = map[string]string{
@@ -429,6 +431,12 @@ func (s *Server) OrderPage(w http.ResponseWriter, r *http.Request, token string)
 			}
 		}
 	}
+	ov.Reviews = reviewItems(&o, pd.Cfg)
+	ov.ReviewMsg = map[string]string{
+		"gracias":   "Gracias por tu reseña. La tienda la publicará en cuanto la revise.",
+		"publicada": "Gracias por tu reseña. Ya está publicada.", "repetida": "Ya habías calificado ese producto.",
+		"falta": "Elige de 1 a 5 estrellas.", "no": "Este pedido todavía no se puede calificar.", "error": "No se pudo guardar tu reseña; intenta de nuevo.",
+	}[r.URL.Query().Get("resena")]
 	pd.Order = ov
 	pd.Title = "Pedido " + o.Number
 	pd.Meta.Title = "Pedido " + o.Number + " · " + pd.S.Name

@@ -46,15 +46,76 @@ func breadcrumbLD(pd *PageData) map[string]any {
 	return map[string]any{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": items}
 }
 
+// shippingLD — envío a domicilio con tarifa fija (si la tienda lo ofrece). Recoger
+// en tienda no se declara como envío.
+func shippingLD(pd *PageData) map[string]any {
+	co := pd.Cfg.Checkout
+	if !co.Delivery {
+		return nil
+	}
+	return map[string]any{"@type": "OfferShippingDetails",
+		"shippingRate":        map[string]any{"@type": "MonetaryAmount", "value": fmt.Sprintf("%.2f", float64(co.DeliveryFeeCents)/100), "currency": "MXN"},
+		"shippingDestination": map[string]any{"@type": "DefinedRegion", "addressCountry": "MX"}}
+}
+
+// returnPolicyLD — la política que el comercio declaró en el gestor (Reseñas y SEO).
+func returnPolicyLD(pd *PageData) map[string]any {
+	days := pd.Cfg.SEO.ReturnDays
+	switch {
+	case days == 0:
+		return nil
+	case days < 0:
+		return map[string]any{"@type": "MerchantReturnPolicy", "applicableCountry": "MX",
+			"returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted"}
+	}
+	return map[string]any{"@type": "MerchantReturnPolicy", "applicableCountry": "MX",
+		"returnPolicyCategory": "https://schema.org/MerchantReturnFiniteReturnWindow", "merchantReturnDays": days,
+		"returnMethod": "https://schema.org/ReturnInStore"}
+}
+
 func productLD(pd *PageData, p *catalog.ProductView) map[string]any {
 	avail := "https://schema.org/InStock"
 	if !p.InStock {
 		avail = "https://schema.org/OutOfStock"
 	}
+	offer := map[string]any{"@type": "Offer", "priceCurrency": "MXN", "price": fmt.Sprintf("%.2f", float64(p.PriceCents)/100),
+		"availability": avail, "url": pd.S.URL + p.URL, "itemCondition": "https://schema.org/NewCondition",
+		"seller": map[string]any{"@type": "Organization", "name": pd.S.Name}}
+	if p.OfferEnds != "" && p.CompareCents > 0 {
+		offer["priceValidUntil"] = p.OfferEnds // el precio de oferta tiene fecha de fin
+	}
+	if sd := shippingLD(pd); sd != nil {
+		offer["shippingDetails"] = sd
+	}
+	if rp := returnPolicyLD(pd); rp != nil {
+		offer["hasMerchantReturnPolicy"] = rp
+	}
 	ld := map[string]any{
-		"@context": "https://schema.org", "@type": "Product", "name": p.Name, "sku": p.SKU,
-		"offers": map[string]any{"@type": "Offer", "priceCurrency": "MXN", "price": fmt.Sprintf("%.2f", float64(p.PriceCents)/100),
-			"availability": avail, "url": pd.S.URL + p.URL, "seller": map[string]any{"@type": "Organization", "name": pd.S.Name}},
+		"@context": "https://schema.org", "@type": "Product", "name": p.Name, "sku": p.SKU, "offers": offer,
+	}
+	if p.Brand != "" {
+		ld["brand"] = map[string]any{"@type": "Brand", "name": p.Brand}
+	}
+	// Estrellas: SÓLO reseñas publicadas de compradores verificados (models.Review).
+	if p.ShowRating {
+		ld["aggregateRating"] = map[string]any{"@type": "AggregateRating", "ratingValue": fmt.Sprintf("%.1f", p.RatingAvg),
+			"reviewCount": p.RatingCount, "bestRating": "5", "worstRating": "1"}
+		var rs []map[string]any
+		for i, r := range p.Reviews {
+			if i == 5 {
+				break
+			}
+			rv := map[string]any{"@type": "Review", "datePublished": r.DateISO,
+				"reviewRating": map[string]any{"@type": "Rating", "ratingValue": r.Rating, "bestRating": "5", "worstRating": "1"},
+				"author":       map[string]any{"@type": "Person", "name": r.Author}}
+			if r.Body != "" {
+				rv["reviewBody"] = r.Body
+			}
+			rs = append(rs, rv)
+		}
+		if len(rs) > 0 {
+			ld["review"] = rs
+		}
 	}
 	if p.Description != "" {
 		ld["description"] = p.Description

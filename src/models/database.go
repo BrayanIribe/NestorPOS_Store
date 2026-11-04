@@ -101,6 +101,8 @@ func autoMigrate(g *gorm.DB) error {
 		{&Offer{}, "offers", "discount_type", "0"},
 		{&Offer{}, "offers", "discount_value", "0"},
 		{&Order{}, "orders", "stock_state", "''"},
+		{&Product{}, "products", "rating_count", "0"},
+		{&Product{}, "products", "rating_sum", "0"},
 	} {
 		if m.HasColumn(c.model, c.col) {
 			if err := g.Exec("UPDATE " + c.table + " SET " + c.col + " = " + c.zero + " WHERE " + c.col + " IS NULL").Error; err != nil {
@@ -117,6 +119,7 @@ func autoMigrate(g *gorm.DB) error {
 		&Order{}, &OrderItem{}, &OrderEvent{},
 		&EditorSession{}, &Asset{},
 		&AdminUser{}, &AdminSession{},
+		&Review{},
 	); err != nil {
 		return err
 	}
