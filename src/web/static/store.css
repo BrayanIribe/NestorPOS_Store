@@ -187,8 +187,11 @@ p{margin:0}
 /* ---------- Tarjeta de producto (base) ---------- */
 .card{position:relative;display:flex;flex-direction:column;background:#fff;border:1.5px solid var(--c-border);border-radius:var(--radius);overflow:hidden;min-width:0;transition:box-shadow .18s,border-color .18s}
 .card:hover{box-shadow:0 16px 32px -22px rgba(15,23,42,.5);border-color:color-mix(in srgb,var(--c-primary) 30%,var(--c-border))}
-.card__img{display:grid;place-items:center;aspect-ratio:1/1;background:#fff;padding:12px}
-.card__img img{width:100%;height:100%;object-fit:contain}
+/* La caja de la foto manda: cuadrada siempre, la foto se acomoda dentro (contain).
+   overflow + pistas minmax(0,1fr) + min-*:0 evitan que una foto alta o ancha
+   estire la tarjeta (el contenido le ganaba a aspect-ratio). */
+.card__img{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;aspect-ratio:1/1;background:#fff;padding:12px;overflow:hidden;min-height:0}
+.card__img img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain}
 .ph{display:grid;place-items:center;width:100%;height:100%;color:#c3c9d4;background:var(--c-surface);border-radius:calc(var(--radius) - 4px)}
 .ph .ic{width:42%;height:42%;stroke-width:1.2}
 .ph--lg{aspect-ratio:1/1}
