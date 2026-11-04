@@ -286,3 +286,6 @@ body.modal-open{overflow:hidden}
 /* En celular el banner de texto mide al menos 250 px de alto (store.css .hero .slide--text). */
 .pvm .pv:has(.pv__text){aspect-ratio:390/250}
 .logoprev{max-height:36px;max-width:140px;vertical-align:middle;border:1px solid #e3e6ef;border-radius:6px;padding:2px;background:#fff}
+.imged__frame--gen{margin:0 auto;width:100%}
+.imged__frame--gen img{position:absolute;max-width:none;pointer-events:none}
+.iconprev{width:48px;height:48px;border-radius:12px;border:1px solid #e3e6ef;object-fit:cover;vertical-align:middle;background:#fff}

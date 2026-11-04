@@ -58,18 +58,19 @@ type CartSummary struct {
 
 // PageData: lo que recibe cualquier plantilla de página.
 type PageData struct {
-	S           *StoreInfo
-	Cfg         *storecfg.Config
-	Theme       *theme.Theme
-	CSS         template.CSS
-	FontHref    string
-	Meta        Meta
-	Depts       []catalog.DeptView
-	Cart        CartSummary
-	Preview     bool
-	Path        string
-	RawQuery    string
-	TracksStock bool
+	PrimaryColor string // color primario efectivo (manifiesto, theme-color)
+	S            *StoreInfo
+	Cfg          *storecfg.Config
+	Theme        *theme.Theme
+	CSS          template.CSS
+	FontHref     string
+	Meta         Meta
+	Depts        []catalog.DeptView
+	Cart         CartSummary
+	Preview      bool
+	Path         string
+	RawQuery     string
+	TracksStock  bool
 
 	Title     string
 	MinQ      string
@@ -150,6 +151,7 @@ func (s *Server) base(w http.ResponseWriter, r *http.Request) (*PageData, *catal
 		logoWide = cfg.Brand.LogoWide
 	}
 	pd := &PageData{
+		PrimaryColor: tk.Primary,
 		S: &StoreInfo{Name: name, Slug: t.Slug, URL: s.storeURL(t), LogoURL: logo, Contact: cfg.Contact, Social: cfg.Social,
 			InvoiceURL: s.Cfg.InvoicePortalBase, Initials: initials(name), LogoWide: logoWide},
 		Cfg: cfg, Theme: th, CSS: theme.CSSVars(tk), FontHref: theme.FontHref(tk),

@@ -43,6 +43,12 @@ type Brand struct {
 	// LogoWide lo calcula el servidor con las medidas de la imagen subida (nunca se
 	// toma del cliente): decide si el nombre va junto al logo.
 	LogoWide bool `json:"logo_wide"`
+	// Ícono de la tienda (favicon, ícono de app e iPhone): cuadrado, en los tamaños
+	// que piden los navegadores. Vacío = sin ícono propio.
+	Icon512 string `json:"icon_512,omitempty"`
+	Icon192 string `json:"icon_192,omitempty"`
+	Icon180 string `json:"icon_180,omitempty"`
+	Icon32  string `json:"icon_32,omitempty"`
 	// Colores: vacíos = los de la plantilla, o los del POS si UsePOSColors.
 	Primary      string `json:"primary"`
 	Accent       string `json:"accent"`

@@ -16,7 +16,9 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="{{.FontHref}}">{{range slideFonts .Cfg ""}}<link rel="stylesheet" href="{{.}}">{{end}}
+<link rel="stylesheet" href="{{.FontHref}}">
+{{with .Cfg.Brand.Icon32}}<link rel="icon" type="image/png" sizes="32x32" href="{{.}}">{{end}}{{with .Cfg.Brand.Icon192}}<link rel="icon" sizes="192x192" href="{{.}}">{{end}}{{with .Cfg.Brand.Icon180}}<link rel="apple-touch-icon" href="{{.}}">{{end}}
+<link rel="manifest" href="/manifest.webmanifest">{{with .PrimaryColor}}<meta name="theme-color" content="{{.}}">{{end}}{{range slideFonts .Cfg ""}}<link rel="stylesheet" href="{{.}}">{{end}}
 {{if and (not .Preview) (or .Cfg.SEO.GA4 .Cfg.SEO.MetaPixel)}}<script src="/static/analytics.js?v={{v}}" data-ga4="{{.Cfg.SEO.GA4}}" data-pixel="{{.Cfg.SEO.MetaPixel}}" defer></script>{{end}}
 <link rel="stylesheet" href="/static/store.css?v={{v}}">
 <link rel="stylesheet" href="/static/themes/{{.Theme.ID}}.css?v={{v}}">

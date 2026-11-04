@@ -1,6 +1,7 @@
 package storefront
 
 import (
+	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"html/template"
@@ -38,6 +39,7 @@ func (s *Server) Routes(r *mux.Router) {
 	r.HandleFunc("/sucursales", h(s.Locations)).Methods("GET", "HEAD")
 	r.HandleFunc("/api/sugerencias", h(s.Suggest)).Methods("GET")
 	r.HandleFunc("/robots.txt", h(s.Robots)).Methods("GET")
+	r.HandleFunc("/manifest.webmanifest", h(s.Manifest)).Methods("GET")
 	r.HandleFunc("/sitemap.xml", h(s.Sitemap)).Methods("GET")
 	r.HandleFunc("/api/pagos/mercadopago/{tenant}", func(w http.ResponseWriter, r *http.Request) {
 		s.MercadoPagoWebhook(w, r, mux.Vars(r)["tenant"])
@@ -240,6 +242,33 @@ func (s *Server) Suggest(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Cache-Control", "public, max-age=30")
 	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+}
+
+// Manifest — para «agregar a la pantalla de inicio»: nombre, colores e íconos de
+// la tienda.
+func (s *Server) Manifest(w http.ResponseWriter, r *http.Request) {
+	pd, _, _ := s.base(w, r)
+	icons := []map[string]string{}
+	for _, ic := range []struct{ url, size string }{{pd.Cfg.Brand.Icon192, "192x192"}, {pd.Cfg.Brand.Icon512, "512x512"}} {
+		if ic.url != "" {
+			icons = append(icons, map[string]string{"src": ic.url, "sizes": ic.size, "type": mimeFor(ic.url), "purpose": "any"})
+		}
+	}
+	short := []rune(pd.S.Name)
+	if len(short) > 12 {
+		short = short[:12]
+	}
+	w.Header().Set("Content-Type", "application/manifest+json")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_ = json.NewEncoder(w).Encode(map[string]any{"name": pd.S.Name, "short_name": string(short), "start_url": "/", "scope": "/",
+		"display": "standalone", "background_color": "#ffffff", "theme_color": pd.PrimaryColor, "lang": "es-MX", "icons": icons})
+}
+
+func mimeFor(u string) string {
+	if strings.HasSuffix(u, ".png") {
+		return "image/png"
+	}
+	return "image/jpeg"
 }
 
 func (s *Server) Robots(w http.ResponseWriter, r *http.Request) {

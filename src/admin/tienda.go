@@ -195,6 +195,11 @@ func (h *Handler) tiendaGeneralPost(w http.ResponseWriter, r *http.Request) {
 		fail(msg)
 		return
 	}
+	icons, msg := h.saveIcons(v.Tenant, r)
+	if msg != "" {
+		fail(msg)
+		return
+	}
 	err := updateConfig(models.DB(), v.Tenant, func(c *storecfg.Config) {
 		c.Brand.Name = clipS(f.Get("nombre"), 80)
 		if logo != "" {
@@ -202,6 +207,12 @@ func (h *Handler) tiendaGeneralPost(w http.ResponseWriter, r *http.Request) {
 		}
 		if on(f, "quitar_logo") {
 			c.Brand.LogoURL = ""
+		}
+		if icons != nil {
+			c.Brand.Icon512, c.Brand.Icon192, c.Brand.Icon180, c.Brand.Icon32 = icons[512], icons[192], icons[180], icons[32]
+		}
+		if on(f, "quitar_icono") {
+			c.Brand.Icon512, c.Brand.Icon192, c.Brand.Icon180, c.Brand.Icon32 = "", "", "", ""
 		}
 		c.Contact.Phone, c.Contact.Email = clipS(f.Get("telefono"), 30), mail
 		c.Contact.Address, c.Contact.Hours = clipS(f.Get("direccion"), 240), clipS(f.Get("horario"), 160)
@@ -230,6 +241,34 @@ func (h *Handler) saveLogo(t *models.Tenant, r *http.Request) (string, string) {
 	}
 	models.DB().Create(&models.Asset{TenantID: t.ID, Kind: "logo", Path: rel, ContentHash: media.Hash(data), Width: wd, Height: ht, Bytes: int64(len(data))})
 	return "/media/" + rel, ""
+}
+
+// saveIcons guarda el ícono (ya cuadrado: lo recorta el editor) en los tamaños
+// del favicon, del ícono de app y del de iPhone.
+func (h *Handler) saveIcons(t *models.Tenant, r *http.Request) (map[int]string, string) {
+	data, _, err := readUpload(r, "icono")
+	if err != nil {
+		return nil, "No se pudo leer el ícono."
+	}
+	if data == nil {
+		return nil, ""
+	}
+	if len(data) > media.MaxUploadBytes {
+		return nil, "El ícono pesa más de 12 MB."
+	}
+	out := map[int]string{}
+	for _, size := range []int{512, 192, 180, 32} {
+		rel, wd, ht, err := h.Media.SaveAsset(t.UUID, fmt.Sprintf("icon%d", size), data, size)
+		if err != nil {
+			return nil, err.Error()
+		}
+		if size == 512 && (wd != ht || wd < 180) {
+			return nil, "El ícono debe ser cuadrado y de al menos 180 px (usa el editor para recortarlo)."
+		}
+		models.DB().Create(&models.Asset{TenantID: t.ID, Kind: "icon", Path: rel, ContentHash: media.Hash(data), Width: wd, Height: ht, Bytes: int64(len(data))})
+		out[size] = "/media/" + rel
+	}
+	return out, ""
 }
 
 func (h *Handler) afterTienda(w http.ResponseWriter, r *http.Request, v *view, err error, back string, fail func(string)) {

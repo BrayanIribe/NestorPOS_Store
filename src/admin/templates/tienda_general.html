@@ -8,6 +8,8 @@
     <label>Nombre que se muestra<input name="nombre" value="{{$f.Get "nombre"}}" maxlength="80" placeholder="{{.Tenant.Name}}"><small>Vacío = el nombre registrado.</small></label>
     <label>Logo<input type="file" name="logo" accept="image/jpeg,image/png,image/webp"><small>{{if $c.Brand.LogoURL}}<img src="{{$c.Brand.LogoURL}}" alt="" class="logoprev"> <label class="check"><input type="checkbox" name="quitar_logo" value="1"> Quitar (usar el de Nestor POS)</label>{{else}}PNG con fondo transparente, de preferencia.{{end}}</small></label>
   </div>
+  <label>Ícono de la tienda (favicon y app)<input type="file" name="icono" accept="image/png,image/jpeg,image/webp" data-imged data-imged-w="512" data-imged-h="512" data-imged-format="image/png" data-imged-transparent data-imged-preview="#iconprev" data-imged-hint="Se usa en la pestaña del navegador y como ícono al agregar la tienda a la pantalla de inicio del celular. Deja un poco de margen: algunos celulares lo recortan en círculo.">
+    <small><img id="iconprev" class="iconprev" alt=""{{with $c.Brand.Icon192}} src="{{.}}"{{else}} hidden{{end}}> {{if $c.Brand.Icon512}}<label class="check"><input type="checkbox" name="quitar_icono" value="1"> Quitar el ícono</label>{{else}}Cuadrado; se ajusta en el editor.{{end}}</small></label>
   <h2>Contacto</h2>
   <div class="row2">
     <label>Teléfono<input name="telefono" value="{{$f.Get "telefono"}}" maxlength="30"></label>
@@ -37,4 +39,5 @@
   <label>Leyenda del pie de página<input name="leyenda" value="{{$f.Get "leyenda"}}" maxlength="200" placeholder="Ej. Precios sujetos a cambio sin previo aviso."></label>
   <button class="btn primary">Guardar</button>
 </form>
+<script src="/static/admin/imged.js?v={{v}}" defer></script>
 {{end}}

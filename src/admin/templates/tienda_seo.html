@@ -6,7 +6,7 @@
   <h2>Cómo te ve Google</h2>
   <label>Título de la portada<input name="titulo" value="{{$f.Get "titulo"}}" maxlength="70" placeholder="{{.Tenant.Name}} · Tienda en línea"><small>Hasta 70 caracteres. Vacío = el nombre de tu tienda.</small></label>
   <label>Descripción<textarea name="descripcion" rows="2" maxlength="170">{{$f.Get "descripcion"}}</textarea><small>Hasta 170 caracteres: lo que aparece bajo el título en Google.</small></label>
-  <label>Imagen al compartir (Facebook, WhatsApp){{if $c.SEO.ShareImage}} (vacío = conservar){{end}}<input type="file" name="imagen_compartir" accept="image/jpeg,image/png,image/webp"><small>{{if $c.SEO.ShareImage}}<img src="{{$c.SEO.ShareImage}}" alt="" class="logoprev"> <label class="check"><input type="checkbox" name="quitar_imagen" value="1"> Quitar</label>{{else}}1200 × 630 px.{{end}}</small></label>
+  <label>Imagen al compartir (Facebook, WhatsApp){{if $c.SEO.ShareImage}} (vacío = conservar){{end}}<input type="file" name="imagen_compartir" accept="image/jpeg,image/png,image/webp" data-imged data-imged-w="1200" data-imged-h="630" data-imged-format="image/jpeg" data-imged-preview="#shareprev" data-imged-hint="Es la imagen que aparece al compartir la liga de tu tienda en Facebook o WhatsApp (1200 × 630)."><small><img id="shareprev" class="logoprev" alt=""{{with $c.SEO.ShareImage}} src="{{.}}"{{else}} hidden{{end}}>{{if $c.SEO.ShareImage}} <label class="check"><input type="checkbox" name="quitar_imagen" value="1"> Quitar</label>{{else}}1200 × 630 px.{{end}}</small></label>
   <h2>Analítica</h2>
   <div class="row2">
     <label>Google Analytics 4<input name="ga4" value="{{$f.Get "ga4"}}" maxlength="20" placeholder="G-XXXXXXXXXX"></label>
@@ -14,4 +14,5 @@
   </div>
   <button class="btn primary">Guardar</button>
 </form>
+<script src="/static/admin/imged.js?v={{v}}" defer></script>
 {{end}}
