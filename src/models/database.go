@@ -89,7 +89,26 @@ func autoMigrate(g *gorm.DB) error {
 			return err
 		}
 	}
-	return g.AutoMigrate(
+	// Columnas que se agregaron después: en una base que ya existía pueden haber
+	// quedado NULL (en SQL «reserved + 1» con NULL da NULL), y SQLite no deja
+	// volverlas NOT NULL con NULLs adentro. Se rellenan ANTES de migrar.
+	m := g.Migrator()
+	for _, c := range []struct {
+		model            any
+		table, col, zero string
+	}{
+		{&Product{}, "products", "reserved", "0"},
+		{&Offer{}, "offers", "discount_type", "0"},
+		{&Offer{}, "offers", "discount_value", "0"},
+		{&Order{}, "orders", "stock_state", "''"},
+	} {
+		if m.HasColumn(c.model, c.col) {
+			if err := g.Exec("UPDATE " + c.table + " SET " + c.col + " = " + c.zero + " WHERE " + c.col + " IS NULL").Error; err != nil {
+				return err
+			}
+		}
+	}
+	if err := g.AutoMigrate(
 		&Tenant{}, &TenantSecret{},
 		&Department{}, &Family{}, &Subfamily{},
 		&Product{}, &ProductImage{}, &StockLocation{},
@@ -98,7 +117,10 @@ func autoMigrate(g *gorm.DB) error {
 		&Order{}, &OrderItem{}, &OrderEvent{},
 		&EditorSession{}, &Asset{},
 		&AdminUser{}, &AdminSession{},
-	)
+	); err != nil {
+		return err
+	}
+	return nil
 }
 
 // IsUniqueViolation reconoce el choque de índice único en los dos motores. Se usa

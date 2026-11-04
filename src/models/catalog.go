@@ -115,6 +115,9 @@ type Product struct {
 	StockJSON  string `gorm:"type:text"`
 	StockTotal int64
 	Available  int64
+	// Reserved: apartado por pedidos pagados de la tienda que la caja todavía no
+	// registra (sólo productos de npos). Available ya lo tiene restado.
+	Reserved int64 `gorm:"not null;default:0"`
 
 	// Convergencia del snapshot: nunca se borra por ausencia; se cuenta.
 	LastSeenAt       *time.Time
@@ -178,8 +181,8 @@ type Offer struct {
 	OfferType  uint
 	// Descuento de la oferta (sólo las del gestor: una oferta = un descuento para
 	// todos sus productos). Las de la caja lo llevan por producto.
-	DiscountType  uint
-	DiscountValue int64
+	DiscountType  uint   `gorm:"not null;default:0"`
+	DiscountValue int64  `gorm:"not null;default:0"`
 	Color         string `gorm:"size:16"`
 	Deleted       bool
 	RowHash       string `gorm:"size:64"`

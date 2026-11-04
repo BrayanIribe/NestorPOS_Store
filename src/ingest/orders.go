@@ -8,8 +8,11 @@ import (
 	"strings"
 	"time"
 
+	"gorm.io/gorm"
+
 	"nestorpos_store/src/httpx"
 	"nestorpos_store/src/models"
+	"nestorpos_store/src/stock"
 )
 
 // Pedidos hacia el POS. La tienda no puede alcanzar al POS (vive detrás de NAT), así
@@ -98,9 +101,28 @@ func (h *Handlers) OrderStatus(w http.ResponseWriter, r *http.Request, t *models
 		vals["ticket_folio"] = body.TicketFolio
 	}
 	if len(vals) > 0 {
-		db.Model(&o).Updates(vals)
-		detail, _ := json.Marshal(vals)
-		db.Create(&models.OrderEvent{OrderID: o.ID, Kind: "pos_update", Detail: truncate(string(detail), 500)})
+		err := db.Transaction(func(tx *gorm.DB) error {
+			if err := tx.Model(&o).Updates(vals).Error; err != nil {
+				return err
+			}
+			detail, _ := json.Marshal(vals)
+			if err := tx.Create(&models.OrderEvent{OrderID: o.ID, Kind: "pos_update", Detail: truncate(string(detail), 500)}).Error; err != nil {
+				return err
+			}
+			// Existencias: cancelar devuelve; venta registrada o entregado libera
+			// los apartados (y, si se paga al recoger, descuenta lo del gestor).
+			switch {
+			case body.Status == models.OrderCancelled:
+				return stock.Cancelled(tx, &o)
+			case body.TicketSyncUUID != "" || body.Status == models.OrderDelivered:
+				return stock.HandedToPOS(tx, &o)
+			}
+			return nil
+		})
+		if err != nil {
+			httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true})
 }

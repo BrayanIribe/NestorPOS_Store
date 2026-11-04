@@ -150,10 +150,11 @@ func applyStockPhoto(tx *gorm.DB, t *models.Tenant, locs []SyncStockLocation, it
 		SyncUUID  string
 		StockJSON string
 		Available int64
+		Reserved  int64
 	}
 	var rows []cur
-	if err := tx.Model(&models.Product{}).Select("id, sync_uuid, stock_json, available").
-		Where("tenant_id = ? AND (stock_json <> '' OR available <> 0 OR stock_total <> 0)", t.ID).Scan(&rows).Error; err != nil {
+	if err := tx.Model(&models.Product{}).Select("id, sync_uuid, stock_json, available, reserved").
+		Where("tenant_id = ? AND (stock_json <> '' OR available <> 0 OR stock_total <> 0 OR reserved <> 0)", t.ID).Scan(&rows).Error; err != nil {
 		return 0, err
 	}
 	had := make(map[string]cur, len(rows))
@@ -167,7 +168,7 @@ func applyStockPhoto(tx *gorm.DB, t *models.Tenant, locs []SyncStockLocation, it
 		}
 		seen[it.ProductSyncUUID] = true
 		b, _ := json.Marshal(it.Values)
-		avail := availableFrom(it.Values, keys, locMap)
+		avail := availableFrom(it.Values, keys, locMap) - had[it.ProductSyncUUID].Reserved
 		if h, ok := had[it.ProductSyncUUID]; ok && h.StockJSON == string(b) && h.Available == avail {
 			continue
 		}
@@ -183,7 +184,7 @@ func applyStockPhoto(tx *gorm.DB, t *models.Tenant, locs []SyncStockLocation, it
 		}
 		changed++
 		if err := tx.Model(&models.Product{}).Where("id = ?", r.ID).
-			Updates(map[string]any{"stock_json": "", "stock_total": 0, "available": 0}).Error; err != nil {
+			Updates(map[string]any{"stock_json": "", "stock_total": 0, "available": -r.Reserved}).Error; err != nil {
 			return changed, err
 		}
 	}
@@ -241,14 +242,15 @@ func RecomputeAvailable(t *models.Tenant) error {
 		ID        uint
 		StockJSON string
 		Available int64
+		Reserved  int64
 	}
 	var rows []row
-	db.Model(&models.Product{}).Select("id, stock_json, available").Where("tenant_id = ? AND stock_json <> ''", t.ID).Scan(&rows)
+	db.Model(&models.Product{}).Select("id, stock_json, available, reserved").Where("tenant_id = ? AND stock_json <> ''", t.ID).Scan(&rows)
 	return db.Transaction(func(tx *gorm.DB) error {
 		for _, r := range rows {
 			var values map[string]int64
 			_ = json.Unmarshal([]byte(r.StockJSON), &values)
-			if avail := availableFrom(values, keys, locMap); avail != r.Available {
+			if avail := availableFrom(values, keys, locMap) - r.Reserved; avail != r.Available {
 				if err := tx.Model(&models.Product{}).Where("id = ?", r.ID).UpdateColumn("available", avail).Error; err != nil {
 					return err
 				}

@@ -58,13 +58,15 @@ type Order struct {
 	TotalCents    int64 `json:"total_cents"`
 
 	// Lo que regresa el POS al convertir el pedido en venta.
-	POSAckedAt   *time.Time  `json:"pos_acked_at"`
-	TicketSyncID string      `gorm:"size:64" json:"ticket_sync_uuid"`
-	TicketFolio  string      `gorm:"size:40" json:"ticket_folio"`
-	StatusNote   string      `gorm:"size:255" json:"status_note"`
-	CreatedAt    time.Time   `json:"created_at"`
-	UpdatedAt    time.Time   `json:"updated_at"`
-	Items        []OrderItem `gorm:"foreignKey:OrderID" json:"items"`
+	POSAckedAt   *time.Time `json:"pos_acked_at"`
+	TicketSyncID string     `gorm:"size:64" json:"ticket_sync_uuid"`
+	TicketFolio  string     `gorm:"size:40" json:"ticket_folio"`
+	StatusNote   string     `gorm:"size:255" json:"status_note"`
+	// StockState: qué tanto ha movido este pedido la existencia (ver package stock).
+	StockState string      `gorm:"size:12;not null;default:''" json:"-"`
+	CreatedAt  time.Time   `json:"created_at"`
+	UpdatedAt  time.Time   `json:"updated_at"`
+	Items      []OrderItem `gorm:"foreignKey:OrderID" json:"items"`
 }
 
 type OrderItem struct {

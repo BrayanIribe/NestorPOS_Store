@@ -93,7 +93,7 @@ func (c *Catalog) base() *gorm.DB {
 		q = q.Where("has_image = ?", true)
 	}
 	if c.Cfg.Catalog.HideOutOfStock && c.TracksStock() {
-		q = q.Where("available > 0")
+		q = q.Where("(stock_tracked = ? OR available > 0)", false)
 	}
 	return q
 }
@@ -156,7 +156,7 @@ func (c *Catalog) view(p *models.Product) ProductView {
 			v.OfferName, v.OfferColor = od.OfferName, od.Color
 		}
 	}
-	if c.TracksStock() {
+	if c.TracksStock() && p.StockTracked {
 		v.AvailableUnits = float64(p.Available) / float64(c.Scale)
 		v.InStock = p.Available > 0
 		v.LowStock = v.InStock && v.AvailableUnits <= 3
@@ -343,7 +343,7 @@ func (c *Catalog) Search(q Query) Result {
 		db = db.Where("price_cents <= ?", q.MaxCents)
 	}
 	if q.InStock && c.TracksStock() {
-		db = db.Where("available > 0")
+		db = db.Where("(stock_tracked = ? OR available > 0)", false)
 	}
 	db.Session(&gorm.Session{}).Count(&res.Total)
 	res.Pages = int((res.Total + int64(q.PerPage) - 1) / int64(q.PerPage))
@@ -368,7 +368,7 @@ func (c *Catalog) Search(q Query) Result {
 		}
 		db = db.Order("has_image DESC")
 		if c.TracksStock() {
-			db = db.Order(gorm.Expr("CASE WHEN available > 0 THEN 0 ELSE 1 END"))
+			db = db.Order(gorm.Expr("CASE WHEN stock_tracked = ? OR available > 0 THEN 0 ELSE 1 END", false))
 		}
 		db = db.Order("sold_units DESC").Order("name ASC")
 	}
@@ -404,7 +404,7 @@ func (c *Catalog) Shelf(source, deptUUID string, limit int) []ProductView {
 		db = db.Where("department_uuid = ?", deptUUID)
 	}
 	if c.TracksStock() {
-		db = db.Where("available > 0")
+		db = db.Where("(stock_tracked = ? OR available > 0)", false)
 	}
 	day := time.Now().In(c.Loc).YearDay()
 	rotate := gorm.Expr("(id * ?) % 1009", 37+day)

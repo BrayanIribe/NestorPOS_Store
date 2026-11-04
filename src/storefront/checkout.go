@@ -23,6 +23,7 @@ import (
 	"nestorpos_store/src/money"
 	"nestorpos_store/src/payments"
 	"nestorpos_store/src/secrets"
+	"nestorpos_store/src/stock"
 	"nestorpos_store/src/storecfg"
 	"nestorpos_store/src/theme"
 )
@@ -333,8 +334,23 @@ func (s *Server) MercadoPagoWebhook(w http.ResponseWriter, r *http.Request, tena
 	case "refunded":
 		vals["payment_status"] = models.PaymentRefunded
 	}
-	db.Model(&o).Updates(vals)
-	db.Create(&models.OrderEvent{OrderID: o.ID, Kind: "payment", Detail: ev.Status + " " + ev.ExternalID})
+	err = db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Model(&o).Updates(vals).Error; err != nil {
+			return err
+		}
+		if err := tx.Create(&models.OrderEvent{OrderID: o.ID, Kind: "payment", Detail: ev.Status + " " + ev.ExternalID}).Error; err != nil {
+			return err
+		}
+		if ev.Status == "paid" && o.Status != models.OrderCancelled {
+			return stock.Paid(tx, &o) // al pagarse se descuenta / aparta
+		}
+		return nil
+	})
+	if err != nil {
+		log.Printf("[mp-webhook] %s: %v", t.Slug, err)
+		writeJSON(w, http.StatusInternalServerError, map[string]any{"ok": false}) // MP reintenta
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
