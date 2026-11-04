@@ -1,0 +1,183 @@
+// Package servers arma el router HTTP del servicio.
+package servers
+
+import (
+	"io/fs"
+	"log"
+	"net/http"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/gorilla/mux"
+
+	"nestorpos_store/src/config"
+	"nestorpos_store/src/editor"
+	"nestorpos_store/src/httpx"
+	"nestorpos_store/src/ingest"
+	"nestorpos_store/src/internalapi"
+	"nestorpos_store/src/media"
+	"nestorpos_store/src/storefront"
+	"nestorpos_store/src/theme"
+)
+
+type Deps struct {
+	Cfg      *config.Config
+	Themes   *theme.Registry
+	Media    *media.Store
+	Resolver *storefront.Resolver
+	Ingest   *ingest.Handlers
+	Static   fs.FS
+}
+
+func NewRouter(d Deps) http.Handler {
+	r := mux.NewRouter()
+	r.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "time": time.Now().UTC()})
+	}).Methods("GET")
+
+	// Canal de sucursal (lo llama el POS). Vale en cualquier host: la api key
+	// identifica a la tienda; si el host es de una tienda, además deben coincidir.
+	b := r.PathPrefix("/api/v1/branch").Subrouter()
+	b.HandleFunc("/ping", d.Ingest.Auth(d.Ingest.Ping)).Methods("GET")
+	b.HandleFunc("/sync/inbox", d.Ingest.Auth(d.Ingest.Inbox)).Methods("POST")
+	b.HandleFunc("/receive-sync", d.Ingest.Auth(d.Ingest.ReceiveSync)).Methods("POST")
+	b.HandleFunc("/sync/product-image", d.Ingest.Auth(d.Ingest.ProductImage)).Methods("POST")
+	b.HandleFunc("/store/orders", d.Ingest.Auth(d.Ingest.PendingOrders)).Methods("GET")
+	b.HandleFunc("/store/orders/ack", d.Ingest.Auth(d.Ingest.AckOrders)).Methods("POST")
+	b.HandleFunc("/store/orders/status", d.Ingest.Auth(d.Ingest.OrderStatus)).Methods("POST")
+	// Cualquier otra ruta /api/v1/branch/* → 404 JSON (nunca HTML: el POS lo reporta
+	// como "página HTML de error" sin más detalle).
+	b.PathPrefix("/").HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		httpx.WriteJSON(w, http.StatusNotFound, map[string]any{"ok": false, "error": "not_found"})
+	})
+
+	api := &internalapi.API{Cfg: d.Cfg, Themes: d.Themes, Invalidate: d.Resolver.Invalidate}
+	api.Routes(r)
+
+	ed := &editor.Editor{Cfg: d.Cfg, Themes: d.Themes, Resolver: d.Resolver, Media: d.Media, Static: d.Static}
+	ed.Routes(r)
+
+	staticFS, _ := fs.Sub(d.Static, "static")
+	r.PathPrefix("/static/").Handler(cacheFor(30*24*time.Hour, http.StripPrefix("/static/", http.FileServer(http.FS(staticFS)))))
+	r.PathPrefix("/media/").Handler(mediaHandler(d.Media.Dir))
+
+	sf := storefront.NewServer(d.Cfg, d.Themes, d.Resolver, d.Media, editor.Check)
+	sf.Routes(r)
+	r.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if t := d.Resolver.ForRequest(req); t != nil {
+			sf.NotFoundFor(w, req, t)
+			return
+		}
+		http.NotFound(w, req)
+	})
+
+	return recoverer(securityHeaders(logRequests(r)))
+}
+
+// mediaHandler sirve las imágenes con nombre versionado (cache de un año) y con una
+// CSP de sandbox: aunque alguien lograra subir un archivo activo, abierto directo en
+// el navegador no ejecutaría nada en el origen de la tienda.
+func mediaHandler(dir string) http.Handler {
+	fsrv := http.StripPrefix("/media/", http.FileServer(http.Dir(dir)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "..") || strings.HasSuffix(r.URL.Path, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		switch strings.ToLower(filepath.Ext(r.URL.Path)) {
+		case ".jpg", ".jpeg", ".png", ".webp":
+		default:
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		fsrv.ServeHTTP(w, r)
+	})
+}
+
+func cacheFor(d time.Duration, h http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age="+itoa(int(d.Seconds())))
+		h.ServeHTTP(w, r)
+	})
+}
+
+func securityHeaders(next http.Handler) http.Handler {
+	csp := strings.Join([]string{
+		"default-src 'self'",
+		"img-src 'self' data: https:",
+		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+		"font-src 'self' https://fonts.gstatic.com",
+		"script-src 'self'",
+		"connect-src 'self'",
+		"frame-ancestors 'self'",
+		"base-uri 'self'",
+		// MercadoPago: el checkout redirige allá tras el POST del formulario, y Chrome
+		// aplica form-action también a las redirecciones.
+		"form-action 'self' https://www.mercadopago.com.mx https://*.mercadopago.com.mx https://*.mercadopago.com https://sandbox.mercadopago.com.mx",
+	}, "; ")
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if !strings.HasPrefix(r.URL.Path, "/media/") {
+			h.Set("Content-Security-Policy", csp)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func recoverer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				log.Printf("[panic] %s %s: %v", r.Method, r.URL.Path, rec)
+				if strings.HasPrefix(r.URL.Path, "/api/") || strings.HasPrefix(r.URL.Path, "/internal/") {
+					httpx.WriteJSON(w, http.StatusInternalServerError, map[string]any{"ok": false, "error": "internal"})
+					return
+				}
+				http.Error(w, "Error interno", http.StatusInternalServerError)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+type statusWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (s *statusWriter) WriteHeader(code int) { s.status = code; s.ResponseWriter.WriteHeader(code) }
+
+// logRequests: una línea por request de API o error; las páginas y estáticos sólo
+// si fallan (el ruido de cada imagen no ayuda a diagnosticar).
+func logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		sw := &statusWriter{ResponseWriter: w, status: 200}
+		next.ServeHTTP(sw, r)
+		api := strings.HasPrefix(r.URL.Path, "/api/v1/branch") || strings.HasPrefix(r.URL.Path, "/internal/") || strings.HasPrefix(r.URL.Path, "/_editor/api")
+		if api || sw.status >= 500 {
+			log.Printf("[http] %s %s%s → %d (%s)", r.Method, r.Host, r.URL.Path, sw.status, time.Since(start).Round(time.Millisecond))
+		}
+	})
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b [20]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[i:])
+}

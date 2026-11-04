@@ -1,0 +1,565 @@
+// Package catalog: consultas del catálogo PÚBLICO de una tienda.
+//
+// Regla de precedencia acordada con el POS: las banderas del POS deciden la
+// ELEGIBILIDAD (borrado, oculto, sin precio) y la curación de la tienda decide la
+// VISIBILIDAD entre lo elegible (departamentos excluidos, sin imagen, agotados).
+// Nunca al revés.
+package catalog
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"gorm.io/gorm"
+
+	"nestorpos_store/src/ingest"
+	"nestorpos_store/src/media"
+	"nestorpos_store/src/models"
+	"nestorpos_store/src/money"
+	"nestorpos_store/src/storecfg"
+	"nestorpos_store/src/textutil"
+)
+
+type Catalog struct {
+	T     *models.Tenant
+	Cfg   *storecfg.Config
+	Scale int64
+	Loc   *time.Location
+
+	once      sync.Once
+	depts     []models.Department
+	deptByID  map[string]*models.Department
+	offers    map[string]activeDiscount
+	hasStocks bool
+}
+
+type activeDiscount struct {
+	OfferName string
+	Type      uint
+	Value     int64
+	Color     string
+}
+
+func New(t *models.Tenant, cfg *storecfg.Config, loc *time.Location) *Catalog {
+	return &Catalog{T: t, Cfg: cfg, Scale: money.ResolveScale(0, t.MonetaryScale), Loc: loc}
+}
+
+func (c *Catalog) load() {
+	c.once.Do(func() {
+		db := models.DB()
+		db.Where("tenant_id = ?", c.T.ID).Order("name").Find(&c.depts)
+		c.deptByID = map[string]*models.Department{}
+		for i := range c.depts {
+			c.deptByID[c.depts[i].SyncUUID] = &c.depts[i]
+		}
+		var n int64
+		db.Model(&models.StockLocation{}).Where("tenant_id = ?", c.T.ID).Count(&n)
+		c.hasStocks = n > 0
+		c.offers = c.loadOffers()
+	})
+}
+
+// TracksStock: la tienda respeta existencias sólo si el comercio lo eligió Y el POS
+// manda la categoría `stocks` (si no, todo saldría "agotado").
+func (c *Catalog) TracksStock() bool {
+	c.load()
+	return c.Cfg.Catalog.InventoryMode == "track" && c.hasStocks
+}
+
+// hiddenDepts: departamentos fuera de la tienda (deshabilitados/borrados en el POS o
+// excluidos por el comercio).
+func (c *Catalog) hiddenDepts() []string {
+	c.load()
+	var out []string
+	for _, d := range c.depts {
+		if d.Deleted || d.IsDisabled || c.Cfg.IsExcluded(d.SyncUUID) {
+			out = append(out, d.SyncUUID)
+		}
+	}
+	return out
+}
+
+// base: el filtro de "publicado".
+func (c *Catalog) base() *gorm.DB {
+	q := models.DB().Model(&models.Product{}).
+		Where("tenant_id = ? AND deleted = ? AND is_hidden = ? AND price_cents > 0 AND missing_snapshots < ?",
+			c.T.ID, false, false, ingest.MissingUnpublishAfter())
+	if hd := c.hiddenDepts(); len(hd) > 0 {
+		q = q.Where("department_uuid NOT IN ?", hd)
+	}
+	if c.Cfg.Catalog.HideWithoutImage {
+		q = q.Where("has_image = ?", true)
+	}
+	if c.Cfg.Catalog.HideOutOfStock && c.TracksStock() {
+		q = q.Where("available > 0")
+	}
+	return q
+}
+
+// ---- Vistas ----
+
+type ProductView struct {
+	UUID, Slug, Name, Description string
+	Barcode, SKU                  string
+	URL                           string
+	Image, ImageSm, ImageLg       string
+	HasImage                      bool
+	PriceCents                    int64
+	CompareCents                  int64
+	DiscountPct                   int
+	OfferName                     string
+	OfferColor                    string
+	InStock                       bool
+	AvailableUnits                float64
+	LowStock                      bool
+	IsBulk                        bool
+	UnitLabel                     string
+	DeptUUID, DeptName, DeptSlug  string
+	MxIva, MxIeps                 int64
+	PricesIncludeTaxes            bool
+	RawPrice                      int64 // crudo del nivel elegido (para el pedido)
+	CreatedAt                     time.Time
+}
+
+func (c *Catalog) view(p *models.Product) ProductView {
+	c.load()
+	v := ProductView{
+		UUID: p.SyncUUID, Slug: p.Slug, Name: p.Name, Description: p.Description,
+		Barcode: p.Barcode, SKU: firstNonEmpty(p.AlternCode, p.Barcode),
+		URL: "/p/" + p.Slug, HasImage: p.HasImage, IsBulk: p.IsBulk,
+		MxIva: p.MxIva, MxIeps: p.MxIeps, PricesIncludeTaxes: p.PricesIncludeTaxes,
+		DeptUUID: p.DepartmentUUID, CreatedAt: p.CreatedAt,
+	}
+	if d := c.deptByID[p.DepartmentUUID]; d != nil {
+		v.DeptName, v.DeptSlug = d.Name, d.Slug
+	}
+	if p.HasImage {
+		v.ImageSm = "/media/" + media.ProductImageRel(c.T.UUID, p.SyncUUID, p.ImageVersion, "sm")
+		v.Image = "/media/" + media.ProductImageRel(c.T.UUID, p.SyncUUID, p.ImageVersion, "md")
+		v.ImageLg = "/media/" + media.ProductImageRel(c.T.UUID, p.SyncUUID, p.ImageVersion, "lg")
+	}
+	list := [5]int64{p.Price0, p.Price1, p.Price2, p.Price3, p.Price4}
+	raw := ingest.RawForLevel(list, c.Cfg.Catalog.PriceLevel)
+	v.RawPrice = raw
+	v.PriceCents = money.UnitPriceCents(raw, c.Scale, p.MxIva, p.MxIeps, p.PricesIncludeTaxes)
+	if od, ok := c.offers[p.SyncUUID]; ok {
+		discRaw := money.OfferRaw(raw, c.Scale, od.Type, od.Value, list)
+		if discRaw < raw {
+			v.CompareCents = v.PriceCents
+			v.PriceCents = money.UnitPriceCents(discRaw, c.Scale, p.MxIva, p.MxIeps, p.PricesIncludeTaxes)
+			v.RawPrice = discRaw
+			v.DiscountPct = money.DiscountPercent(v.CompareCents, v.PriceCents)
+			v.OfferName, v.OfferColor = od.OfferName, od.Color
+		}
+	}
+	if c.TracksStock() {
+		v.AvailableUnits = float64(p.Available) / float64(c.Scale)
+		v.InStock = p.Available > 0
+		v.LowStock = v.InStock && v.AvailableUnits <= 3
+	} else {
+		v.InStock = true
+	}
+	v.UnitLabel = unitLabel(p.UnitCode, p.IsBulk)
+	return v
+}
+
+func unitLabel(code string, bulk bool) string {
+	switch strings.ToUpper(code) {
+	case "KGM":
+		return "kg"
+	case "GRM":
+		return "g"
+	case "LTR":
+		return "L"
+	case "MTR":
+		return "m"
+	case "XBX":
+		return "caja"
+	case "XPK":
+		return "paquete"
+	}
+	if bulk {
+		return "kg"
+	}
+	return "pza"
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+// ---- Departamentos ----
+
+type DeptView struct {
+	UUID, Slug, Name, Description string
+	URL, ImageURL, Icon           string
+	Count                         int
+}
+
+// Departments: visibles y con productos, en el orden que eligió el comercio (los
+// no ordenados van después, alfabéticos).
+func (c *Catalog) Departments() []DeptView {
+	c.load()
+	order := map[string]int{}
+	for i, id := range c.Cfg.Catalog.DepartmentOrder {
+		order[id] = i + 1
+	}
+	var out []DeptView
+	for _, d := range c.depts {
+		if d.Deleted || d.IsDisabled || d.ProductCount == 0 || c.Cfg.IsExcluded(d.SyncUUID) {
+			continue
+		}
+		img := c.Cfg.Catalog.DepartmentImages[d.SyncUUID]
+		if img == "" {
+			img = d.ImageURL
+		}
+		out = append(out, DeptView{UUID: d.SyncUUID, Slug: d.Slug, Name: d.Name, Description: d.Description,
+			URL: "/d/" + d.Slug, ImageURL: img, Icon: IconFor(d.Name), Count: d.ProductCount})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		oi, oj := order[out[i].UUID], order[out[j].UUID]
+		switch {
+		case oi > 0 && oj > 0:
+			return oi < oj
+		case oi > 0:
+			return true
+		case oj > 0:
+			return false
+		}
+		return textutil.Fold(out[i].Name) < textutil.Fold(out[j].Name)
+	})
+	return out
+}
+
+func (c *Catalog) DepartmentBySlug(slug string) *DeptView {
+	for _, d := range c.Departments() {
+		if d.Slug == slug {
+			d := d
+			return &d
+		}
+	}
+	return nil
+}
+
+// ---- Consultas de productos ----
+
+type Query struct {
+	DeptUUID   string
+	Terms      []string
+	FamilyUUID string
+	MinCents   int64
+	MaxCents   int64
+	InStock    bool
+	OnlyOffers bool
+	Sort       string // relevance | price_asc | price_desc | name | new
+	Page       int
+	PerPage    int
+}
+
+type Facet struct {
+	UUID, Name string
+	Count      int
+}
+
+type Result struct {
+	Items    []ProductView
+	Total    int64
+	Page     int
+	Pages    int
+	PerPage  int
+	Families []Facet
+	PriceMin int64
+	PriceMax int64
+}
+
+func (c *Catalog) Search(q Query) Result {
+	c.load()
+	if q.PerPage <= 0 {
+		q.PerPage = c.Cfg.Catalog.ProductsPerPage
+	}
+	if q.Page <= 0 {
+		q.Page = 1
+	}
+	db := c.base()
+	if q.DeptUUID != "" {
+		db = db.Where("department_uuid = ?", q.DeptUUID)
+	}
+	for _, term := range q.Terms {
+		db = db.Where("search_text LIKE ? ESCAPE '!'", "%"+escapeLike(term)+"%")
+	}
+	if q.OnlyOffers {
+		ids := c.offerProductUUIDs()
+		if len(ids) == 0 {
+			return Result{Page: 1, Pages: 1, PerPage: q.PerPage}
+		}
+		db = db.Where("sync_uuid IN ?", ids)
+	}
+	// Facetas y rango de precio se calculan ANTES de aplicar esos mismos filtros, para
+	// que el comprador vea las opciones disponibles y no sólo la que eligió.
+	res := Result{Page: q.Page, PerPage: q.PerPage}
+	type fc struct {
+		FamilyUUID string
+		N          int
+	}
+	var fcs []fc
+	db.Session(&gorm.Session{}).Select("family_uuid, COUNT(*) AS n").Group("family_uuid").Scan(&fcs)
+	if len(fcs) > 1 {
+		var fams []models.Family
+		models.DB().Where("tenant_id = ? AND deleted = ?", c.T.ID, false).Find(&fams)
+		names := map[string]string{}
+		for _, f := range fams {
+			names[f.SyncUUID] = f.Name
+		}
+		for _, f := range fcs {
+			if n := names[f.FamilyUUID]; n != "" {
+				res.Families = append(res.Families, Facet{UUID: f.FamilyUUID, Name: n, Count: f.N})
+			}
+		}
+		sort.Slice(res.Families, func(i, j int) bool { return res.Families[i].Count > res.Families[j].Count })
+		if len(res.Families) > 14 {
+			res.Families = res.Families[:14]
+		}
+	}
+	var mm struct{ Mn, Mx int64 }
+	db.Session(&gorm.Session{}).Select("MIN(price_cents) AS mn, MAX(price_cents) AS mx").Scan(&mm)
+	res.PriceMin, res.PriceMax = mm.Mn, mm.Mx
+
+	if q.FamilyUUID != "" {
+		db = db.Where("family_uuid = ?", q.FamilyUUID)
+	}
+	if q.MinCents > 0 {
+		db = db.Where("price_cents >= ?", q.MinCents)
+	}
+	if q.MaxCents > 0 {
+		db = db.Where("price_cents <= ?", q.MaxCents)
+	}
+	if q.InStock && c.TracksStock() {
+		db = db.Where("available > 0")
+	}
+	db.Session(&gorm.Session{}).Count(&res.Total)
+	res.Pages = int((res.Total + int64(q.PerPage) - 1) / int64(q.PerPage))
+	if res.Pages == 0 {
+		res.Pages = 1
+	}
+
+	switch q.Sort {
+	case "price_asc":
+		db = db.Order("price_cents ASC")
+	case "price_desc":
+		db = db.Order("price_cents DESC")
+	case "name":
+		db = db.Order("name ASC")
+	case "new":
+		db = db.Order("created_at DESC")
+	default:
+		if len(q.Terms) > 0 {
+			// El código EXACTO rankea primero; no excluye (es la regla del POS).
+			raw := strings.Join(q.Terms, " ")
+			db = db.Order(gorm.Expr("CASE WHEN barcode = ? OR altern_code = ? THEN 0 WHEN search_text LIKE ? ESCAPE '!' THEN 1 ELSE 2 END", raw, raw, escapeLike(q.Terms[0])+"%"))
+		}
+		db = db.Order("has_image DESC")
+		if c.TracksStock() {
+			db = db.Order(gorm.Expr("CASE WHEN available > 0 THEN 0 ELSE 1 END"))
+		}
+		db = db.Order("sold_units DESC").Order("name ASC")
+	}
+	var rows []models.Product
+	db.Offset((q.Page - 1) * q.PerPage).Limit(q.PerPage).Find(&rows)
+	for i := range rows {
+		res.Items = append(res.Items, c.view(&rows[i]))
+	}
+	return res
+}
+
+// escapeLike usa "!" como escape (ESCAPE '!'): la diagonal invertida no escapa en
+// SQLite y en MySQL hay que duplicarla dentro de la literal; "!" vale igual en ambos.
+func escapeLike(s string) string {
+	r := strings.NewReplacer(`!`, `!!`, `%`, `!%`, `_`, `!_`)
+	return r.Replace(s)
+}
+
+// Shelf: una vitrina para las secciones del inicio.
+//
+//	featured     — con imagen y existencia, rotación diaria estable
+//	best_sellers — más vendidos en la tienda (cae a featured si aún no hay pedidos)
+//	offers       — con oferta vigente del POS
+//	new          — recién llegados al catálogo
+//	department   — de un departamento (deptUUID)
+func (c *Catalog) Shelf(source, deptUUID string, limit int) []ProductView {
+	c.load()
+	if limit <= 0 || limit > 48 {
+		limit = 12
+	}
+	db := c.base()
+	if deptUUID != "" {
+		db = db.Where("department_uuid = ?", deptUUID)
+	}
+	if c.TracksStock() {
+		db = db.Where("available > 0")
+	}
+	day := time.Now().In(c.Loc).YearDay()
+	rotate := gorm.Expr("(id * ?) % 1009", 37+day)
+	switch source {
+	case "offers":
+		ids := c.offerProductUUIDs()
+		if len(ids) == 0 {
+			return nil
+		}
+		db = db.Where("sync_uuid IN ?", ids).Order("has_image DESC").Order(rotate)
+	case "new":
+		db = db.Order("created_at DESC").Order("has_image DESC")
+	case "best_sellers":
+		db = db.Order("sold_units DESC").Order("has_image DESC").Order(rotate)
+	default:
+		db = db.Order("has_image DESC").Order(rotate)
+	}
+	var rows []models.Product
+	db.Limit(limit).Find(&rows)
+	out := make([]ProductView, 0, len(rows))
+	for i := range rows {
+		out = append(out, c.view(&rows[i]))
+	}
+	return out
+}
+
+// ProductBySlug: la ficha. Devuelve también productos no publicados como nil.
+func (c *Catalog) ProductBySlug(slug string) *ProductView {
+	var p models.Product
+	if err := c.base().Where("slug = ?", slug).First(&p).Error; err != nil {
+		return nil
+	}
+	v := c.view(&p)
+	return &v
+}
+
+// ProductsByUUID: para el carrito y el checkout (precio y existencia vigentes).
+func (c *Catalog) ProductsByUUID(uuids []string) map[string]ProductView {
+	out := map[string]ProductView{}
+	if len(uuids) == 0 {
+		return out
+	}
+	var rows []models.Product
+	c.base().Where("sync_uuid IN ?", uuids).Find(&rows)
+	for i := range rows {
+		out[rows[i].SyncUUID] = c.view(&rows[i])
+	}
+	return out
+}
+
+// Suggest: autocompletado del buscador (nombre + departamento).
+func (c *Catalog) Suggest(q string, limit int) []ProductView {
+	terms := textutil.SearchTerms(q)
+	if len(terms) == 0 {
+		return nil
+	}
+	return c.Search(Query{Terms: terms, PerPage: limit, Page: 1}).Items
+}
+
+// AllPublishedSlugs: para el sitemap.
+func (c *Catalog) AllPublished(limit int) []ProductView {
+	var rows []models.Product
+	c.base().Order("id").Limit(limit).Find(&rows)
+	out := make([]ProductView, 0, len(rows))
+	for i := range rows {
+		out = append(out, c.view(&rows[i]))
+	}
+	return out
+}
+
+// ---- Ofertas vigentes ----
+
+func (c *Catalog) offerProductUUIDs() []string {
+	c.load()
+	out := make([]string, 0, len(c.offers))
+	for id := range c.offers {
+		out = append(out, id)
+	}
+	return out
+}
+
+// loadOffers: ofertas tipo 0 vigentes AHORA en la zona del negocio, sólo los niveles
+// sin cantidad mínima (min_qty ≤ 1): la escalera por volumen se resuelve al cobrar en
+// el POS, la tienda no la promete.
+func (c *Catalog) loadOffers() map[string]activeDiscount {
+	out := map[string]activeDiscount{}
+	var offers []models.Offer
+	models.DB().Where("tenant_id = ? AND deleted = ? AND offer_type = 0", c.T.ID, false).Find(&offers)
+	if len(offers) == 0 {
+		return out
+	}
+	now := time.Now().In(c.Loc)
+	active := map[string]models.Offer{}
+	for _, o := range offers {
+		if OfferActiveAt(o, now) {
+			active[o.SyncUUID] = o
+		}
+	}
+	if len(active) == 0 {
+		return out
+	}
+	ids := make([]string, 0, len(active))
+	for id := range active {
+		ids = append(ids, id)
+	}
+	var ds []models.OfferProductDiscount
+	models.DB().Where("tenant_id = ? AND offer_uuid IN ? AND min_qty <= 1", c.T.ID, ids).Find(&ds)
+	for _, d := range ds {
+		o := active[d.OfferUUID]
+		cand := activeDiscount{OfferName: o.Name, Type: d.DiscountType, Value: d.DiscountValue, Color: o.Color}
+		// Si dos ofertas tocan el mismo producto, gana la de mayor descuento
+		// porcentual aproximado (el POS elige el menor precio).
+		if prev, ok := out[d.ProductUUID]; !ok || approxStrength(cand) > approxStrength(prev) {
+			out[d.ProductUUID] = cand
+		}
+	}
+	return out
+}
+
+func approxStrength(d activeDiscount) float64 {
+	if d.Type == 0 {
+		return float64(d.Value)
+	}
+	return 1 // sin precio base no se compara; cualquier porcentaje explícito gana
+}
+
+// OfferActiveAt replica Offer.IsActive del POS: rango de fechas (inclusive), rango
+// de horas y días de la semana (Lu=1 … Do=64; 0 = todos).
+func OfferActiveAt(o models.Offer, now time.Time) bool {
+	today := now.Format("2006-01-02")
+	if o.StartDate != "" && today < o.StartDate {
+		return false
+	}
+	if o.EndDate != "" && today > o.EndDate {
+		return false
+	}
+	if o.ActiveDays != 0 {
+		bit := uint(1) << ((uint(now.Weekday()) + 6) % 7)
+		if o.ActiveDays&bit == 0 {
+			return false
+		}
+	}
+	hm := now.Format("15:04")
+	if o.StartHour != "" && o.EndHour != "" && o.StartHour != o.EndHour {
+		if o.StartHour < o.EndHour {
+			if hm < o.StartHour || hm > o.EndHour {
+				return false
+			}
+		} else if hm < o.StartHour && hm > o.EndHour { // cruza la medianoche
+			return false
+		}
+	}
+	return true
+}
+
+// QtyLabel: "3 pza" / "1.5 kg".
+func QtyLabel(milli int64, bulk bool, unit string) string {
+	return fmt.Sprintf("%s %s", money.FormatQty(milli, bulk), unit)
+}

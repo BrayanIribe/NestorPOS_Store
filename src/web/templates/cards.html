@@ -1,0 +1,53 @@
+{{/* Tarjetas de producto. Reciben (dict "P" ProductView "PD" PageData). */}}
+
+{{define "card"}}{{if eq .PD.Theme.Card "elegant"}}{{template "card:elegant" .}}{{else if eq .PD.Theme.Card "quick"}}{{template "card:quick" .}}{{else if eq .PD.Theme.Card "list"}}{{template "card:list" .}}{{else}}{{template "card:dense" .}}{{end}}{{end}}
+
+{{define "pimg"}}{{if .HasImage}}<img src="{{.ImageSm}}" srcset="{{.ImageSm}} 360w, {{.Image}} 720w" sizes="(max-width: 700px) 46vw, 260px" alt="{{.Name}}" loading="lazy" decoding="async">{{else}}<span class="ph" aria-hidden="true">{{icon "package"}}</span>{{end}}{{end}}
+
+{{define "price"}}<div class="price">{{if .CompareCents}}<s class="price__was">{{money .CompareCents}}</s>{{end}}<span class="price__now{{if .CompareCents}} is-sale{{end}}">{{money .PriceCents}}</span>{{if .IsBulk}}<span class="price__unit">/ {{.UnitLabel}}</span>{{end}}{{if .DiscountPct}}<span class="price__badge">{{icon "tag"}}{{pct .DiscountPct}}</span>{{end}}</div>{{end}}
+
+{{define "qty"}}<div class="qty"><button type="button" data-step="-1" aria-label="Menos">{{icon "minus"}}</button><input name="q" value="1" inputmode="{{if .IsBulk}}decimal{{else}}numeric{{end}}" autocomplete="off" aria-label="Cantidad"{{if .IsBulk}} data-bulk{{end}}><button type="button" data-step="1" aria-label="Más">{{icon "plus"}}</button></div>{{end}}
+
+{{define "card:dense"}}{{$p := .P}}{{$pd := .PD}}<article class="card card--dense">
+{{if $p.DiscountPct}}<span class="card__flag">Oferta</span>{{end}}
+<a class="card__img" href="{{$p.URL}}" tabindex="-1">{{template "pimg" $p}}</a>
+<div class="card__body">
+{{if and $pd.Cfg.Catalog.ShowSKU $p.SKU}}<p class="card__sku">{{$pd.Cfg.Catalog.SKULabel}}: <span>{{$p.SKU}}</span></p>{{end}}
+<h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
+{{template "price" $p}}
+</div>
+{{if $p.InStock}}<form class="card__buy" action="/carrito/agregar" method="post" data-add>
+<input type="hidden" name="u" value="{{$p.UUID}}">{{template "qty" $p}}
+<button class="btn btn--primary btn--sm" type="submit">{{icon "cart"}}<span>Agregar</span></button>
+</form>{{else}}<p class="card__out">Agotado</p>{{end}}
+</article>{{end}}
+
+{{define "card:elegant"}}{{$p := .P}}<article class="card card--elegant">
+<a class="card__img" href="{{$p.URL}}" tabindex="-1">{{template "pimg" $p}}{{if $p.DiscountPct}}<span class="card__flag">{{pct $p.DiscountPct}}</span>{{end}}</a>
+<div class="card__body">
+{{with $p.DeptName}}<p class="card__dept">{{.}}</p>{{end}}
+<h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
+{{template "price" $p}}
+</div>
+{{if $p.InStock}}<form class="card__quick" action="/carrito/agregar" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="1"><button class="btn btn--ghost btn--block" type="submit">{{icon "bag"}}<span>Agregar</span></button></form>{{else}}<p class="card__out">Agotado</p>{{end}}
+</article>{{end}}
+
+{{define "card:quick"}}{{$p := .P}}<article class="card card--quick">
+<a class="card__img" href="{{$p.URL}}" tabindex="-1">{{template "pimg" $p}}{{if $p.DiscountPct}}<span class="card__flag">{{pct $p.DiscountPct}}</span>{{end}}</a>
+<div class="card__body">
+{{template "price" $p}}
+<h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
+<p class="card__unit">{{if $p.IsBulk}}Precio por {{$p.UnitLabel}}{{else}}{{$p.DeptName}}{{end}}</p>
+</div>
+{{if $p.InStock}}<form class="card__add" action="/carrito/agregar" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="{{if $p.IsBulk}}0.5{{else}}1{{end}}"><button class="round-add" type="submit" aria-label="Agregar {{$p.Name}}">{{icon "plus"}}</button></form>{{else}}<span class="card__out">Agotado</span>{{end}}
+</article>{{end}}
+
+{{define "card:list"}}{{$p := .P}}<article class="card card--list">
+<a class="card__img" href="{{$p.URL}}" tabindex="-1">{{template "pimg" $p}}</a>
+<div class="card__body">
+<h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
+{{with $p.Description}}<p class="card__desc">{{excerpt . 96}}</p>{{end}}
+{{template "price" $p}}
+</div>
+{{if $p.InStock}}<form class="card__add" action="/carrito/agregar" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="1"><button class="round-add" type="submit" aria-label="Agregar {{$p.Name}}">{{icon "plus"}}</button></form>{{else}}<span class="card__out">Agotado</span>{{end}}
+</article>{{end}}

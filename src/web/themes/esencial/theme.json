@@ -1,0 +1,17 @@
+{
+  "name": "Esencial",
+  "description": "Todo el catálogo en una página, por departamento, como un menú. Para cafeterías, panaderías, catálogos cortos y negocios que cierran la venta por WhatsApp.",
+  "best_for": ["Cafetería", "Restaurante", "Panadería", "Catálogo corto"],
+  "presets": ["restaurante", "clinica"],
+  "header": "simple",
+  "card": "list",
+  "footer": "minimal",
+  "preview": "/static/themes/esencial.jpg",
+  "tokens": {"primary": "#2b2d42", "accent": "#e85d3f", "bg": "#ffffff", "surface": "#f5f5f7", "text": "#1c1d26", "muted": "#6e7080", "border": "#e7e7ee", "header_bg": "#ffffff", "header_fg": "#1c1d26", "nav_bg": "#ffffff", "nav_fg": "#1c1d26", "font": "dmsans", "radius": "soft"},
+  "home": [
+    {"type": "hero", "enabled": true, "settings": {"layout": "boxed", "height": "sm", "autoplay": 0}},
+    {"type": "department_showcase", "enabled": true, "settings": {"title": "Nuestro menú", "limit": 12}},
+    {"type": "whatsapp_cta", "enabled": true, "settings": {"title": "¿Pedido para un evento?", "text": "Cotizamos pedidos grandes por WhatsApp.", "button": "Cotizar"}},
+    {"type": "locations", "enabled": true, "settings": {"title": "Visítanos"}}
+  ]
+}

@@ -1,0 +1,221 @@
+package storefront
+
+import (
+	"bytes"
+	"context"
+	"html/template"
+	"log"
+	"net/http"
+	"strings"
+
+	"nestorpos_store/src/catalog"
+	"nestorpos_store/src/config"
+	"nestorpos_store/src/media"
+	"nestorpos_store/src/models"
+	"nestorpos_store/src/storecfg"
+	"nestorpos_store/src/theme"
+)
+
+// PreviewChecker: ¿este request trae una sesión válida del editor para la tienda?
+// (la vista previa muestra el BORRADOR).
+type PreviewChecker func(r *http.Request, t *models.Tenant) bool
+
+type Server struct {
+	Cfg      *config.Config
+	Themes   *theme.Registry
+	Resolver *Resolver
+	Media    *media.Store
+	Preview  PreviewChecker
+	limiter  *rateLimiter
+}
+
+func NewServer(cfg *config.Config, themes *theme.Registry, res *Resolver, m *media.Store, prev PreviewChecker) *Server {
+	return &Server{Cfg: cfg, Themes: themes, Resolver: res, Media: m, Preview: prev, limiter: newRateLimiter()}
+}
+
+type StoreInfo struct {
+	Name, Slug, URL, LogoURL string
+	Contact                  storecfg.Contact
+	Social                   storecfg.Social
+	InvoiceURL               string
+	Initials                 string
+	// LogoWide: el logo ya trae el nombre escrito (proporción ≥ 1.8:1); con un logo
+	// cuadrado se muestra el nombre al lado.
+	LogoWide bool
+}
+
+type Meta struct {
+	Title, Description, Canonical, Image, Robots, OGType string
+	JSONLD                                               []any
+}
+
+type Crumb struct{ Name, URL string }
+
+type CartSummary struct {
+	Count      int
+	TotalCents int64
+}
+
+// PageData: lo que recibe cualquier plantilla de página.
+type PageData struct {
+	S           *StoreInfo
+	Cfg         *storecfg.Config
+	Theme       *theme.Theme
+	CSS         template.CSS
+	FontHref    string
+	Meta        Meta
+	Depts       []catalog.DeptView
+	Cart        CartSummary
+	Preview     bool
+	Path        string
+	RawQuery    string
+	TracksStock bool
+
+	Title     string
+	MinQ      string
+	MaxQ      string
+	Hidden    []KV
+	PageLinks []PageLink
+	Sections  []RenderedSection
+	Dept      *catalog.DeptView
+	Result    *catalog.Result
+	Q         string
+	Sort      string
+	Family    string
+	InStock   bool
+	Product   *catalog.ProductView
+	Related   []catalog.ProductView
+	Crumbs    []Crumb
+	CartView  *CartView
+	Checkout  *CheckoutView
+	Order     *OrderView
+	Content   *storecfg.Page
+	Pickup    []storecfg.PickupPoint
+	Error     string
+}
+
+// KV: un parámetro de la consulta que se conserva en un formulario (ordenar).
+type KV struct{ K, V string }
+
+// PageLink: un número de la paginación (Gap = "…").
+type PageLink struct {
+	N       int
+	URL     template.URL
+	Current bool
+	Gap     bool
+}
+
+type ctxKey int
+
+const tenantKey ctxKey = 1
+
+func tenantFrom(r *http.Request) *models.Tenant {
+	t, _ := r.Context().Value(tenantKey).(*models.Tenant)
+	return t
+}
+
+// withTenant resuelve la tienda o responde 404/503 con una página propia.
+func (s *Server) withTenant(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		t := s.Resolver.ForRequest(r)
+		if t == nil {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusNotFound)
+			_ = noStoreTmpl.Execute(w, map[string]string{"Host": r.Host})
+			return
+		}
+		// En desarrollo, ?tienda= se recuerda en cookie para navegar sin repetirlo.
+		if q := r.URL.Query().Get("tienda"); q != "" && s.Cfg.BaseDomain == "localhost" {
+			http.SetCookie(w, &http.Cookie{Name: "nc_dev_tienda", Value: q, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		}
+		ctx := context.WithValue(r.Context(), tenantKey, t)
+		next(w, r.WithContext(ctx))
+	}
+}
+
+// base arma lo común de todas las páginas.
+func (s *Server) base(w http.ResponseWriter, r *http.Request) (*PageData, *catalog.Catalog, *models.Tenant) {
+	t := tenantFrom(r)
+	preview := s.Preview != nil && r.URL.Query().Get("_preview") == "1" && s.Preview(r, t)
+	cfg := storecfg.ForTenant(t, preview)
+	th := s.Themes.Get(cfg.Theme)
+	tk := theme.Effective(th, cfg, t.BrandPrimary, t.BrandSecondary)
+	cat := catalog.New(t, cfg, s.Cfg.Location)
+
+	name := firstNonEmpty(cfg.Brand.Name, t.Name, t.POSName, "Mi tienda")
+	logo := firstNonEmpty(cfg.Brand.LogoURL, t.LogoPath)
+	logoWide := t.LogoWide
+	if cfg.Brand.LogoURL != "" {
+		logoWide = cfg.Brand.LogoWide
+	}
+	pd := &PageData{
+		S: &StoreInfo{Name: name, Slug: t.Slug, URL: s.storeURL(t), LogoURL: logo, Contact: cfg.Contact, Social: cfg.Social,
+			InvoiceURL: s.Cfg.InvoicePortalBase, Initials: initials(name), LogoWide: logoWide},
+		Cfg: cfg, Theme: th, CSS: theme.CSSVars(tk), FontHref: theme.FontHref(tk),
+		Depts: cat.Departments(), Cart: readCart(r, s.Cfg.SecretKey).summary(), Preview: preview,
+		Path: r.URL.Path, RawQuery: r.URL.RawQuery, TracksStock: cat.TracksStock(),
+	}
+	pd.Meta = Meta{Title: firstNonEmpty(cfg.SEO.Title, name), Description: firstNonEmpty(cfg.SEO.Description, "Compra en línea en "+name+". Recoge en tienda o recibe a domicilio."),
+		Canonical: pd.S.URL + r.URL.Path, Image: absURL(pd.S.URL, cfg.SEO.ShareImage), OGType: "website"}
+	if preview {
+		pd.Meta.Robots = "noindex, nofollow"
+	}
+	return pd, cat, t
+}
+
+func (s *Server) storeURL(t *models.Tenant) string {
+	if t.CustomDomain != nil && *t.CustomDomain != "" {
+		return "https://" + *t.CustomDomain
+	}
+	return s.Cfg.StoreURL(t.Slug)
+}
+
+// render ejecuta la plantilla en un buffer: un error a la mitad no deja una página
+// cortada en el navegador.
+func (s *Server) render(w http.ResponseWriter, r *http.Request, pd *PageData, page string, status int) {
+	var buf bytes.Buffer
+	if err := pd.Theme.Render(&buf, page, pd); err != nil {
+		log.Printf("[storefront] %s %s: %v", pd.S.Slug, page, err)
+		http.Error(w, "Error al mostrar la página", http.StatusInternalServerError)
+		return
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	// La página es cacheable por un CDN mientras el visitante no tenga carrito (el
+	// contador del carrito va en el HTML). Con carrito o en vista previa, privada.
+	if pd.Preview || pd.Cart.Count > 0 || status != http.StatusOK || r.Method != http.MethodGet {
+		h.Set("Cache-Control", "private, no-cache")
+	} else {
+		h.Set("Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=600")
+	}
+	w.WriteHeader(status)
+	_, _ = w.Write(buf.Bytes())
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func initials(name string) string {
+	var out []rune
+	for _, w := range strings.Fields(name) {
+		if r := []rune(w); len(r) > 0 && len(out) < 2 {
+			out = append(out, r[0])
+		}
+	}
+	return strings.ToUpper(string(out))
+}
+
+func absURL(base, u string) string {
+	if u == "" || strings.HasPrefix(u, "http://") || strings.HasPrefix(u, "https://") {
+		return u
+	}
+	return strings.TrimRight(base, "/") + "/" + strings.TrimLeft(u, "/")
+}
+
+var noStoreTmpl = template.Must(template.New("nostore").Parse(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tienda no encontrada</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f4f6fa;color:#1b2230}main{max-width:420px;padding:32px;text-align:center}h1{font-size:22px}p{color:#5b6475;line-height:1.5}</style></head><body><main><h1>Esta tienda no existe</h1><p>No encontramos una tienda en <strong>{{.Host}}</strong>. Revisa la dirección o pide la liga directamente al negocio.</p></main></body></html>`))

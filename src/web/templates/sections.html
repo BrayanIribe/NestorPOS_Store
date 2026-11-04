@@ -1,0 +1,80 @@
+{{/* Secciones del inicio. Reciben (dict "S" RenderedSection "PD" PageData). */}}
+
+{{define "section"}}{{$t := .S.Type}}{{if eq $t "hero"}}{{template "sec:hero" .}}{{else if eq $t "category_grid"}}{{template "sec:categories" .}}{{else if eq $t "product_shelf"}}{{template "sec:shelf" .}}{{else if eq $t "tabbed_shelf"}}{{template "sec:tabs" .}}{{else if eq $t "promo_banners"}}{{template "sec:promos" .}}{{else if eq $t "brand_logos"}}{{template "sec:brands" .}}{{else if eq $t "trust_badges"}}{{template "sec:trust" .}}{{else if eq $t "slogan"}}{{template "sec:slogan" .}}{{else if eq $t "rich_text"}}{{template "sec:text" .}}{{else if eq $t "department_showcase"}}{{template "sec:showcase" .}}{{else if eq $t "whatsapp_cta"}}{{template "sec:wa" .}}{{else if eq $t "locations"}}{{template "sec:locations" .}}{{end}}{{end}}
+
+{{define "sec:hero"}}{{$s := .S}}{{$pd := .PD}}{{$layout := settingS $s.S "layout" "full"}}{{if and (eq $layout "split") (not $s.Side)}}{{$layout = "full"}}{{end}}
+<section class="sec hero hero--{{$layout}} hero--{{settingS $s.S "height" "md"}}" data-section="{{$s.ID}}">
+<div class="wrap hero__grid">
+<div class="slider hero__main" data-slider data-autoplay="{{settingI $s.S "autoplay" 6}}">
+<div class="slider__track">
+{{if $s.Banners}}{{range $s.Banners}}<a class="slide" href="{{safeURL .Link}}"><img src="{{.URL}}" alt="{{.Alt}}">{{if or .Title .CTA}}<span class="slide__cap">{{with .Title}}<strong>{{.}}</strong>{{end}}{{with .Subtitle}}<span>{{.}}</span>{{end}}{{with .CTA}}<em class="btn btn--accent">{{.}}</em>{{end}}</span>{{end}}</a>{{end}}
+{{else}}<div class="slide slide--text"><div class="slide__text"><p class="eyebrow">Tienda en línea</p><h1>{{$pd.S.Name}}</h1><p>Compra desde casa y recoge en tienda.{{if $pd.Depts}} {{len $pd.Depts}} departamentos con los mismos precios de mostrador.{{end}}</p><a class="btn btn--accent" href="#catalogo">Ver departamentos {{icon "arrow-right"}}</a></div><span class="slide__art" aria-hidden="true">{{icon "bag"}}</span></div>{{end}}
+</div>
+{{if gt (len $s.Banners) 1}}<button class="slider__nav slider__nav--prev" type="button" aria-label="Anterior">{{icon "chevron-left"}}</button><button class="slider__nav slider__nav--next" type="button" aria-label="Siguiente">{{icon "chevron-right"}}</button><div class="slider__dots"></div>{{end}}
+</div>
+{{if eq $layout "split"}}<div class="hero__side">{{range $i, $b := $s.Side}}{{if lt $i 2}}<a class="hero__side-item" href="{{safeURL $b.Link}}"><img src="{{$b.URL}}" alt="{{$b.Alt}}"></a>{{end}}{{end}}</div>{{end}}
+</div>
+</section>{{end}}
+
+{{define "sec:categories"}}{{$s := .S}}{{$style := settingS $s.S "style" "icons"}}
+<section class="sec cats cats--{{$style}}" id="catalogo">
+<div class="wrap">
+{{with settingS $s.S "title" "Nuestras categorías"}}<div class="sec__head"><h2 class="sec__title">{{.}}</h2></div>{{end}}
+<div class="cats__list"{{if eq $style "icons"}} data-rail{{end}}>
+{{range $s.Depts}}<a class="cat" href="{{.URL}}">{{if .ImageURL}}<img class="cat__img" src="{{.ImageURL}}" alt="" loading="lazy">{{else}}<span class="cat__ic">{{icon .Icon}}</span>{{end}}<span class="cat__name">{{.Name}}</span><span class="cat__count">{{.Count}} productos</span></a>{{end}}
+</div>
+</div>
+</section>{{end}}
+
+{{define "sec:shelf"}}{{$s := .S}}{{$pd := .PD}}{{$grid := eq (settingS $s.S "layout" "carousel") "grid"}}
+<section class="sec shelf">
+<div class="wrap">
+<div class="sec__head"><h2 class="sec__title">{{settingS $s.S "title" "Destacados"}}</h2>{{with $s.MoreURL}}<a class="sec__more" href="{{.}}">Ver todo {{icon "chevron-right"}}</a>{{end}}</div>
+<div class="{{if $grid}}grid{{else}}rail{{end}}"{{if not $grid}} data-rail{{end}}>
+{{range $s.Products}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}
+</div>
+</div>
+</section>{{end}}
+
+{{define "sec:tabs"}}{{$s := .S}}{{$pd := .PD}}
+<section class="sec tabs" data-tabs>
+<div class="wrap">
+<div class="sec__head"><h2 class="sec__title">{{settingS $s.S "title" "Nuestro TOP de productos"}}</h2></div>
+<div class="tabs__box">
+<div class="tabs__bar" role="tablist">{{range $i, $t := $s.Tabs}}<button class="tabs__tab{{if eq $i 0}} is-active{{end}}" type="button" role="tab" data-tab="{{$t.ID}}" aria-selected="{{if eq $i 0}}true{{else}}false{{end}}">{{$t.Dept.Name}}</button>{{end}}</div>
+{{range $i, $t := $s.Tabs}}<div class="tabs__panel rail" id="{{$t.ID}}" role="tabpanel" data-rail{{if $i}} hidden{{end}}>{{range $t.Products}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div>{{end}}
+</div>
+</div>
+</section>{{end}}
+
+{{define "sec:promos"}}{{$s := .S}}
+<section class="sec promos"><div class="wrap promos__grid cols-{{settingS $s.S "columns" "3"}}" data-rail-mobile>{{range $s.Banners}}<a class="promo" href="{{safeURL .Link}}"><img src="{{.URL}}" alt="{{.Alt}}" loading="lazy"></a>{{end}}</div></section>{{end}}
+
+{{define "sec:brands"}}{{$s := .S}}
+<section class="sec brands"><div class="wrap">{{with settingS $s.S "title" ""}}<div class="sec__head"><h2 class="sec__title">{{.}}</h2></div>{{end}}<div class="brands__row">{{range $s.Banners}}<a class="brand" href="{{safeURL .Link}}" title="{{.Alt}}"><img src="{{.URL}}" alt="{{.Alt}}" loading="lazy"></a>{{end}}</div></div></section>{{end}}
+
+{{define "sec:trust"}}
+<section class="sec trust"><div class="wrap trust__grid">{{range .S.Trust}}<div class="trust__item"><span class="trust__ic">{{icon .Icon}}</span><div><strong>{{.Title}}</strong><p>{{.Text}}</p></div></div>{{end}}</div></section>{{end}}
+
+{{define "sec:slogan"}}<section class="slogan"><div class="wrap">{{.S.Text}}</div></section>{{end}}
+
+{{define "sec:text"}}{{$s := .S}}
+<section class="sec richtext richtext--{{settingS $s.S "align" "center"}}"><div class="wrap narrow">{{with settingS $s.S "title" ""}}<h2 class="sec__title">{{.}}</h2>{{end}}<div class="prose">{{md (settingS $s.S "body" "")}}</div></div></section>{{end}}
+
+{{define "sec:showcase"}}{{$s := .S}}{{$pd := .PD}}
+<section class="sec showcase" id="catalogo"><div class="wrap">
+<div class="sec__head"><h2 class="sec__title">{{settingS $s.S "title" "Nuestro catálogo"}}</h2></div>
+<nav class="chips showcase__nav" aria-label="Ir a departamento">{{range $s.Groups}}<a class="chip" href="#d-{{.Dept.Slug}}">{{icon .Dept.Icon}}{{.Dept.Name}}</a>{{end}}</nav>
+{{range $s.Groups}}<div class="showcase__group" id="d-{{.Dept.Slug}}">
+<div class="sec__head"><h3>{{.Dept.Name}}</h3><a class="sec__more" href="{{.Dept.URL}}">Ver todo {{icon "chevron-right"}}</a></div>
+<div class="list">{{range .Products}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div>
+</div>{{end}}
+</div></section>{{end}}
+
+{{define "sec:wa"}}{{$s := .S}}{{$pd := .PD}}
+<section class="sec wa-cta"><div class="wrap"><div class="wa-cta__box"><span class="wa-cta__ic">{{icon "whatsapp"}}</span><div class="wa-cta__txt"><h2>{{settingS $s.S "title" "¿Pedido grande o cotización?"}}</h2><p>{{settingS $s.S "text" ""}}</p></div><a class="btn btn--wa" href="{{waLink $pd.S.Contact.WhatsApp (printf "Hola %s, quiero hacer un pedido" $pd.S.Name)}}">{{icon "whatsapp"}}<span>{{settingS $s.S "button" "Escribir por WhatsApp"}}</span></a></div></div></section>{{end}}
+
+{{define "sec:locations"}}{{$s := .S}}
+<section class="sec locs"><div class="wrap"><div class="sec__head"><h2 class="sec__title">{{settingS $s.S "title" "Recoge en tienda"}}</h2><a class="sec__more" href="/sucursales">Ver todas {{icon "chevron-right"}}</a></div><div class="locs__grid">{{range $s.Pickup}}{{template "loc-card" .}}{{end}}</div></div></section>{{end}}
+
+{{define "loc-card"}}<div class="loc"><h3>{{icon "store"}}<span>{{.Name}}</span></h3>{{with .Address}}<p>{{.}}</p>{{end}}{{with .Hours}}<p class="muted">{{icon "clock"}} {{.}}</p>{{end}}{{with .MapURL}}<a class="sec__more" href="{{safeURL .}}" target="_blank" rel="noopener">Cómo llegar {{icon "chevron-right"}}</a>{{end}}</div>{{end}}

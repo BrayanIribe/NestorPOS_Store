@@ -1,0 +1,181 @@
+{{define "head"}}<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Meta.Title}}</title>
+<meta name="description" content="{{.Meta.Description}}">
+{{with .Meta.Robots}}<meta name="robots" content="{{.}}">{{end}}
+<link rel="canonical" href="{{.Meta.Canonical}}">
+<meta property="og:site_name" content="{{.S.Name}}">
+<meta property="og:type" content="{{.Meta.OGType}}">
+<meta property="og:title" content="{{.Meta.Title}}">
+<meta property="og:description" content="{{.Meta.Description}}">
+<meta property="og:url" content="{{.Meta.Canonical}}">
+{{with .Meta.Image}}<meta property="og:image" content="{{.}}">{{end}}
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="{{.FontHref}}">
+<link rel="stylesheet" href="/static/store.css?v={{v}}">
+<link rel="stylesheet" href="/static/themes/{{.Theme.ID}}.css?v={{v}}">
+<style>{{.CSS}}</style>
+{{range .Meta.JSONLD}}<script type="application/ld+json">{{jsonld .}}</script>
+{{end}}</head>
+<body class="th-{{.Theme.ID}} hd-{{.Theme.Header}} cd-{{.Theme.Card}}{{if .Preview}} is-preview{{end}}">
+<a class="skip" href="#main">Saltar al contenido</a>
+{{template "announcement" .}}
+{{template "header" .}}
+<main id="main">
+{{end}}
+
+{{define "foot"}}
+</main>
+{{template "footer" .}}
+{{template "floating" .}}
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+<script src="/static/store.js?v={{v}}" defer></script>
+</body>
+</html>
+{{end}}
+
+{{define "announcement"}}{{if and .Cfg.Announcement.Enabled .Cfg.Announcement.Messages}}
+<div class="announce" data-rotate>{{range $i, $m := .Cfg.Announcement.Messages}}<span{{if $i}} hidden{{end}}>{{$m}}</span>{{end}}</div>
+{{end}}{{end}}
+
+{{define "logo"}}<a class="logo" href="/" aria-label="{{.S.Name}} — inicio">{{if .S.LogoURL}}<img src="{{.S.LogoURL}}" alt="{{.S.Name}}">{{if not .S.LogoWide}}<span class="logo__name">{{.S.Name}}</span>{{end}}{{else}}<span class="logo__mark">{{.S.Initials}}</span><span class="logo__name">{{.S.Name}}</span>{{end}}</a>{{end}}
+
+{{define "searchbar"}}<form class="search" action="/buscar" method="get" role="search" data-suggest>
+<input type="search" name="q" value="{{.Q}}" placeholder="Buscar por producto, marca o código" autocomplete="off" aria-label="Buscar productos">
+<button type="submit" aria-label="Buscar">{{icon "search"}}</button>
+<div class="search__suggest" hidden></div>
+</form>{{end}}
+
+{{define "cart-link"}}<a class="icon-btn cart-link" href="/carrito" aria-label="Carrito">{{icon "cart"}}<span class="badge" data-cart-count{{if not .Cart.Count}} hidden{{end}}>{{.Cart.Count}}</span></a>{{end}}
+
+{{define "header"}}{{if eq .Theme.Header "mega"}}{{template "header:mega" .}}{{else if eq .Theme.Header "centered"}}{{template "header:centered" .}}{{else if eq .Theme.Header "compact"}}{{template "header:compact" .}}{{else}}{{template "header:simple" .}}{{end}}{{template "drawer" .}}{{end}}
+
+{{define "header:mega"}}<header class="hdr hdr--mega">
+<div class="hdr__top"><div class="wrap hdr__row">
+<button class="icon-btn only-mobile" data-drawer-open aria-label="Abrir menú">{{icon "menu"}}</button>
+{{template "logo" .}}
+<nav class="hdr__links only-desktop" aria-label="Accesos">
+{{if .Cfg.Nav.ShowLocations}}<a href="/sucursales">{{icon "map-pin"}}<span>Sucursales</span></a>{{end}}
+{{range .Cfg.Nav.Links}}<a href="{{safeURL .URL}}">{{.Label}}</a>{{end}}
+{{with .S.Contact.WhatsApp}}<a href="{{waLink . ""}}">{{icon "whatsapp"}}<span>Pedidos por WhatsApp</span></a>{{end}}
+{{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener">{{icon "file-text"}}<span>Facturación</span></a>{{end}}
+</nav>
+<div class="only-mobile">{{template "cart-link" .}}</div>
+</div></div>
+<div class="hdr__nav"><div class="wrap hdr__row">
+<button class="dept-btn only-desktop" type="button" data-mega aria-expanded="false" aria-controls="mega">{{icon "grid"}}<span>Departamentos</span></button>
+{{if .Cfg.Nav.ShowOffers}}<a class="offers-link only-desktop" href="/ofertas">{{icon "tag"}}<span>Ofertas</span></a>{{end}}
+{{template "searchbar" .}}
+<div class="hdr__icons only-desktop">{{template "cart-link" .}}</div>
+</div>
+<div class="mega" id="mega" hidden><div class="wrap mega__grid">
+{{range .Depts}}<a class="mega__item" href="{{.URL}}"><span class="mega__ic">{{icon .Icon}}</span><span><strong>{{.Name}}</strong><small>{{.Count}} productos</small></span></a>{{end}}
+</div></div>
+</div>
+</header>{{end}}
+
+{{define "header:centered"}}<header class="hdr hdr--centered">
+<div class="wrap hdr__row">
+<div class="hdr__side"><button class="icon-btn" data-drawer-open aria-label="Abrir menú">{{icon "menu"}}</button><button class="icon-btn" data-search-open aria-label="Buscar">{{icon "search"}}</button></div>
+{{template "logo" .}}
+<div class="hdr__side hdr__side--end">{{if .Cfg.Nav.ShowLocations}}<a class="icon-btn only-desktop" href="/sucursales" aria-label="Sucursales">{{icon "map-pin"}}</a>{{end}}{{template "cart-link" .}}</div>
+</div>
+<nav class="hdr__cats only-desktop" aria-label="Departamentos"><div class="wrap">{{range $i, $d := .Depts}}{{if lt $i 7}}<a href="{{$d.URL}}">{{$d.Name}}</a>{{end}}{{end}}{{if .Cfg.Nav.ShowOffers}}<a class="is-accent" href="/ofertas">Ofertas</a>{{end}}</div></nav>
+<div class="search-pop" hidden><div class="wrap">{{template "searchbar" .}}</div></div>
+</header>{{end}}
+
+{{define "header:compact"}}<header class="hdr hdr--compact">
+<div class="wrap hdr__row">
+<button class="icon-btn only-mobile" data-drawer-open aria-label="Abrir menú">{{icon "menu"}}</button>
+{{template "logo" .}}
+{{template "searchbar" .}}
+<div class="hdr__side hdr__side--end">{{with .S.Contact.WhatsApp}}<a class="pill only-desktop" href="{{waLink . ""}}">{{icon "whatsapp"}}<span>Pide por WhatsApp</span></a>{{end}}{{template "cart-link" .}}</div>
+</div>
+<nav class="chips-bar" aria-label="Departamentos"><div class="wrap chips">{{if .Cfg.Nav.ShowOffers}}<a class="chip chip--accent" href="/ofertas">{{icon "percent"}}Ofertas</a>{{end}}{{range .Depts}}<a class="chip" href="{{.URL}}">{{icon .Icon}}{{.Name}}</a>{{end}}</div></nav>
+</header>{{end}}
+
+{{define "header:simple"}}<header class="hdr hdr--simple">
+<div class="wrap hdr__row">
+{{template "logo" .}}
+<nav class="hdr__links only-desktop" aria-label="Departamentos">{{range $i, $d := .Depts}}{{if lt $i 5}}<a href="{{$d.URL}}">{{$d.Name}}</a>{{end}}{{end}}</nav>
+<div class="hdr__side hdr__side--end"><button class="icon-btn" data-search-open aria-label="Buscar">{{icon "search"}}</button>{{template "cart-link" .}}<button class="icon-btn only-mobile" data-drawer-open aria-label="Abrir menú">{{icon "menu"}}</button></div>
+</div>
+<div class="search-pop" hidden><div class="wrap">{{template "searchbar" .}}</div></div>
+</header>{{end}}
+
+{{define "drawer"}}<div class="drawer" id="drawer" hidden>
+<div class="drawer__scrim" data-drawer-close></div>
+<div class="drawer__panel" role="dialog" aria-modal="true" aria-label="Menú">
+<div class="drawer__head">{{template "logo" .}}<button class="icon-btn" data-drawer-close aria-label="Cerrar menú">{{icon "x"}}</button></div>
+<nav class="drawer__nav">
+<a href="/">{{icon "home"}}Inicio</a>
+{{if .Cfg.Nav.ShowOffers}}<a href="/ofertas">{{icon "tag"}}Ofertas</a>{{end}}
+<p class="drawer__label">Departamentos</p>
+{{range .Depts}}<a href="{{.URL}}">{{icon .Icon}}<span>{{.Name}}</span><small>{{.Count}}</small></a>{{end}}
+<p class="drawer__label">Ayuda</p>
+{{if .Cfg.Nav.ShowLocations}}<a href="/sucursales">{{icon "map-pin"}}Sucursales</a>{{end}}
+{{range .Cfg.Nav.Links}}<a href="{{safeURL .URL}}">{{icon "chevron-right"}}{{.Label}}</a>{{end}}
+{{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener">{{icon "file-text"}}Facturación</a>{{end}}
+{{with .S.Contact.WhatsApp}}<a href="{{waLink . ""}}">{{icon "whatsapp"}}WhatsApp</a>{{end}}
+</nav>
+</div>
+</div>{{end}}
+
+{{define "footer"}}{{if eq .Theme.Footer "minimal"}}{{template "footer:minimal" .}}{{else}}{{template "footer:columns" .}}{{end}}{{end}}
+
+{{define "footer:columns"}}<footer class="ftr">
+<div class="wrap ftr__grid">
+<div class="ftr__brand">{{template "logo" .}}
+{{with .S.Contact.Address}}<p>{{icon "map-pin"}}<span>{{.}}</span></p>{{end}}
+{{with .S.Contact.Hours}}<p>{{icon "clock"}}<span>{{.}}</span></p>{{end}}
+{{template "social" .}}
+</div>
+{{range .Cfg.Footer.Columns}}<div class="ftr__col"><h4>{{.Title}}</h4>{{range .Links}}<a href="{{safeURL .URL}}">{{.Label}}</a>{{end}}</div>{{end}}
+<div class="ftr__col"><h4>Contacto</h4>
+{{with .S.Contact.Phone}}<a href="{{telLink .}}">{{icon "phone"}}{{.}}</a>{{end}}
+{{with .S.Contact.WhatsApp}}<a href="{{waLink . ""}}">{{icon "whatsapp"}}WhatsApp</a>{{end}}
+{{with .S.Contact.Email}}<a href="mailto:{{.}}">{{icon "mail"}}{{.}}</a>{{end}}
+{{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener">{{icon "file-text"}}Facturación en línea</a>{{end}}
+</div>
+</div>
+{{if .Cfg.Footer.ShowPayments}}<div class="wrap ftr__pay">{{template "pay-chips" .}}</div>{{end}}
+<div class="wrap ftr__legal"><span>© {{year}} {{.S.Name}}.{{with .Cfg.Footer.Legal}} {{.}}{{end}}</span><span class="ftr__by">Tienda en línea por <strong>Nestor POS</strong></span></div>
+</footer>{{end}}
+
+{{define "footer:minimal"}}<footer class="ftr ftr--minimal">
+<div class="wrap ftr__row">
+{{template "logo" .}}
+<nav class="ftr__inline">{{range .Cfg.Pages}}{{if .InFooter}}<a href="/pagina/{{.Slug}}">{{.Title}}</a>{{end}}{{end}}{{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener">Facturación</a>{{end}}</nav>
+{{template "social" .}}
+</div>
+<div class="wrap ftr__legal"><span>© {{year}} {{.S.Name}}</span>{{with .S.Contact.Phone}}<a href="{{telLink .}}">{{.}}</a>{{end}}<span class="ftr__by">Tienda en línea por <strong>Nestor POS</strong></span></div>
+</footer>{{end}}
+
+{{define "social"}}{{$s := .S.Social}}{{if or $s.Facebook $s.Instagram $s.TikTok $s.YouTube}}<div class="social">
+{{with $s.Facebook}}<a href="{{safeURL .}}" aria-label="Facebook" target="_blank" rel="noopener">{{icon "facebook"}}</a>{{end}}
+{{with $s.Instagram}}<a href="{{safeURL .}}" aria-label="Instagram" target="_blank" rel="noopener">{{icon "instagram"}}</a>{{end}}
+{{with $s.TikTok}}<a href="{{safeURL .}}" aria-label="TikTok" target="_blank" rel="noopener">{{icon "tiktok"}}</a>{{end}}
+{{with $s.YouTube}}<a href="{{safeURL .}}" aria-label="YouTube" target="_blank" rel="noopener">{{icon "youtube"}}</a>{{end}}
+</div>{{end}}{{end}}
+
+{{define "pay-chips"}}{{$p := .Cfg.Checkout.Payments}}<span class="muted">Formas de pago:</span>
+{{if $p.MercadoPago.Enabled}}<span class="paychip">{{icon "card"}}Tarjeta y OXXO (Mercado Pago)</span>{{end}}
+{{if $p.Transfer.Enabled}}<span class="paychip">{{icon "bank"}}Transferencia</span>{{end}}
+{{if or $p.CashOnPickup $p.CashOnDelivery}}<span class="paychip">{{icon "cash"}}Efectivo</span>{{end}}
+{{if $p.CardOnDelivery}}<span class="paychip">{{icon "card"}}Tarjeta al recibir</span>{{end}}
+{{if $p.WhatsApp}}<span class="paychip">{{icon "whatsapp"}}Pedido por WhatsApp</span>{{end}}{{end}}
+
+{{define "floating"}}{{if and .S.Contact.WhatsApp .S.Contact.FloatingWhatsApp}}<a class="wa-float" href="{{waLink .S.Contact.WhatsApp (printf "Hola %s, tengo una pregunta" .S.Name)}}" aria-label="Escríbenos por WhatsApp">{{icon "whatsapp"}}<span>WhatsApp</span></a>{{end}}{{end}}
+
+{{define "crumbs"}}{{if .Crumbs}}<nav class="crumbs" aria-label="Ruta">{{range $i, $c := .Crumbs}}{{if $i}}<span class="crumbs__sep">{{icon "chevron-right"}}</span>{{end}}{{if $c.URL}}<a href="{{$c.URL}}">{{if eq $i 0}}{{icon "home"}}{{end}}{{$c.Name}}</a>{{else}}<span aria-current="page">{{$c.Name}}</span>{{end}}{{end}}</nav>{{end}}{{end}}
+
+{{define "pagination"}}{{if .PageLinks}}<nav class="pager" aria-label="Páginas">
+{{if gt .Result.Page 1}}<a class="pager__nav" href="{{pageURL .Path .RawQuery (sub .Result.Page 1)}}" rel="prev" aria-label="Anterior">{{icon "chevron-left"}}</a>{{end}}
+{{range .PageLinks}}{{if .Gap}}<span class="pager__gap">…</span>{{else if .Current}}<span class="pager__n is-current" aria-current="page">{{.N}}</span>{{else}}<a class="pager__n" href="{{.URL}}">{{.N}}</a>{{end}}{{end}}
+{{if lt .Result.Page .Result.Pages}}<a class="pager__nav" href="{{pageURL .Path .RawQuery (add .Result.Page 1)}}" rel="next" aria-label="Siguiente">{{icon "chevron-right"}}</a>{{end}}
+</nav>{{end}}{{end}}

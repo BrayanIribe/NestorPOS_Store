@@ -1,0 +1,345 @@
+// Package storecfg define la configuración de una tienda: el documento JSON que
+// edita el comercio en el editor visual.
+//
+// Principio de diseño: el CONTENIDO (banners, textos, contacto, pagos) es del
+// comercio y vive aquí, independiente de la plantilla. La plantilla sólo decide
+// cómo se acomoda. Por eso cambiar de plantilla no pierde nada: se conservan los
+// banners y sólo cambian el orden de secciones, la tipografía y el estilo.
+package storecfg
+
+import (
+	"encoding/json"
+	"fmt"
+	"strings"
+)
+
+const CurrentVersion = 1
+
+type Config struct {
+	Version      int           `json:"version"`
+	Theme        string        `json:"theme"`
+	Brand        Brand         `json:"brand"`
+	Announcement Announcement  `json:"announcement"`
+	Banners      Banners       `json:"banners"`
+	Brands       []Image       `json:"brands"`
+	Trust        []TrustItem   `json:"trust"`
+	Slogan       string        `json:"slogan"`
+	Home         []Section     `json:"home"` // vacío = el inicio por omisión de la plantilla
+	Contact      Contact       `json:"contact"`
+	Social       Social        `json:"social"`
+	Nav          Nav           `json:"nav"`
+	Footer       Footer        `json:"footer"`
+	Catalog      Catalog       `json:"catalog"`
+	Checkout     Checkout      `json:"checkout"`
+	Pickup       []PickupPoint `json:"pickup"`
+	Pages        []Page        `json:"pages"`
+	SEO          SEO           `json:"seo"`
+}
+
+type Brand struct {
+	Name    string `json:"name"`     // vacío = nombre que manda el POS
+	LogoURL string `json:"logo_url"` // vacío = logo del POS
+	// LogoWide lo calcula el servidor con las medidas de la imagen subida (nunca se
+	// toma del cliente): decide si el nombre va junto al logo.
+	LogoWide bool `json:"logo_wide"`
+	// Colores: vacíos = los de la plantilla, o los del POS si UsePOSColors.
+	Primary      string `json:"primary"`
+	Accent       string `json:"accent"`
+	UsePOSColors bool   `json:"use_pos_colors"`
+	Font         string `json:"font"`   // preset (ver theme.Fonts); vacío = el de la plantilla
+	Radius       string `json:"radius"` // round | soft | square; vacío = el de la plantilla
+}
+
+type Announcement struct {
+	Enabled  bool     `json:"enabled"`
+	Messages []string `json:"messages"`
+}
+
+type Image struct {
+	URL      string `json:"url"`
+	Link     string `json:"link"`
+	Alt      string `json:"alt"`
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle"`
+	CTA      string `json:"cta"`
+}
+
+// Banners: Hero = carrusel principal; Side = banners laterales del héroe dividido
+// (estilo superpapelería); Promo = franja de banners promocionales.
+type Banners struct {
+	Hero  []Image `json:"hero"`
+	Side  []Image `json:"side"`
+	Promo []Image `json:"promo"`
+}
+
+type TrustItem struct {
+	Icon  string `json:"icon"` // truck | lock | headset | store | card | whatsapp | gift | clock
+	Title string `json:"title"`
+	Text  string `json:"text"`
+}
+
+type Section struct {
+	ID       string         `json:"id"`
+	Type     string         `json:"type"`
+	Enabled  bool           `json:"enabled"`
+	Settings map[string]any `json:"settings"`
+}
+
+type Contact struct {
+	WhatsApp string `json:"whatsapp"` // 10 dígitos MX o con lada internacional
+	Phone    string `json:"phone"`
+	Email    string `json:"email"`
+	Address  string `json:"address"`
+	Hours    string `json:"hours"`
+	MapURL   string `json:"map_url"`
+	// FloatingWhatsApp: botón flotante de WhatsApp en todas las páginas.
+	FloatingWhatsApp bool `json:"floating_whatsapp"`
+}
+
+type Social struct {
+	Facebook  string `json:"facebook"`
+	Instagram string `json:"instagram"`
+	TikTok    string `json:"tiktok"`
+	YouTube   string `json:"youtube"`
+}
+
+type Link struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
+}
+
+type Nav struct {
+	ShowOffers    bool   `json:"show_offers"`
+	ShowLocations bool   `json:"show_locations"`
+	ShowInvoice   bool   `json:"show_invoice"` // liga al portal de autofacturación de Nestor
+	Links         []Link `json:"links"`
+}
+
+type FooterColumn struct {
+	Title string `json:"title"`
+	Links []Link `json:"links"`
+}
+
+type Footer struct {
+	Columns      []FooterColumn `json:"columns"`
+	ShowPayments bool           `json:"show_payments"`
+	Legal        string         `json:"legal"`
+}
+
+type Catalog struct {
+	PriceLevel int `json:"price_level"` // 0-4: price0..price4 del POS
+	// StockKeys: ubicaciones SURTIBLES (llaves compuestas local:1, sys:7:1). Vacío =
+	// todos los almacenes locales de la matriz. Nunca el `total` a ciegas: incluye
+	// bodegas y otras sucursales y se sobrevende.
+	StockKeys []string `json:"stock_keys"`
+	// InventoryMode: "track" respeta existencias; "ignore" vende sin mirarlas (para
+	// comercios cuyo inventario del POS no es confiable todavía).
+	InventoryMode       string            `json:"inventory_mode"`
+	HideOutOfStock      bool              `json:"hide_out_of_stock"`
+	HideWithoutImage    bool              `json:"hide_without_image"`
+	ShowSKU             bool              `json:"show_sku"`
+	SKULabel            string            `json:"sku_label"`
+	ExcludedDepartments []string          `json:"excluded_departments"`
+	DepartmentOrder     []string          `json:"department_order"`
+	DepartmentImages    map[string]string `json:"department_images"`
+	ProductsPerPage     int               `json:"products_per_page"`
+}
+
+type Checkout struct {
+	Pickup                bool     `json:"pickup"`
+	Delivery              bool     `json:"delivery"`
+	DeliveryFeeCents      int64    `json:"delivery_fee_cents"`
+	FreeDeliveryOverCents int64    `json:"free_delivery_over_cents"`
+	DeliveryZips          []string `json:"delivery_zips"` // vacío = cualquier CP
+	DeliveryNote          string   `json:"delivery_note"`
+	MinOrderCents         int64    `json:"min_order_cents"`
+	AllowInvoiceRequest   bool     `json:"allow_invoice_request"`
+	ConfirmationNote      string   `json:"confirmation_note"`
+	Payments              Payments `json:"payments"`
+}
+
+type Payments struct {
+	Transfer       Transfer    `json:"transfer"`
+	CashOnPickup   bool        `json:"cash_on_pickup"`
+	CashOnDelivery bool        `json:"cash_on_delivery"`
+	CardOnDelivery bool        `json:"card_on_delivery"`
+	WhatsApp       bool        `json:"whatsapp"`
+	MercadoPago    MercadoPago `json:"mercadopago"`
+}
+
+type Transfer struct {
+	Enabled bool   `json:"enabled"`
+	Bank    string `json:"bank"`
+	Holder  string `json:"holder"`
+	CLABE   string `json:"clabe"`
+	Note    string `json:"note"`
+}
+
+// MercadoPago: el access token NO vive aquí (va cifrado en tenant_secrets);
+// HasAccessToken sólo informa al editor.
+type MercadoPago struct {
+	Enabled        bool   `json:"enabled"`
+	Sandbox        bool   `json:"sandbox"`
+	PublicKey      string `json:"public_key"`
+	HasAccessToken bool   `json:"has_access_token"`
+}
+
+type PickupPoint struct {
+	Key     string `json:"key"` // ubicación de existencias que surte este punto
+	Name    string `json:"name"`
+	Address string `json:"address"`
+	Hours   string `json:"hours"`
+	MapURL  string `json:"map_url"`
+	Enabled bool   `json:"enabled"`
+}
+
+type Page struct {
+	Slug     string `json:"slug"`
+	Title    string `json:"title"`
+	Body     string `json:"body"` // markdown mínimo
+	InFooter bool   `json:"in_footer"`
+}
+
+type SEO struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	ShareImage  string `json:"share_image"`
+	GA4         string `json:"ga4"`
+	MetaPixel   string `json:"meta_pixel"`
+}
+
+// Defaults arma la configuración inicial de una tienda nueva. Todo lo que se puede
+// deducir del POS se deduce: el comercio publica sin escribir una línea y después
+// afina lo que quiera.
+func Defaults(theme, businessName, phone, email, address string) *Config {
+	name := strings.TrimSpace(businessName)
+	if name == "" {
+		name = "Mi tienda"
+	}
+	c := &Config{
+		Version: CurrentVersion,
+		Theme:   theme,
+		Brand:   Brand{UsePOSColors: false},
+		Announcement: Announcement{
+			Enabled:  true,
+			Messages: []string{"Compra en línea y recoge en tienda sin costo", "Paga al recoger o con transferencia"},
+		},
+		Trust: []TrustItem{
+			{Icon: "store", Title: "Recoge en tienda", Text: "Sin costo de envío"},
+			{Icon: "lock", Title: "Compra segura", Text: "Tus datos están protegidos"},
+			{Icon: "whatsapp", Title: "Atención por WhatsApp", Text: "Te ayudamos con tu pedido"},
+		},
+		Contact: Contact{Phone: phone, Email: email, Address: address, FloatingWhatsApp: true},
+		Nav:     Nav{ShowOffers: true, ShowLocations: true, ShowInvoice: true},
+		Footer: Footer{
+			ShowPayments: true,
+			Columns: []FooterColumn{
+				{Title: "Ayuda", Links: []Link{{Label: "Preguntas frecuentes", URL: "/pagina/preguntas-frecuentes"}, {Label: "Envíos y entregas", URL: "/pagina/envios"}, {Label: "Cambios y devoluciones", URL: "/pagina/devoluciones"}}},
+				{Title: "Legal", Links: []Link{{Label: "Aviso de privacidad", URL: "/pagina/aviso-de-privacidad"}, {Label: "Términos y condiciones", URL: "/pagina/terminos"}}},
+			},
+		},
+		Catalog: Catalog{
+			PriceLevel:      0,
+			InventoryMode:   "track",
+			ShowSKU:         true,
+			SKULabel:        "Código",
+			ProductsPerPage: 24,
+		},
+		Checkout: Checkout{
+			Pickup:              true,
+			AllowInvoiceRequest: true,
+			Payments:            Payments{CashOnPickup: true, WhatsApp: true},
+		},
+		Pages: DefaultPages(name),
+	}
+	return c
+}
+
+// DefaultPages: políticas base con el nombre del negocio. Son un punto de partida
+// razonable, no asesoría legal; el editor invita a revisarlas.
+func DefaultPages(name string) []Page {
+	return []Page{
+		{Slug: "preguntas-frecuentes", Title: "Preguntas frecuentes", InFooter: true, Body: fmt.Sprintf("## ¿Cómo compro?\nAgrega tus productos al carrito, elige si recoges en tienda o te lo enviamos y confirma tu pedido.\n\n## ¿Cómo pago?\nPuedes pagar al recoger, con transferencia o en línea si %s lo tiene habilitado.\n\n## ¿Puedo pedir factura?\nSí. Con tu ticket de compra puedes facturar en línea desde la sección **Facturación**.", name)},
+		{Slug: "envios", Title: "Envíos y entregas", InFooter: true, Body: "Los pedidos para recoger en tienda se preparan en horario de atención. Te avisamos por WhatsApp o correo cuando estén listos.\n\nSi la entrega a domicilio está disponible, el costo y la cobertura se muestran antes de confirmar tu pedido."},
+		{Slug: "devoluciones", Title: "Cambios y devoluciones", InFooter: true, Body: "Puedes solicitar cambios o devoluciones presentando tu ticket dentro de los primeros 7 días naturales, con el producto en su empaque original.\n\nLos productos de higiene y consumibles abiertos no aplican para devolución."},
+		{Slug: "aviso-de-privacidad", Title: "Aviso de privacidad", InFooter: true, Body: fmt.Sprintf("%s es responsable del tratamiento de los datos personales que nos proporcionas al hacer un pedido (nombre, teléfono, correo y dirección de entrega).\n\nLos usamos únicamente para preparar, entregar y facturar tu pedido, y para contactarte sobre él. No los vendemos ni los compartimos con terceros ajenos a la operación del pedido.\n\nPara ejercer tus derechos ARCO escríbenos a los datos de contacto de esta tienda.", name)},
+		{Slug: "terminos", Title: "Términos y condiciones", InFooter: true, Body: fmt.Sprintf("Los precios incluyen impuestos y pueden cambiar sin previo aviso. Las existencias mostradas son informativas: %s confirmará la disponibilidad de tu pedido.\n\nUn pedido se considera aceptado cuando recibes la confirmación.", name)},
+	}
+}
+
+// Parse lee un JSON guardado y completa lo que falte con valores seguros. Un JSON
+// vacío o roto no tumba la tienda: cae a los defaults.
+func Parse(raw string, fallback *Config) *Config {
+	c := *fallback
+	if strings.TrimSpace(raw) != "" {
+		var parsed Config
+		if err := json.Unmarshal([]byte(raw), &parsed); err == nil {
+			c = parsed
+		}
+	}
+	c.Normalize()
+	return &c
+}
+
+// Normalize acota valores para que el render nunca tenga que validar.
+func (c *Config) Normalize() {
+	if c.Version == 0 {
+		c.Version = CurrentVersion
+	}
+	if c.Catalog.PriceLevel < 0 || c.Catalog.PriceLevel > 4 {
+		c.Catalog.PriceLevel = 0
+	}
+	if c.Catalog.InventoryMode != "ignore" {
+		c.Catalog.InventoryMode = "track"
+	}
+	if c.Catalog.ProductsPerPage <= 0 || c.Catalog.ProductsPerPage > 60 {
+		c.Catalog.ProductsPerPage = 24
+	}
+	if c.Catalog.SKULabel == "" {
+		c.Catalog.SKULabel = "Código"
+	}
+	if !c.Checkout.Pickup && !c.Checkout.Delivery {
+		c.Checkout.Pickup = true
+	}
+	for i := range c.Home {
+		if c.Home[i].Settings == nil {
+			c.Home[i].Settings = map[string]any{}
+		}
+		if c.Home[i].ID == "" {
+			c.Home[i].ID = fmt.Sprintf("s%d", i+1)
+		}
+	}
+	if len(c.Announcement.Messages) > 6 {
+		c.Announcement.Messages = c.Announcement.Messages[:6]
+	}
+}
+
+// IsExcluded: el comercio sacó este departamento de la tienda.
+func (c *Config) IsExcluded(deptUUID string) bool {
+	for _, d := range c.Catalog.ExcludedDepartments {
+		if d == deptUUID {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Config) JSON() string {
+	b, _ := json.Marshal(c)
+	return string(b)
+}
+
+// PageBySlug devuelve una página de contenido.
+func (c *Config) PageBySlug(slug string) *Page {
+	for i := range c.Pages {
+		if c.Pages[i].Slug == slug {
+			return &c.Pages[i]
+		}
+	}
+	return nil
+}
+
+// AnyOnlinePayment: hay al menos un método de pago habilitado.
+func (p Payments) Any() bool {
+	return p.Transfer.Enabled || p.CashOnPickup || p.CashOnDelivery || p.CardOnDelivery || p.WhatsApp || p.MercadoPago.Enabled
+}

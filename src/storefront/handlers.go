@@ -1,0 +1,267 @@
+package storefront
+
+import (
+	"encoding/xml"
+	"fmt"
+	"html/template"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+
+	"github.com/gorilla/mux"
+
+	"nestorpos_store/src/catalog"
+	"nestorpos_store/src/models"
+	"nestorpos_store/src/money"
+	"nestorpos_store/src/textutil"
+)
+
+// Routes registra las páginas públicas sobre el router dado.
+func (s *Server) Routes(r *mux.Router) {
+	h := func(fn http.HandlerFunc) http.HandlerFunc { return s.withTenant(fn) }
+	r.HandleFunc("/", h(s.Home)).Methods("GET", "HEAD")
+	r.HandleFunc("/d/{slug}", h(s.Department)).Methods("GET", "HEAD")
+	r.HandleFunc("/buscar", h(s.Search)).Methods("GET", "HEAD")
+	r.HandleFunc("/ofertas", h(s.Offers)).Methods("GET", "HEAD")
+	r.HandleFunc("/p/{slug}", h(s.Product)).Methods("GET", "HEAD")
+	r.HandleFunc("/carrito", h(s.CartPage)).Methods("GET")
+	r.HandleFunc("/carrito/agregar", h(s.CartAdd)).Methods("POST")
+	r.HandleFunc("/carrito/actualizar", h(s.CartUpdate)).Methods("POST")
+	r.HandleFunc("/checkout", h(s.CheckoutPage)).Methods("GET")
+	r.HandleFunc("/checkout", h(s.CheckoutSubmit)).Methods("POST")
+	r.HandleFunc("/pedido/{token}", h(func(w http.ResponseWriter, r *http.Request) { s.OrderPage(w, r, mux.Vars(r)["token"]) })).Methods("GET")
+	r.HandleFunc("/pagina/{slug}", h(s.ContentPage)).Methods("GET", "HEAD")
+	r.HandleFunc("/sucursales", h(s.Locations)).Methods("GET", "HEAD")
+	r.HandleFunc("/api/sugerencias", h(s.Suggest)).Methods("GET")
+	r.HandleFunc("/robots.txt", h(s.Robots)).Methods("GET")
+	r.HandleFunc("/sitemap.xml", h(s.Sitemap)).Methods("GET")
+	r.HandleFunc("/api/pagos/mercadopago/{tenant}", func(w http.ResponseWriter, r *http.Request) {
+		s.MercadoPagoWebhook(w, r, mux.Vars(r)["tenant"])
+	}).Methods("POST")
+}
+
+func (s *Server) Home(w http.ResponseWriter, r *http.Request) {
+	pd, cat, _ := s.base(w, r)
+	pd.Sections = HomeSections(pd.Theme, pd.Cfg, cat, pd.Depts)
+	pd.Meta.JSONLD = []any{organizationLD(pd), websiteLD(pd)}
+	s.render(w, r, pd, "page:home", http.StatusOK)
+}
+
+// pageLinks: 1 … 4 5 [6] 7 8 … 20
+func pageLinks(path, rawQuery string, cur, total int) []PageLink {
+	if total <= 1 {
+		return nil
+	}
+	var out []PageLink
+	last := 0
+	for n := 1; n <= total; n++ {
+		if n == 1 || n == total || (n >= cur-2 && n <= cur+2) {
+			if last > 0 && n-last > 1 {
+				out = append(out, PageLink{Gap: true})
+			}
+			out = append(out, PageLink{N: n, URL: pageURL(path, rawQuery, n), Current: n == cur})
+			last = n
+		}
+	}
+	return out
+}
+
+func pageURL(path, rawQuery string, page int) template.URL {
+	q, _ := url.ParseQuery(rawQuery)
+	q.Del("page")
+	if page > 1 {
+		q.Set("page", strconv.Itoa(page))
+	}
+	if enc := q.Encode(); enc != "" {
+		return template.URL(path + "?" + enc) // #nosec: ParseQuery/Encode escapan
+	}
+	return template.URL(path) // #nosec
+}
+
+func queryInt(r *http.Request, k string) int {
+	n, _ := strconv.Atoi(r.URL.Query().Get(k))
+	return n
+}
+
+func pesosToCents(s string) int64 {
+	f, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	if err != nil || f <= 0 {
+		return 0
+	}
+	return int64(f * 100)
+}
+
+func (s *Server) listing(r *http.Request, cat *catalog.Catalog, q catalog.Query, pd *PageData) {
+	q.Page = queryInt(r, "page")
+	q.Sort = r.URL.Query().Get("orden")
+	q.FamilyUUID = r.URL.Query().Get("familia")
+	q.MinCents = pesosToCents(r.URL.Query().Get("min"))
+	q.MaxCents = pesosToCents(r.URL.Query().Get("max"))
+	q.InStock = r.URL.Query().Get("disponible") == "1"
+	res := cat.Search(q)
+	pd.Result, pd.Sort, pd.Family, pd.InStock = &res, q.Sort, q.FamilyUUID, q.InStock
+	pd.MinQ, pd.MaxQ = r.URL.Query().Get("min"), r.URL.Query().Get("max")
+	for _, k := range []string{"q", "familia", "min", "max", "disponible"} {
+		if v := r.URL.Query().Get(k); v != "" {
+			pd.Hidden = append(pd.Hidden, KV{k, v})
+		}
+	}
+	pd.PageLinks = pageLinks(r.URL.Path, r.URL.RawQuery, res.Page, res.Pages)
+	if q.Page > 1 || q.Sort != "" || q.FamilyUUID != "" || q.MinCents > 0 || q.MaxCents > 0 {
+		pd.Meta.Robots = "noindex, follow" // filtros: no indexar combinaciones infinitas
+	}
+}
+
+func (s *Server) Department(w http.ResponseWriter, r *http.Request) {
+	pd, cat, _ := s.base(w, r)
+	d := cat.DepartmentBySlug(mux.Vars(r)["slug"])
+	if d == nil {
+		s.NotFound(w, r)
+		return
+	}
+	pd.Dept, pd.Title = d, d.Name
+	s.listing(r, cat, catalog.Query{DeptUUID: d.UUID}, pd)
+	pd.Crumbs = []Crumb{{"Inicio", "/"}, {d.Name, d.URL}}
+	pd.Meta.Title = d.Name + " · " + pd.S.Name
+	pd.Meta.Description = fmt.Sprintf("Compra %s en línea en %s: %d productos.", d.Name, pd.S.Name, pd.Result.Total)
+	pd.Meta.JSONLD = []any{breadcrumbLD(pd)}
+	s.render(w, r, pd, "page:listing", http.StatusOK)
+}
+
+func (s *Server) Search(w http.ResponseWriter, r *http.Request) {
+	pd, cat, _ := s.base(w, r)
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	pd.Q, pd.Title = q, "Resultados para «"+q+"»"
+	if q == "" {
+		pd.Title = "Buscar"
+	}
+	s.listing(r, cat, catalog.Query{Terms: textutil.SearchTerms(q)}, pd)
+	pd.Crumbs = []Crumb{{"Inicio", "/"}, {"Búsqueda", ""}}
+	pd.Meta.Title = "Buscar «" + q + "» · " + pd.S.Name
+	pd.Meta.Robots = "noindex, follow"
+	s.render(w, r, pd, "page:listing", http.StatusOK)
+}
+
+func (s *Server) Offers(w http.ResponseWriter, r *http.Request) {
+	pd, cat, _ := s.base(w, r)
+	pd.Title = "Ofertas"
+	s.listing(r, cat, catalog.Query{OnlyOffers: true}, pd)
+	pd.Crumbs = []Crumb{{"Inicio", "/"}, {"Ofertas", "/ofertas"}}
+	pd.Meta.Title = "Ofertas · " + pd.S.Name
+	s.render(w, r, pd, "page:listing", http.StatusOK)
+}
+
+func (s *Server) Product(w http.ResponseWriter, r *http.Request) {
+	pd, cat, _ := s.base(w, r)
+	p := cat.ProductBySlug(mux.Vars(r)["slug"])
+	if p == nil {
+		s.NotFound(w, r)
+		return
+	}
+	pd.Product, pd.Title = p, p.Name
+	pd.Crumbs = []Crumb{{"Inicio", "/"}}
+	if p.DeptName != "" {
+		pd.Crumbs = append(pd.Crumbs, Crumb{p.DeptName, "/d/" + p.DeptSlug})
+	}
+	pd.Crumbs = append(pd.Crumbs, Crumb{p.Name, ""})
+	for _, rp := range cat.Shelf("featured", p.DeptUUID, 11) {
+		if rp.UUID != p.UUID && len(pd.Related) < 10 {
+			pd.Related = append(pd.Related, rp)
+		}
+	}
+	pd.Meta.Title = p.Name + " · " + pd.S.Name
+	desc := textutil.Excerpt(p.Description, 150)
+	if desc == "" {
+		desc = fmt.Sprintf("%s a %s en %s. Compra en línea y recoge en tienda.", p.Name, money.Format(p.PriceCents), pd.S.Name)
+	}
+	pd.Meta.Description = desc
+	pd.Meta.Image = absURL(pd.S.URL, p.ImageLg)
+	pd.Meta.OGType = "product"
+	pd.Meta.JSONLD = []any{productLD(pd, p), breadcrumbLD(pd)}
+	s.render(w, r, pd, "page:product", http.StatusOK)
+}
+
+func (s *Server) ContentPage(w http.ResponseWriter, r *http.Request) {
+	pd, _, _ := s.base(w, r)
+	pg := pd.Cfg.PageBySlug(mux.Vars(r)["slug"])
+	if pg == nil {
+		s.NotFound(w, r)
+		return
+	}
+	pd.Content, pd.Title = pg, pg.Title
+	pd.Crumbs = []Crumb{{"Inicio", "/"}, {pg.Title, ""}}
+	pd.Meta.Title = pg.Title + " · " + pd.S.Name
+	s.render(w, r, pd, "page:content", http.StatusOK)
+}
+
+func (s *Server) Locations(w http.ResponseWriter, r *http.Request) {
+	pd, _, _ := s.base(w, r)
+	for _, p := range pd.Cfg.Pickup {
+		if p.Enabled {
+			pd.Pickup = append(pd.Pickup, p)
+		}
+	}
+	pd.Title = "Sucursales"
+	pd.Crumbs = []Crumb{{"Inicio", "/"}, {"Sucursales", ""}}
+	pd.Meta.Title = "Sucursales · " + pd.S.Name
+	s.render(w, r, pd, "page:locations", http.StatusOK)
+}
+
+func (s *Server) NotFound(w http.ResponseWriter, r *http.Request) {
+	pd, cat, _ := s.base(w, r)
+	pd.Title = "No encontramos esta página"
+	pd.Related = cat.Shelf("featured", "", 10)
+	pd.Meta.Robots = "noindex"
+	s.render(w, r, pd, "page:notfound", http.StatusNotFound)
+}
+
+// Suggest: autocompletado del buscador (JSON pequeño).
+func (s *Server) Suggest(w http.ResponseWriter, r *http.Request) {
+	_, cat, _ := s.base(w, r)
+	items := cat.Suggest(r.URL.Query().Get("q"), 6)
+	out := make([]map[string]any, 0, len(items))
+	for _, p := range items {
+		out = append(out, map[string]any{"name": p.Name, "url": p.URL, "image": p.ImageSm, "price": money.Format(p.PriceCents), "dept": p.DeptName})
+	}
+	w.Header().Set("Cache-Control", "public, max-age=30")
+	writeJSON(w, http.StatusOK, map[string]any{"items": out})
+}
+
+func (s *Server) Robots(w http.ResponseWriter, r *http.Request) {
+	pd, _, _ := s.base(w, r)
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	fmt.Fprintf(w, "User-agent: *\nDisallow: /carrito\nDisallow: /checkout\nDisallow: /pedido/\nDisallow: /buscar\nDisallow: /_editor\nAllow: /\n\nSitemap: %s/sitemap.xml\n", pd.S.URL)
+}
+
+func (s *Server) Sitemap(w http.ResponseWriter, r *http.Request) {
+	pd, cat, _ := s.base(w, r)
+	type u struct {
+		Loc string `xml:"loc"`
+	}
+	type set struct {
+		XMLName xml.Name `xml:"urlset"`
+		NS      string   `xml:"xmlns,attr"`
+		URLs    []u      `xml:"url"`
+	}
+	out := set{NS: "http://www.sitemaps.org/schemas/sitemap/0.9"}
+	out.URLs = append(out.URLs, u{pd.S.URL + "/"})
+	for _, d := range pd.Depts {
+		out.URLs = append(out.URLs, u{pd.S.URL + d.URL})
+	}
+	for _, p := range cat.AllPublished(45000) {
+		out.URLs = append(out.URLs, u{pd.S.URL + p.URL})
+	}
+	for _, pg := range pd.Cfg.Pages {
+		out.URLs = append(out.URLs, u{pd.S.URL + "/pagina/" + pg.Slug})
+	}
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "public, max-age=3600")
+	_, _ = w.Write([]byte(xml.Header))
+	_ = xml.NewEncoder(w).Encode(out)
+}
+
+// NotFoundFor: 404 con la plantilla de la tienda para rutas que no existen.
+func (s *Server) NotFoundFor(w http.ResponseWriter, r *http.Request, t *models.Tenant) {
+	s.withTenant(s.NotFound)(w, r)
+}

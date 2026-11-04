@@ -1,0 +1,202 @@
+{{define "page:home"}}{{template "head" .}}{{$pd := .}}{{range .Sections}}{{template "section" (dict "S" . "PD" $pd)}}{{end}}{{template "foot" .}}{{end}}
+
+{{define "page:listing"}}{{template "head" .}}{{$pd := .}}
+<div class="wrap page">
+{{template "crumbs" .}}
+<div class="listing">
+<aside class="filters" id="filters">
+<div class="filters__head"><strong>Filtrar</strong><button class="icon-btn only-mobile" type="button" data-filters-close aria-label="Cerrar filtros">{{icon "x"}}</button></div>
+<form method="get" action="{{.Path}}" class="filters__form">
+{{if .Q}}<input type="hidden" name="q" value="{{.Q}}">{{end}}
+{{if .Sort}}<input type="hidden" name="orden" value="{{.Sort}}">{{end}}
+{{with .Result.Families}}<fieldset><legend>Categoría</legend>
+<label class="opt"><input type="radio" name="familia" value="" data-autosubmit{{if not $pd.Family}} checked{{end}}><span>Todas</span></label>
+{{range .}}<label class="opt"><input type="radio" name="familia" value="{{.UUID}}" data-autosubmit{{if eq .UUID $pd.Family}} checked{{end}}><span>{{.Name}}</span><em>{{.Count}}</em></label>{{end}}
+</fieldset>{{end}}
+<fieldset><legend>Precio</legend>
+<div class="range"><input name="min" inputmode="decimal" placeholder="Mín" value="{{.MinQ}}" aria-label="Precio mínimo"><span>a</span><input name="max" inputmode="decimal" placeholder="Máx" value="{{.MaxQ}}" aria-label="Precio máximo"></div>
+{{if .Result.PriceMax}}<p class="muted small">De {{money .Result.PriceMin}} a {{money .Result.PriceMax}}</p>{{end}}
+<button class="btn btn--ghost btn--sm" type="submit">Aplicar</button>
+</fieldset>
+{{if .TracksStock}}<fieldset><legend>Disponibilidad</legend><label class="opt"><input type="checkbox" name="disponible" value="1" data-autosubmit{{if .InStock}} checked{{end}}><span>Sólo con existencia</span></label></fieldset>{{end}}
+</form>
+</aside>
+<section class="results">
+<header class="results__head">
+<div><h1>{{.Title}}</h1><p class="muted">{{.Result.Total}} {{if eq .Result.Total 1}}producto{{else}}productos{{end}}</p></div>
+<div class="results__tools">
+<button class="btn btn--ghost btn--sm only-mobile" type="button" data-filters-open>{{icon "grid"}}Filtrar</button>
+<form method="get" action="{{.Path}}" class="sort">{{range .Hidden}}<input type="hidden" name="{{.K}}" value="{{.V}}">{{end}}
+<label><span class="only-desktop">Ordenar por</span><select name="orden" data-autosubmit aria-label="Ordenar">
+<option value=""{{if eq .Sort ""}} selected{{end}}>Relevancia</option>
+<option value="price_asc"{{if eq .Sort "price_asc"}} selected{{end}}>Menor precio</option>
+<option value="price_desc"{{if eq .Sort "price_desc"}} selected{{end}}>Mayor precio</option>
+<option value="name"{{if eq .Sort "name"}} selected{{end}}>Nombre</option>
+<option value="new"{{if eq .Sort "new"}} selected{{end}}>Novedades</option>
+</select></label></form>
+</div>
+</header>
+{{if .Result.Items}}<div class="grid">{{range .Result.Items}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div>{{template "pagination" .}}
+{{else}}<div class="empty">{{icon "search"}}<h2>No encontramos productos</h2><p>Prueba con otra palabra, quita filtros o revisa los departamentos.</p><a class="btn btn--primary" href="/">Ir al inicio</a></div>{{end}}
+</section>
+</div>
+</div>
+{{template "foot" .}}{{end}}
+
+{{define "page:product"}}{{template "head" .}}{{$pd := .}}{{$p := .Product}}
+<div class="wrap page">
+{{template "crumbs" .}}
+<div class="pdp">
+<div class="pdp__media">{{if $p.HasImage}}<img src="{{$p.ImageLg}}" srcset="{{$p.Image}} 720w, {{$p.ImageLg}} 1200w" sizes="(max-width: 900px) 100vw, 560px" alt="{{$p.Name}}">{{else}}<span class="ph ph--lg" aria-hidden="true">{{icon "package"}}</span>{{end}}{{if $p.DiscountPct}}<span class="card__flag card__flag--lg">{{pct $p.DiscountPct}}</span>{{end}}</div>
+<div class="pdp__info">
+{{with $p.DeptName}}<a class="pdp__dept" href="/d/{{$p.DeptSlug}}">{{.}}</a>{{end}}
+<h1 class="pdp__title">{{$p.Name}}</h1>
+{{if $pd.Cfg.Catalog.ShowSKU}}<p class="pdp__sku">{{with $p.SKU}}{{$pd.Cfg.Catalog.SKULabel}}: <span>{{.}}</span>{{end}}{{if and $p.Barcode (ne $p.Barcode $p.SKU)}} · EAN {{$p.Barcode}}{{end}}</p>{{end}}
+<div class="pdp__price">{{template "price" $p}}<p class="muted small">Precio con impuestos incluidos{{if $p.IsBulk}} · se vende por {{$p.UnitLabel}}{{end}}</p></div>
+{{with $p.OfferName}}<p class="pdp__offer">{{icon "tag"}}<span>{{.}}</span></p>{{end}}
+{{if $pd.TracksStock}}<p class="stock {{if $p.InStock}}{{if $p.LowStock}}stock--low{{else}}stock--ok{{end}}{{else}}stock--out{{end}}">{{if $p.InStock}}{{if $p.LowStock}}¡Últimas piezas!{{else}}{{icon "check"}}Disponible{{end}}{{else}}Agotado por ahora{{end}}</p>{{end}}
+{{if $p.InStock}}<form class="pdp__buy" action="/carrito/agregar" method="post" data-add>
+<input type="hidden" name="u" value="{{$p.UUID}}">
+{{template "qty" $p}}
+<button class="btn btn--primary btn--lg" type="submit">{{icon "cart"}}<span>Agregar al carrito</span></button>
+</form>{{end}}
+<ul class="perks">
+{{if $pd.Cfg.Checkout.Pickup}}<li>{{icon "store"}}<span><strong>Recoge en tienda</strong> sin costo de envío</span></li>{{end}}
+{{if $pd.Cfg.Checkout.Delivery}}<li>{{icon "truck"}}<span><strong>Envío a domicilio</strong>{{if $pd.Cfg.Checkout.FreeDeliveryOverCents}} — gratis desde {{money $pd.Cfg.Checkout.FreeDeliveryOverCents}}{{end}}</span></li>{{end}}
+{{if $pd.Cfg.Nav.ShowInvoice}}<li>{{icon "file-text"}}<span><strong>Factura en línea</strong> con tu ticket de compra</span></li>{{end}}
+{{with $pd.S.Contact.WhatsApp}}<li>{{icon "whatsapp"}}<a href="{{waLink . (printf "Hola, tengo una pregunta sobre: %s" $p.Name)}}">Pregúntanos por WhatsApp</a></li>{{end}}
+</ul>
+</div>
+</div>
+{{with $p.Description}}<section class="pdp__desc"><h2>Descripción</h2><div class="prose">{{md .}}</div></section>{{end}}
+{{if .Related}}<section class="sec shelf shelf--related"><div class="sec__head"><h2 class="sec__title">También te puede interesar</h2></div><div class="rail" data-rail>{{range .Related}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div></section>{{end}}
+</div>
+{{template "foot" .}}{{end}}
+
+{{define "page:cart"}}{{template "head" .}}{{$cv := .CartView}}
+<div class="wrap page page--narrow">
+<h1 class="page__title">Mi carrito</h1>
+{{range $cv.Warnings}}<p class="notice notice--warn">{{icon "info"}}<span>{{.}}</span></p>{{end}}
+{{if $cv.Lines}}<div class="cart">
+<div class="cart__lines">
+{{range $cv.Lines}}<div class="line">
+<a class="line__img" href="{{.P.URL}}">{{template "pimg" .P}}</a>
+<div class="line__info"><a class="line__name" href="{{.P.URL}}">{{.P.Name}}</a><p class="muted small">{{money .P.PriceCents}}{{if .P.IsBulk}} / {{.P.UnitLabel}}{{else}} c/u{{end}}{{if .P.CompareCents}} <s>{{money .P.CompareCents}}</s>{{end}}</p></div>
+<form class="line__qty" action="/carrito/actualizar" method="post" data-cart-line><input type="hidden" name="u" value="{{.P.UUID}}"><div class="qty"><button type="button" data-step="-1" aria-label="Menos">{{icon "minus"}}</button><input name="q" value="{{.QtyInput}}" inputmode="{{if .P.IsBulk}}decimal{{else}}numeric{{end}}" autocomplete="off" aria-label="Cantidad"{{if .P.IsBulk}} data-bulk{{end}} data-autosubmit><button type="button" data-step="1" aria-label="Más">{{icon "plus"}}</button></div><noscript><button class="btn btn--ghost btn--sm">Actualizar</button></noscript></form>
+<strong class="line__total">{{money .LineCents}}</strong>
+<form action="/carrito/actualizar" method="post"><input type="hidden" name="u" value="{{.P.UUID}}"><input type="hidden" name="remove" value="1"><button class="icon-btn line__rm" type="submit" aria-label="Quitar {{.P.Name}}">{{icon "trash"}}</button></form>
+</div>{{end}}
+</div>
+<aside class="summary">
+<h2>Resumen</h2>
+<div class="summary__row"><span>Subtotal ({{$cv.Count}} {{if eq $cv.Count 1}}artículo{{else}}artículos{{end}})</span><strong>{{money $cv.SubtotalCents}}</strong></div>
+{{if $cv.RemainingForFree}}<p class="notice notice--info">{{icon "truck"}}<span>Te faltan <strong>{{money $cv.RemainingForFree}}</strong> para el envío gratis.</span></p>{{end}}
+{{if $cv.BelowMin}}<p class="notice notice--warn">{{icon "info"}}<span>El pedido mínimo es de {{money $cv.MinOrderCents}}.</span></p>{{end}}
+<p class="muted small">Los precios incluyen impuestos. El costo de envío se calcula al confirmar.</p>
+{{if not $cv.BelowMin}}<a class="btn btn--accent btn--block btn--lg" href="/checkout">Continuar {{icon "arrow-right"}}</a>{{end}}
+<a class="btn btn--ghost btn--block" href="/">Seguir comprando</a>
+</aside>
+</div>
+{{else}}<div class="empty">{{icon "cart"}}<h2>Tu carrito está vacío</h2><p>Explora los departamentos y agrega lo que necesites.</p><a class="btn btn--primary" href="/">Ir a la tienda</a></div>{{end}}
+</div>
+{{template "foot" .}}{{end}}
+
+{{define "page:checkout"}}{{template "head" .}}{{$co := .Checkout}}{{$f := $co.Form}}{{$e := $co.Errors}}
+<div class="wrap page page--narrow">
+<h1 class="page__title">Confirmar pedido</h1>
+{{with $e.form}}<p class="notice notice--warn">{{icon "info"}}<span>{{.}}</span></p>{{end}}
+<form class="checkout" action="/checkout" method="post" data-checkout novalidate>
+<div class="checkout__main">
+<fieldset class="box"><legend><span class="step">1</span>¿Cómo quieres recibirlo?</legend>
+<div class="choice-row">
+{{if $co.PickupOn}}<label class="choice"><input type="radio" name="delivery" value="pickup"{{if eq $f.delivery "pickup"}} checked{{end}}><span>{{icon "store"}}<strong>Recoger en tienda</strong><small>Sin costo</small></span></label>{{end}}
+{{if $co.DeliveryOn}}<label class="choice"><input type="radio" name="delivery" value="delivery"{{if eq $f.delivery "delivery"}} checked{{end}}><span>{{icon "truck"}}<strong>Envío a domicilio</strong><small>{{if $co.ShippingCents}}{{money $co.ShippingCents}}{{else}}Gratis{{end}}</small></span></label>{{end}}
+</div>
+<div data-for="pickup">{{range $i, $p := $co.Pickup}}<label class="choice choice--wide"><input type="radio" name="pickup" value="{{$p.Key}}"{{if or (eq $f.pickup $p.Key) (and (not $f.pickup) (eq $i 0))}} checked{{end}}><span><strong>{{$p.Name}}</strong><small>{{$p.Address}}{{with $p.Hours}} · {{.}}{{end}}</small></span></label>{{end}}{{with $e.pickup}}<p class="field__err">{{.}}</p>{{end}}</div>
+<div class="fields" data-for="delivery">
+<label class="field field--wide"><span>Calle y número</span><input name="street" value="{{$f.street}}" autocomplete="address-line1">{{with $e.street}}<em class="field__err">{{.}}</em>{{end}}</label>
+<label class="field"><span>Colonia</span><input name="colony" value="{{$f.colony}}" autocomplete="address-level3"></label>
+<label class="field"><span>Código postal</span><input name="zip" value="{{$f.zip}}" inputmode="numeric" maxlength="5" autocomplete="postal-code">{{with $e.zip}}<em class="field__err">{{.}}</em>{{end}}</label>
+<label class="field"><span>Ciudad</span><input name="city" value="{{$f.city}}" autocomplete="address-level2"></label>
+<label class="field field--wide"><span>Referencias (opcional)</span><input name="refs" value="{{$f.refs}}" placeholder="Entre calles, color de la fachada…"></label>
+{{with .Cfg.Checkout.DeliveryNote}}<p class="muted small field--wide">{{.}}</p>{{end}}
+</div>
+</fieldset>
+<fieldset class="box"><legend><span class="step">2</span>Tus datos</legend>
+<div class="fields">
+<label class="field field--wide"><span>Nombre completo</span><input name="name" value="{{$f.name}}" autocomplete="name" required>{{with $e.name}}<em class="field__err">{{.}}</em>{{end}}</label>
+<label class="field"><span>Teléfono (WhatsApp)</span><input name="phone" value="{{$f.phone}}" inputmode="tel" autocomplete="tel" required>{{with $e.phone}}<em class="field__err">{{.}}</em>{{end}}</label>
+<label class="field"><span>Correo (opcional)</span><input name="email" type="email" value="{{$f.email}}" autocomplete="email">{{with $e.email}}<em class="field__err">{{.}}</em>{{end}}</label>
+<label class="field field--wide"><span>Notas para la tienda (opcional)</span><textarea name="notes" rows="2">{{$f.notes}}</textarea></label>
+{{if .Cfg.Checkout.AllowInvoiceRequest}}<label class="opt field--wide"><input type="checkbox" name="invoice" value="1" data-toggle-rfc{{if $f.invoice}} checked{{end}}><span>Necesito factura</span></label>
+<label class="field" data-rfc{{if not $f.invoice}} hidden{{end}}><span>RFC</span><input name="rfc" value="{{$f.rfc}}" maxlength="13" autocapitalize="characters">{{with $e.rfc}}<em class="field__err">{{.}}</em>{{end}}</label>{{end}}
+</div>
+</fieldset>
+<fieldset class="box"><legend><span class="step">3</span>¿Cómo pagas?</legend>
+<div class="pay-list" data-for="pickup">{{range $co.PickupMethods}}<label class="choice choice--wide"><input type="radio" name="payment" value="{{.ID}}"{{if eq $f.payment .ID}} checked{{end}}><span>{{icon .Icon}}<strong>{{.Label}}</strong><small>{{.Description}}</small></span></label>{{else}}<p class="muted">Este negocio aún no configura formas de pago para recoger.</p>{{end}}</div>
+<div class="pay-list" data-for="delivery">{{range $co.DeliveryMethods}}<label class="choice choice--wide"><input type="radio" name="payment" value="{{.ID}}"{{if eq $f.payment .ID}} checked{{end}}><span>{{icon .Icon}}<strong>{{.Label}}</strong><small>{{.Description}}</small></span></label>{{else}}<p class="muted">Este negocio aún no configura formas de pago para envío.</p>{{end}}</div>
+{{with $e.payment}}<p class="field__err">{{.}}</p>{{end}}
+</fieldset>
+</div>
+<aside class="summary">
+<h2>Tu pedido</h2>
+<ul class="summary__lines">{{range $co.Cart.Lines}}<li><span>{{qty .QtyMilli .P.IsBulk}} × {{.P.Name}}</span><strong>{{money .LineCents}}</strong></li>{{end}}</ul>
+<div class="summary__row"><span>Subtotal</span><strong>{{money $co.Cart.SubtotalCents}}</strong></div>
+<div class="summary__row" data-for="delivery"><span>Envío</span><strong>{{if $co.ShippingCents}}{{money $co.ShippingCents}}{{else}}Gratis{{end}}</strong></div>
+<div class="summary__row summary__total"><span>Total</span><strong data-for="pickup">{{money $co.TotalPickup}}</strong><strong data-for="delivery">{{money $co.TotalDelivery}}</strong></div>
+<button class="btn btn--accent btn--block btn--lg" type="submit">{{icon "lock"}}<span>Confirmar pedido</span></button>
+<p class="muted small">Al confirmar aceptas los <a href="/pagina/terminos">términos</a> y el <a href="/pagina/aviso-de-privacidad">aviso de privacidad</a>.</p>
+</aside>
+</form>
+</div>
+{{template "foot" .}}{{end}}
+
+{{define "page:order"}}{{template "head" .}}{{$ov := .Order}}{{$o := $ov.O}}
+<div class="wrap page page--narrow">
+{{if $ov.New}}<div class="success">{{icon "check"}}<div><h1>¡Gracias, {{$o.CustomerName}}!</h1><p>Recibimos tu pedido <strong>{{$o.Number}}</strong>.{{if $ov.SendOnWA}} Envíalo por WhatsApp para que la tienda lo confirme.{{else}} Te avisaremos cuando esté listo.{{end}}</p></div></div>
+{{else}}<h1 class="page__title">Pedido {{$o.Number}}</h1>{{end}}
+{{if eq $ov.PayResult "error"}}<p class="notice notice--warn">{{icon "info"}}<span>El pago no se completó. Puedes intentarlo de nuevo o elegir otra forma de pago con la tienda.</span></p>{{end}}
+{{if eq $ov.PayResult "pendiente"}}<p class="notice notice--info">{{icon "clock"}}<span>Tu pago está en proceso. Te confirmaremos en cuanto se acredite.</span></p>{{end}}
+{{if $ov.SendOnWA}}<a class="btn btn--wa btn--block btn--lg" href="{{$ov.WhatsAppURL}}" target="_blank" rel="noopener">{{icon "whatsapp"}}<span>Enviar pedido por WhatsApp</span></a>{{end}}
+{{if ne $o.Status "cancelled"}}<ol class="steps">{{range $ov.Steps}}<li class="{{if .Done}}is-done{{end}}{{if .Active}} is-active{{end}}"><span class="steps__dot">{{icon "check"}}</span><span>{{.Label}}</span></li>{{end}}</ol>
+{{else}}<p class="notice notice--warn">{{icon "info"}}<span>Este pedido fue cancelado.{{with $o.StatusNote}} {{.}}{{end}}</span></p>{{end}}
+<div class="order-grid">
+<section class="box">
+<h2>Detalle</h2>
+<ul class="summary__lines">{{range $o.Items}}<li><span>{{qty .QtyMilli .IsBulk}} × {{.Name}}</span><strong>{{money .LineTotalCents}}</strong></li>{{end}}</ul>
+<div class="summary__row"><span>Subtotal</span><strong>{{money $o.SubtotalCents}}</strong></div>
+{{if eq $o.DeliveryMethod "delivery"}}<div class="summary__row"><span>Envío</span><strong>{{if $o.ShippingCents}}{{money $o.ShippingCents}}{{else}}Gratis{{end}}</strong></div>{{end}}
+<div class="summary__row summary__total"><span>Total</span><strong>{{money $o.TotalCents}}</strong></div>
+</section>
+<section class="box">
+<h2>Entrega y pago</h2>
+<p><strong>Estado:</strong> {{$ov.StatusLabel}}{{with $o.StatusNote}} — {{.}}{{end}}</p>
+<p><strong>Pago:</strong> {{$ov.PayLabel}}{{if eq $o.PaymentStatus "paid"}} · <span class="tag tag--ok">Pagado</span>{{end}}</p>
+{{if eq $o.DeliveryMethod "pickup"}}<p><strong>Recoges en:</strong> {{$o.PickupName}}</p>{{with $ov.Pickup}}{{with .Address}}<p class="muted">{{.}}</p>{{end}}{{with .Hours}}<p class="muted">{{icon "clock"}} {{.}}</p>{{end}}{{end}}
+{{else}}<p><strong>Entrega en:</strong> {{$o.AddrStreet}}, {{$o.AddrColony}}, CP {{$o.AddrZip}} {{$o.AddrCity}}</p>{{end}}
+{{if $ov.ShowTransfer}}<div class="transfer"><h3>{{icon "bank"}}Datos para transferir</h3><p>Banco: <strong>{{$ov.Transfer.Bank}}</strong></p><p>Titular: <strong>{{$ov.Transfer.Holder}}</strong></p><p>CLABE: <strong class="mono">{{$ov.Transfer.CLABE}}</strong></p><p>Concepto: <strong>{{$o.Number}}</strong></p>{{with $ov.Transfer.Note}}<p class="muted small">{{.}}</p>{{end}}</div>{{end}}
+{{with .Cfg.Checkout.ConfirmationNote}}<p class="muted">{{.}}</p>{{end}}
+{{if $ov.InvoiceURL}}<a class="btn btn--primary btn--block" href="{{$ov.InvoiceURL}}" target="_blank" rel="noopener">{{icon "file-text"}}<span>Facturar esta compra</span></a>{{else if .Cfg.Nav.ShowInvoice}}<p class="muted small">Cuando la tienda entregue tu pedido podrás facturarlo en línea con tu ticket.</p>{{end}}
+{{if and $ov.WhatsAppURL (not $ov.SendOnWA)}}<a class="btn btn--ghost btn--block" href="{{$ov.WhatsAppURL}}" target="_blank" rel="noopener">{{icon "whatsapp"}}<span>Escribir a la tienda</span></a>{{end}}
+</section>
+</div>
+<p class="muted small center">Guarda esta página: es el enlace para seguir tu pedido.</p>
+</div>
+{{template "foot" .}}{{end}}
+
+{{define "page:content"}}{{template "head" .}}
+<div class="wrap page page--narrow">{{template "crumbs" .}}<article class="prose prose--page"><h1>{{.Content.Title}}</h1>{{md .Content.Body}}</article></div>
+{{template "foot" .}}{{end}}
+
+{{define "page:locations"}}{{template "head" .}}
+<div class="wrap page">{{template "crumbs" .}}<h1 class="page__title">Sucursales</h1>
+{{if .Pickup}}<div class="locs__grid">{{range .Pickup}}{{template "loc-card" .}}{{end}}</div>
+{{else}}<div class="loc">{{with .S.Contact.Address}}<h3>{{icon "store"}}<span>{{$.S.Name}}</span></h3><p>{{.}}</p>{{end}}{{with .S.Contact.Hours}}<p class="muted">{{icon "clock"}} {{.}}</p>{{end}}{{with .S.Contact.Phone}}<p><a href="{{telLink .}}">{{icon "phone"}} {{.}}</a></p>{{end}}</div>{{end}}
+</div>
+{{template "foot" .}}{{end}}
+
+{{define "page:notfound"}}{{template "head" .}}{{$pd := .}}
+<div class="wrap page"><div class="empty">{{icon "search"}}<h1>No encontramos esta página</h1><p>Puede que el producto ya no esté disponible. Busca algo similar o revisa lo más buscado.</p>{{template "searchbar" .}}</div>
+{{if .Related}}<section class="sec shelf"><div class="sec__head"><h2 class="sec__title">Lo más buscado</h2></div><div class="rail" data-rail>{{range .Related}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div></section>{{end}}
+</div>
+{{template "foot" .}}{{end}}

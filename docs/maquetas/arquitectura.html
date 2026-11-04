@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<title>Arquitectura — tienda en línea</title>
+<!-- Diagrama de la guía: se exporta a docs/img/arquitectura.png con Chrome headless. -->
+<style>
+body{margin:0;padding:24px;background:#fff;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+#diagrama{width:1180px}
+.box{fill:#f6f8fb;stroke:#d5dbe6;stroke-width:1.5}
+.core{fill:#eaf0ff;stroke:#2453d6;stroke-width:2}
+.t{fill:#1b2335;font:700 17px Inter,system-ui,sans-serif}
+.s{fill:#5b6578;font:14px Inter,system-ui,sans-serif}
+.m{fill:#5b6578;font:12.5px ui-monospace,Menlo,monospace}
+.m2{fill:#5b6578;font:11.5px ui-monospace,Menlo,monospace}
+.lbl{fill:#1b2335;font:600 13px Inter,system-ui,sans-serif}
+.lblc{fill:#2453d6;font:600 13px Inter,system-ui,sans-serif}
+.data{stroke:#1b2335;stroke-width:2;fill:none}
+.ctrl{stroke:#2453d6;stroke-width:2;stroke-dasharray:7 6;fill:none}
+.num{fill:#1b2335}
+.numc{fill:#2453d6}
+.numt{fill:#fff;font:700 12px Inter,system-ui,sans-serif}
+</style>
+</head>
+<body>
+<svg id="diagrama" viewBox="0 0 1180 470" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1b2335"/></marker>
+    <marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2453d6"/></marker>
+  </defs>
+
+  <!-- npos -->
+  <rect class="box" x="20" y="230" width="300" height="210" rx="14"/>
+  <text class="t" x="44" y="266">npos · el POS del negocio</text>
+  <text class="s" x="44" y="292">on-premise, detrás de NAT</text>
+  <text class="m" x="44" y="326">Configuración › Tienda en línea</text>
+  <text class="m" x="44" y="350">sistema conectado «tienda»</text>
+  <text class="m" x="44" y="374">worker de pedidos (30 s)</text>
+  <text class="m" x="44" y="398">pedido → venta → ticket</text>
+
+  <!-- nfact -->
+  <rect class="box" x="500" y="20" width="320" height="140" rx="14"/>
+  <text class="t" x="524" y="56">nfact · Fact + panel</text>
+  <text class="s" x="524" y="82">plano de control</text>
+  <text class="m" x="524" y="112">licencia y add-on «Tienda en línea»</text>
+  <text class="m" x="524" y="136">alta · dirección · ligas del editor</text>
+
+  <!-- tienda -->
+  <rect class="core" x="500" y="250" width="320" height="190" rx="14"/>
+  <text class="t" x="524" y="286">NestorPOS_Store</text>
+  <text class="s" x="524" y="312">plano de datos · todas las tiendas</text>
+  <text class="m" x="524" y="346">ingesta del catálogo · plantillas</text>
+  <text class="m" x="524" y="370">editor visual · carrito · checkout</text>
+  <text class="m" x="524" y="394">pedidos · pagos · SEO</text>
+
+  <!-- compradores -->
+  <rect class="box" x="920" y="280" width="240" height="130" rx="14"/>
+  <text class="t" x="944" y="316">Compradores</text>
+  <text class="m2" x="944" y="344">&lt;slug&gt;.tienda.nestor-pos.mx</text>
+  <text class="m2" x="944" y="368">celular y escritorio · CDN</text>
+
+  <!-- 1 · activar (POS → nfact) -->
+  <path class="ctrl" d="M170 230 C170 140 320 90 498 90" marker-end="url(#ac)"/>
+  <circle class="numc" cx="200" cy="58" r="12"/><text class="numt" x="196" y="62">1</text>
+  <text class="lblc" x="220" y="62">activar · ligas del editor</text>
+
+  <!-- 2 · nfact → tienda -->
+  <path class="ctrl" d="M660 160 L660 248" marker-end="url(#ac)"/>
+  <circle class="numc" cx="682" cy="204" r="12"/><text class="numt" x="678" y="208">2</text>
+  <text class="lblc" x="702" y="208">/internal/v1 · alta, licencia, editor</text>
+
+  <!-- 3 · catálogo (POS → tienda) -->
+  <path class="data" d="M320 300 L498 300" marker-end="url(#a)"/>
+  <circle class="num" cx="344" cy="280" r="12"/><text class="numt" x="340" y="284">3</text>
+  <text class="lbl" x="364" y="284">catálogo · fotos</text>
+  <text class="lbl" x="364" y="324">existencias</text>
+
+  <!-- 4 · pedidos (el POS jala) -->
+  <path class="data" d="M498 390 L322 390" marker-end="url(#a)"/>
+  <circle class="num" cx="344" cy="370" r="12"/><text class="numt" x="340" y="374">4</text>
+  <text class="lbl" x="364" y="374">pedidos</text>
+  <text class="lbl" x="364" y="414">(el POS los jala)</text>
+
+  <!-- 5 · compradores → tienda -->
+  <path class="data" d="M918 345 L822 345" marker-end="url(#a)"/>
+  <circle class="num" cx="870" cy="325" r="12"/><text class="numt" x="866" y="329">5</text>
+  <text class="lbl" x="852" y="368">https</text>
+</svg>
+</body>
+</html>

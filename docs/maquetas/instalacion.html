@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<title>Maquetas — instalación de la tienda en línea</title>
+<!--
+  Maquetas de las pantallas que FALTAN construir en npos (NestorPOS_Frontend) y nfact
+  (NestorPOS_CFDI) para activar la tienda. No son capturas del sistema real: cada pantalla
+  lleva la marca «Maqueta · por construir». Las capturas para la guía salen de aquí con
+  Chrome headless (una por cada <section class="screen">).
+-->
+<style>
+:root{--ink:#1b2335;--muted:#667085;--line:#e3e7ef;--bg:#f3f5f9;--panel:#fff;--brand:#2453d6;--brand-soft:#eaf0ff;--ok:#16a34a;--ok-soft:#e8f7ee;--warn:#b45309;--warn-soft:#fff4e5;--side:#1f2a44;--side-ink:#c9d3ea}
+*{box-sizing:border-box}
+body{margin:0;padding:40px;background:#d9dee8;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);font-size:14px;display:flex;flex-direction:column;gap:40px;align-items:center}
+.screen{width:1280px;height:780px;background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:0 30px 60px -30px rgba(16,24,40,.45);display:flex;flex-direction:column;position:relative}
+.win{height:38px;flex:none;background:#e9ecf2;border-bottom:1px solid #d5dae4;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:12.5px;color:var(--muted)}
+.win i{width:12px;height:12px;border-radius:99px;display:inline-block}
+.win i:nth-child(1){background:#ff5f57}.win i:nth-child(2){background:#febc2e}.win i:nth-child(3){background:#28c840}
+.win .url{margin-left:14px;background:#fff;border:1px solid #d5dae4;border-radius:8px;padding:4px 12px;min-width:420px}
+.win .title{margin-left:10px;font-weight:600;color:var(--ink)}
+.badge-maqueta{position:absolute;top:50px;right:16px;z-index:5;background:#111827;color:#fff;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 10px;border-radius:6px;opacity:.88}
+.app{flex:1;display:flex;min-height:0}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+/* npos */
+.rail{width:64px;background:var(--side);display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 0;color:var(--side-ink)}
+.rail .logo{width:38px;height:38px;border-radius:10px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:800;margin-bottom:10px}
+.rail span{width:40px;height:40px;display:grid;place-items:center;border-radius:10px}
+.rail span.on{background:rgba(255,255,255,.12);color:#fff}
+.side{width:248px;background:var(--panel);border-right:1px solid var(--line);padding:18px 10px;display:flex;flex-direction:column;gap:2px}
+.side h4{margin:0 10px 10px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.side a{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:9px;color:var(--ink);text-decoration:none}
+.side a.on{background:var(--brand-soft);color:var(--brand);font-weight:600}
+.side a em{margin-left:auto;font-style:normal;font-size:10.5px;font-weight:700;background:var(--brand);color:#fff;border-radius:99px;padding:2px 7px}
+.main{flex:1;padding:26px 32px;overflow:hidden;display:flex;flex-direction:column;gap:18px;min-width:0}
+.main h1{margin:0;font-size:24px}
+.main .sub{margin:-10px 0 0;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card h3{margin:0 0 10px;font-size:16px}
+.row{display:flex;gap:18px}
+.row>*{flex:1;min-width:0}
+.btn{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 18px;border-radius:10px;border:1px solid transparent;font-weight:600;font-size:14px;background:var(--brand);color:#fff}
+.btn--ghost{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn--ok{background:var(--ok)}
+.muted{color:var(--muted)}
+.check{display:flex;align-items:center;gap:10px;padding:7px 0}
+.check .ic{color:var(--ok)}
+.check.warn .ic{color:var(--warn)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;border-radius:99px;padding:3px 10px}
+.pill--ok{background:var(--ok-soft);color:var(--ok)}
+.pill--warn{background:var(--warn-soft);color:var(--warn)}
+.pill--brand{background:var(--brand-soft);color:var(--brand)}
+.steps{display:flex;gap:10px;align-items:center;font-size:13px;color:var(--muted)}
+.steps b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:99px;background:var(--line);color:var(--muted);font-size:12px}
+.steps .on b{background:var(--brand);color:#fff}
+.steps .done b{background:var(--ok);color:#fff}
+.steps .on{color:var(--ink);font-weight:600}
+.steps hr{flex:0 0 40px;border:0;border-top:2px solid var(--line);margin:0}
+.themes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.th{border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:#fff}
+.th img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;display:block;border-bottom:1px solid var(--line)}
+.th div{padding:10px 12px}
+.th strong{display:flex;align-items:center;gap:8px}
+.th small{color:var(--muted);display:block;margin-top:4px;line-height:1.35}
+.th.on{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.field label{font-weight:600;font-size:13px}
+.inp{height:44px;border:1.5px solid var(--line);border-radius:10px;display:flex;align-items:center;padding:0 12px;background:#fff;font-size:15px}
+.inp.focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
+.inp .suffix{color:var(--muted);margin-left:2px}
+.kv{display:grid;grid-template-columns:200px 1fr;gap:8px 16px;font-size:14px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-weight:600}
+.prog{display:flex;flex-direction:column;gap:2px}
+.prog .check{padding:9px 0;border-bottom:1px solid var(--line)}
+.prog .check:last-child{border-bottom:0}
+.prog .spin{width:18px;height:18px;border-radius:99px;border:2.5px solid var(--brand-soft);border-top-color:var(--brand)}
+.prog small{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.stat strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--muted);font-size:12.5px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line)}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;background:#fafbfd}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.toast{position:absolute;right:24px;bottom:24px;background:#111827;color:#fff;border-radius:12px;padding:12px 16px;display:flex;gap:10px;align-items:center;box-shadow:0 18px 40px -16px rgba(0,0,0,.5)}
+/* nfact */
+.nf-top{height:56px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:0 22px;flex:none}
+.nf-top .logo{font-weight:800;color:var(--brand);font-size:18px}
+.nf-top .crumbs{color:var(--muted)}
+.nf-top .crumbs b{color:var(--ink)}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:4px 28px}
+.mod{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border-radius:10px}
+.mod.on{background:var(--brand-soft);outline:2px solid var(--brand)}
+.sw{width:40px;height:23px;border-radius:99px;background:#d0d5dd;position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:17px;height:17px;border-radius:99px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.on{background:var(--brand)}
+.sw.on::after{left:20px}
+.note{background:var(--brand-soft);color:#1d3f9c;border-radius:10px;padding:12px 14px;line-height:1.5}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-store" viewBox="0 0 24 24"><path d="M4 10v10h16V10M3 4h18l-1 6H4L3 4zM9 20v-5h6v5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2.2.6 3.5 2.8 3.5 6"/></symbol>
+  <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3h2.6l2.4 12.2a1.6 1.6 0 0 0 1.6 1.3h8.8a1.6 1.6 0 0 0 1.6-1.2L21 7H6"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v7H6z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+  <symbol id="i-date" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.4a5 5 0 0 1 7 0M12 20h.01"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3h11l5 5v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M7 3v6h8M7 21v-7h10v7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z"/></symbol>
+  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M9.5 14.5 3 21M14 4l6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2z"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6L5 8z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11 12 3l9 8M5 9.5V21h14V9.5"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+</svg>
+
+<!-- 1 · nfact: soporte prende el add-on en la licencia -->
+<section class="screen" id="nfact-modulos">
+  <div class="win"><i></i><i></i><i></i><span class="url">https://panel.nestor-pos.mx/admin/clientes/ferreteria-el-tornillo</span></div>
+  <span class="badge-maqueta">Maqueta · por construir</span>
+  <div class="nf-top"><span class="logo">nfact</span><span class="crumbs">Clientes › <b>Ferretería El Tornillo</b> › Licencia 0003-QRO-01 (matriz) › Módulos</span></div>
+  <div class="main">
+    <h1>Módulos de la licencia</h1>
+    <p class="sub">Los cambios viajan al POS en su siguiente ping firmado (alrededor de un minuto).</p>
+    <div class="card">
+      <div class="mods">
+        <div class="mod"><span>Punto de venta</span><span class="sw on"></span></div>
+        <div class="mod"><span>Facturación electrónica</span><span class="sw on"></span></div>
+        <div class="mod"><span>Kiosko de facturación</span><span class="sw on"></span></div>
+        <div class="mod"><span>Sucursales (sincronización)</span><span class="sw"></span></div>
+        <div class="mod"><span>Agenda digital y reserva en línea</span><span class="sw"></span></div>
+        <div class="mod"><span>Buzón de Facturas</span><span class="sw"></span></div>
+        <div class="mod"><span>Programa de lealtad</span><span class="sw on"></span></div>
+        <div class="mod"><span>Verificador de precios</span><span class="sw"></span></div>
+        <div class="mod on"><span><b>Tienda en línea</b> <span class="pill pill--brand">Add-on</span></span><span class="sw on"></span></div>
+        <div class="mod"><span>Tickets de soporte</span><span class="sw on"></span></div>
+      </div>
+    </div>
+    <div class="note"><b>Tienda en línea</b> no requiere activar «Sucursales»: la tienda se registra como un sistema conectado de tipo <b>tienda</b>, que el POS empuja aunque no sea matriz. Apagar el add-on suspende la tienda; el POS conserva su cola y la entrega al reactivarla.</div>
+  </div>
+</section>
+
+<!-- 2 · npos: la opción aparece en Configuración -->
+<section class="screen" id="npos-tienda-inactiva">
+  <div class="win"><i></i><i></i><i></i><span class="title">Nestor POS · Configuración</span></div>
+  <span class="badge-maqueta">Maqueta · por construir</span>
+  <div class="app">
+    <nav class="rail"><span class="logo">N</span><span><svg class="ic"><use href="#i-home"/></svg></span><span><svg class="ic"><use href="#i-cart"/></svg></span><span><svg class="ic"><use href="#i-box"/></svg></span><span class="on"><svg class="ic"><use href="#i-gear"/></svg></span></nav>
+    <nav class="side"><h4>Configuración</h4>
+      <a><svg class="ic"><use href="#i-gear"/></svg>General</a>
+      <a><svg class="ic"><use href="#i-store"/></svg>Información del negocio</a>
+      <a><svg class="ic"><use href="#i-users"/></svg>Usuarios</a>
+      <a><svg class="ic"><use href="#i-cart"/></svg>Punto de Venta</a>
+      <a><svg class="ic"><use href="#i-printer"/></svg>Impresoras</a>
+      <a><svg class="ic"><use href="#i-star"/></svg>Sistema de lealtad</a>
+      <a><svg class="ic"><use href="#i-date"/></svg>Agenda digital</a>
+      <a class="on"><svg class="ic"><use href="#i-globe"/></svg>Tienda en línea<em>Nuevo</em></a>
+      <a><svg class="ic"><use href="#i-wifi"/></svg>Sistemas conectados</a>
+      <a><svg class="ic"><use href="#i-save"/></svg>Copias de seguridad</a>
+    </nav>
+    <div class="main">
+      <h1>Tienda en línea</h1>
+      <p class="sub">Vende por internet con tu catálogo, precios, ofertas y existencias de este POS.</p>
+      <div class="row">
+        <div class="card"><h3>Antes de activar</h3>
+          <div class="check"><svg class="ic"><use href="#i-check"/></svg>Licencia con el add-on «Tienda en línea»</div>
+          <div class="check"><svg class="ic"><use href="#i-check"/></svg>23 productos con precio en 6 departamentos</div>
+          <div class="check"><svg class="ic"><use href="#i-check"/></svg>Existencias en el almacén «Principal»</div>
+          <div class="check"><svg class="ic"><use href="#i-check"/></svg>Logo y datos del negocio capturados</div>
+          <div class="check warn"><svg class="ic"><use href="#i-alert"/></svg>21 de 23 productos con foto: los que no tienen se pueden ocultar, y ProductShot las toma desde el iPad</div>
+        </div>
+        <div class="card"><h3>Qué pasa al activar</h3>
+          <p class="muted" style="margin:0 0 12px;line-height:1.55">Nestor crea tu tienda en <b>tunegocio.tienda.nestor-pos.mx</b>, la conecta a este POS y publica tu catálogo. Tarda un par de minutos y no detiene tus ventas.</p>
+          <p class="muted" style="margin:0 0 18px;line-height:1.55">Después podrás cambiar la plantilla, los colores, los banners y las formas de pago, sin que nada se vea en público hasta que publiques.</p>
+          <span class="btn"><svg class="ic"><use href="#i-globe"/></svg>Activar tienda en línea</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 3 · npos: asistente, paso 1 -->
+<section class="screen" id="npos-asistente-plantilla">
+  <div class="win"><i></i><i></i><i></i><span class="title">Nestor POS · Activar tienda en línea</span></div>
+  <span class="badge-maqueta">Maqueta · por construir</span>
+  <div class="main">
+    <div class="steps"><span class="on"><b>1</b> Plantilla</span><hr><span><b>2</b> Dirección web</span><hr><span><b>3</b> Confirmar</span></div>
+    <h1>Elige cómo se ve tu tienda</h1>
+    <p class="sub">Sugerida para tu giro (ferretería): <b>Mercado</b>. Puedes cambiarla después sin perder nada.</p>
+    <div class="themes">
+      <div class="th on"><img src="../../src/web/static/themes/mercado.jpg" alt=""><div><strong>Mercado <span class="pill pill--brand">Sugerida</span></strong><small>Catálogo grande: menú de departamentos, buscador grande y vitrinas con cantidad.</small></div></div>
+      <div class="th"><img src="../../src/web/static/themes/fresco.jpg" alt=""><div><strong>Fresco</strong><small>Súper de barrio: departamentos como botones, agregar de un toque y granel por kilo.</small></div></div>
+      <div class="th"><img src="../../src/web/static/themes/boutique.jpg" alt=""><div><strong>Boutique</strong><small>Marcas con foto: logo al centro, imágenes grandes y mucho aire.</small></div></div>
+      <div class="th"><img src="../../src/web/static/themes/esencial.jpg" alt=""><div><strong>Esencial</strong><small>Todo el catálogo en una página, como un menú.</small></div></div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:auto"><span class="btn btn--ghost">Cancelar</span><span class="btn">Siguiente</span></div>
+  </div>
+</section>
+
+<!-- 4 · npos: asistente, paso 2 -->
+<section class="screen" id="npos-asistente-direccion">
+  <div class="win"><i></i><i></i><i></i><span class="title">Nestor POS · Activar tienda en línea</span></div>
+  <span class="badge-maqueta">Maqueta · por construir</span>
+  <div class="main">
+    <div class="steps"><span class="done"><b>1</b> Plantilla</span><hr><span class="on"><b>2</b> Dirección web</span><hr><span><b>3</b> Confirmar</span></div>
+    <h1>¿Dónde te van a encontrar?</h1>
+    <p class="sub">Es la dirección que vas a compartir en WhatsApp, redes y tu ticket. La propone Nestor con el nombre de tu negocio.</p>
+    <div class="row">
+      <div class="card">
+        <div class="field"><label>Nombre de la tienda</label><div class="inp">Ferretería El Tornillo</div></div>
+        <div class="field"><label>Dirección web</label><div class="inp focus">ferreteria-el-tornillo<span class="suffix">.tienda.nestor-pos.mx</span></div>
+          <span class="pill pill--ok" style="align-self:flex-start"><svg class="ic" style="width:14px;height:14px"><use href="#i-check"/></svg>Disponible</span></div>
+        <p class="muted" style="margin:0;line-height:1.5">De 3 a 40 letras minúsculas, números y guiones. Nestor la confirma en línea en el momento (otra tienda no puede tenerla). Después puedes conectar un dominio propio, como <b>tienda.ferreteriaeltornillo.mx</b>.</p>
+      </div>
+      <div class="card"><h3>Así se verá</h3>
+        <div class="inp" style="font-size:13px;color:var(--muted)">https://ferreteria-el-tornillo.tienda.nestor-pos.mx</div>
+        <p class="muted" style="line-height:1.5">Las ligas de tus productos usan su nombre (por ejemplo <b>/p/martillo-de-una-16-oz…</b>) para que Google las encuentre.</p>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:auto"><span class="btn btn--ghost">Atrás</span><span class="btn">Siguiente</span></div>
+  </div>
+</section>
+
+<!-- 5 · npos: asistente, paso 3 -->
+<section class="screen" id="npos-asistente-confirmar">
+  <div class="win"><i></i><i></i><i></i><span class="title">Nestor POS · Activar tienda en línea</span></div>
+  <span class="badge-maqueta">Maqueta · por construir</span>
+  <div class="main">
+    <div class="steps"><span class="done"><b>1</b> Plantilla</span><hr><span class="done"><b>2</b> Dirección web</span><hr><span class="on"><b>3</b> Confirmar</span></div>
+    <h1>Todo listo para activar</h1>
+    <div class="row">
+      <div class="card"><h3>Tu tienda</h3>
+        <dl class="kv"><dt>Dirección</dt><dd>ferreteria-el-tornillo.tienda.nestor-pos.mx</dd><dt>Plantilla</dt><dd>Mercado</dd><dt>Lista de precios</dt><dd>Precio 1 (público general)</dd><dt>Existencias de</dt><dd>Almacén «Principal»</dd><dt>Formas de pago</dt><dd>Pago al recoger · Pedido por WhatsApp</dd><dt>Entrega</dt><dd>Recoger en tienda</dd></dl>
+      </div>
+      <div class="card"><h3>Qué se envía a la tienda</h3>
+        <div class="check"><svg class="ic"><use href="#i-check"/></svg>Productos, departamentos y familias</div>
+        <div class="check"><svg class="ic"><use href="#i-check"/></svg>Precios, impuestos y ofertas vigentes</div>
+        <div class="check"><svg class="ic"><use href="#i-check"/></svg>Existencias y fotos de producto</div>
+        <div class="check"><svg class="ic"><use href="#i-check"/></svg>Logo, nombre, teléfono y dirección</div>
+        <div class="check warn"><svg class="ic"><use href="#i-alert"/></svg>Nunca: costos, clientes, usuarios ni datos fiscales</div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:auto"><span class="btn btn--ghost">Atrás</span><span class="btn btn--ok"><svg class="ic"><use href="#i-globe"/></svg>Activar tienda</span></div>
+  </div>
+</section>
+
+<!-- 6 · npos: activación automática (npos → nfact → tienda) -->
+<section class="screen" id="npos-activando">
+  <div class="win"><i></i><i></i><i></i><span class="title">Nestor POS · Activar tienda en línea</span></div>
+  <span class="badge-maqueta">Maqueta · por construir</span>
+  <div class="main">
+    <h1>Activando tu tienda</h1>
+    <p class="sub">Puedes seguir vendiendo mientras tanto.</p>
+    <div class="row">
+      <div class="card prog">
+        <div class="check"><svg class="ic"><use href="#i-check"/></svg>nfact verificó tu licencia y el add-on<small>0.4 s</small></div>
+        <div class="check"><svg class="ic"><use href="#i-check"/></svg>Tienda creada: ferreteria-el-tornillo<small>0.6 s</small></div>
+        <div class="check"><svg class="ic"><use href="#i-check"/></svg>Sistema conectado «Tienda en línea» registrado en este POS<small>0.1 s</small></div>
+        <div class="check"><svg class="ic"><use href="#i-check"/></svg>Catálogo enviado: 23 productos, 6 departamentos, 1 oferta<small>1.8 s</small></div>
+        <div class="check"><svg class="ic"><use href="#i-check"/></svg>Existencias de 23 productos<small>0.2 s</small></div>
+        <div class="check"><span class="spin"></span>Enviando fotos: 17 de 23<small>…</small></div>
+      </div>
+      <div class="card"><h3>Tu tienda ya está en línea</h3>
+        <div class="inp" style="font-size:14px">https://ferreteria-el-tornillo.tienda.nestor-pos.mx</div>
+        <p class="muted" style="line-height:1.5">Las fotos que faltan aparecen solas en unos segundos. Desde ahora, cada cambio de precio o de existencia en este POS llega a la tienda en menos de un minuto.</p>
+        <div style="display:flex;gap:10px"><span class="btn"><svg class="ic"><use href="#i-brush"/></svg>Personalizar tienda</span><span class="btn btn--ghost">Ver tienda</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 · npos: tienda activa -->
+<section class="screen" id="npos-tienda-activa">
+  <div class="win"><i></i><i></i><i></i><span class="title">Nestor POS · Configuración</span></div>
+  <span class="badge-maqueta">Maqueta · por construir</span>
+  <div class="app">
+    <nav class="rail"><span class="logo">N</span><span><svg class="ic"><use href="#i-home"/></svg></span><span><svg class="ic"><use href="#i-cart"/></svg></span><span><svg class="ic"><use href="#i-box"/></svg></span><span class="on"><svg class="ic"><use href="#i-gear"/></svg></span></nav>
+    <nav class="side"><h4>Configuración</h4>
+      <a><svg class="ic"><use href="#i-gear"/></svg>General</a>
+      <a><svg class="ic"><use href="#i-store"/></svg>Información del negocio</a>
+      <a><svg class="ic"><use href="#i-users"/></svg>Usuarios</a>
+      <a><svg class="ic"><use href="#i-cart"/></svg>Punto de Venta</a>
+      <a><svg class="ic"><use href="#i-printer"/></svg>Impresoras</a>
+      <a><svg class="ic"><use href="#i-star"/></svg>Sistema de lealtad</a>
+      <a><svg class="ic"><use href="#i-date"/></svg>Agenda digital</a>
+      <a class="on"><svg class="ic"><use href="#i-globe"/></svg>Tienda en línea</a>
+      <a><svg class="ic"><use href="#i-wifi"/></svg>Sistemas conectados</a>
+      <a><svg class="ic"><use href="#i-save"/></svg>Copias de seguridad</a>
+    </nav>
+    <div class="main">
+      <div style="display:flex;align-items:center;gap:12px"><h1>Tienda en línea</h1><span class="pill pill--ok">En línea</span></div>
+      <p class="sub">ferreteria-el-tornillo.tienda.nestor-pos.mx · plantilla Mercado · versión publicada 3</p>
+      <div class="stats">
+        <div class="stat"><strong>23</strong><span>productos publicados</span></div>
+        <div class="stat"><strong>hace 1 min</strong><span>última sincronización</span></div>
+        <div class="stat"><strong>0</strong><span>cambios en cola</span></div>
+        <div class="stat"><strong>2</strong><span>pedidos nuevos</span></div>
+      </div>
+      <div class="row">
+        <div class="card"><h3>Personalizar</h3><p class="muted" style="margin:0 0 14px;line-height:1.5">Plantilla, colores, banners, departamentos visibles, entrega y formas de pago. Se abre en el navegador con vista previa; nada cambia en público hasta que publicas.</p><span class="btn"><svg class="ic"><use href="#i-brush"/></svg>Personalizar tienda</span></div>
+        <div class="card"><h3>Salud de la conexión</h3>
+          <div class="check"><svg class="ic"><use href="#i-check"/></svg>Catálogo completo cada 5 min (último: 11:42)</div>
+          <div class="check"><svg class="ic"><use href="#i-check"/></svg>Cambios en vivo: sin pendientes</div>
+          <div class="check"><svg class="ic"><use href="#i-check"/></svg>Pedidos: revisados hace 12 s</div>
+          <div class="check"><svg class="ic"><use href="#i-check"/></svg>Licencia y add-on vigentes</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 · npos: pedidos en línea -->
+<section class="screen" id="npos-pedidos">
+  <div class="win"><i></i><i></i><i></i><span class="title">Nestor POS · Pedidos en línea</span></div>
+  <span class="badge-maqueta">Maqueta · por construir</span>
+  <div class="app">
+    <nav class="rail"><span class="logo">N</span><span><svg class="ic"><use href="#i-home"/></svg></span><span class="on"><svg class="ic"><use href="#i-bag"/></svg></span><span><svg class="ic"><use href="#i-box"/></svg></span><span><svg class="ic"><use href="#i-gear"/></svg></span></nav>
+    <div class="main">
+      <div style="display:flex;align-items:center;gap:12px"><h1>Pedidos en línea</h1><span class="pill pill--brand">2 nuevos</span></div>
+      <p class="sub">Llegan solos de la tienda. Al entregarlos se convierten en venta y el cliente puede facturar con su ticket.</p>
+      <div class="card" style="padding:0;overflow:hidden">
+        <table>
+          <thead><tr><th>Pedido</th><th>Cliente</th><th>Entrega</th><th>Pago</th><th class="num">Total</th><th>Estado</th><th>Acción</th></tr></thead>
+          <tbody>
+            <tr><td><b>W-000014</b><br><span class="muted">hace 2 min</span></td><td>María López<br><span class="muted">81 1234 5678</span></td><td>Envío · CP 76000</td><td>Transferencia</td><td class="num">$1,546.00</td><td><span class="pill pill--brand">Nuevo</span></td><td><span class="btn" style="height:34px">Preparar</span></td></tr>
+            <tr><td><b>W-000013</b><br><span class="muted">hace 18 min</span></td><td>Jorge Ramírez<br><span class="muted">442 118 0042</span></td><td>Recoger en tienda</td><td>Pago al recoger</td><td class="num">$367.00</td><td><span class="pill pill--brand">Nuevo</span></td><td><span class="btn" style="height:34px">Preparar</span></td></tr>
+            <tr><td><b>W-000012</b><br><span class="muted">hoy 10:05</span></td><td>Ana Torres<br><span class="muted">442 330 1190</span></td><td>Recoger en tienda</td><td>Pedido por WhatsApp</td><td class="num">$189.00</td><td><span class="pill pill--warn">Preparando</span></td><td><span class="btn btn--ghost" style="height:34px">Listo</span></td></tr>
+            <tr><td><b>W-000011</b><br><span class="muted">ayer</span></td><td>Luis Méndez<br><span class="muted">442 778 4410</span></td><td>Recoger en tienda</td><td>Pago al recoger</td><td class="num">$2,480.00</td><td><span class="pill pill--ok">Listo para recoger</span></td><td><span class="btn btn--ok" style="height:34px">Entregar y cobrar</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="toast"><svg class="ic"><use href="#i-bag"/></svg><span>Nuevo pedido en línea <b>W-000014</b> · $1,546.00</span></div>
+</section>
+</body>
+</html>

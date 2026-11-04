@@ -1,0 +1,25 @@
+/* Esencial — una página tipo menú: encabezado sencillo, renglones con foto chica,
+   descripción y «+». */
+.hdr--simple{border-bottom:1px solid var(--c-border);background:#fff}
+.hdr--simple .hdr__row{min-height:68px}
+.hdr--simple .hdr__links{margin-left:28px;margin-right:auto}
+.hdr--simple .hdr__links a{color:var(--c-muted);font-weight:500}
+.hdr--simple .hdr__links a:hover{color:var(--c-text);background:transparent}
+.th-esencial .sec__title{color:var(--c-text);font-size:26px}
+.card--list{flex-direction:row;align-items:center;gap:14px;padding:12px;border-radius:var(--radius)}
+.card--list .card__img{width:96px;height:96px;flex:none;padding:6px;border-radius:calc(var(--radius) - 2px);background:var(--c-surface)}
+.card--list .card__body{padding:0;gap:3px;min-width:0}
+.card--list .card__name{min-height:auto;-webkit-line-clamp:2;font-weight:700;font-size:15.5px}
+.card--list .card__desc{font-size:13.5px;color:var(--c-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card--list .price{margin-top:2px}
+.card--list .price__now{color:var(--c-text);font-size:17px}
+.card--list .price__now.is-sale{color:var(--c-accent)}
+.card--list .price__was{width:auto}
+.card--list .card__add,.card--list .card__out{flex:none;margin:0}
+.th-esencial .grid,.th-esencial .sec .grid{grid-template-columns:1fr}
+@media (min-width:900px){.th-esencial .grid,.th-esencial .sec .grid{grid-template-columns:1fr 1fr}}
+.th-esencial .rail{grid-auto-columns:clamp(280px,84vw,380px)}
+.th-esencial .showcase__group{border-top:1px solid var(--c-border);padding-top:22px;margin-top:8px}
+.th-esencial .showcase__group:first-of-type{border-top:0}
+.th-esencial .hero--boxed .slider{border-radius:var(--radius)}
+.th-esencial .slide--text{background:linear-gradient(120deg,var(--c-primary),#4a4e69)}

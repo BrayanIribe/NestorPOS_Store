@@ -1,0 +1,20 @@
+{
+  "name": "Boutique",
+  "description": "Para marcas con foto: logo al centro, imágenes grandes y mucho aire. Ideal para ropa, regalos, joyería y belleza.",
+  "best_for": ["Ropa y calzado", "Regalos", "Joyería", "Belleza"],
+  "presets": ["boutique"],
+  "header": "centered",
+  "card": "elegant",
+  "footer": "columns",
+  "preview": "/static/themes/boutique.jpg",
+  "tokens": {"primary": "#1f1b18", "accent": "#b07a4f", "bg": "#ffffff", "surface": "#f6f2ee", "text": "#1f1b18", "muted": "#7a716a", "border": "#ebe4dd", "header_bg": "#ffffff", "header_fg": "#1f1b18", "nav_bg": "#ffffff", "nav_fg": "#1f1b18", "font": "playfair", "radius": "square"},
+  "home": [
+    {"type": "hero", "enabled": true, "settings": {"layout": "full", "height": "lg", "autoplay": 7}},
+    {"type": "category_grid", "enabled": true, "settings": {"title": "Colecciones", "style": "tiles", "limit": 6}},
+    {"type": "product_shelf", "enabled": true, "settings": {"title": "Novedades", "source": "new", "limit": 8, "layout": "grid"}},
+    {"type": "promo_banners", "enabled": true, "settings": {"columns": "2"}},
+    {"type": "product_shelf", "enabled": true, "settings": {"title": "Favoritos de la casa", "source": "best_sellers", "limit": 8, "layout": "carousel"}},
+    {"type": "rich_text", "enabled": true, "settings": {"title": "Hecho con cariño", "body": "Cada pieza la elegimos en tienda. Escríbenos si buscas una talla o un color que no ves aquí.", "align": "center"}},
+    {"type": "trust_badges", "enabled": true, "settings": {}}
+  ]
+}

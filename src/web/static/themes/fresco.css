@@ -1,0 +1,30 @@
+/* Fresco — súper de barrio: encabezado blanco con buscador y botones de
+   departamento, tarjetas suaves con «+» redondo y precio primero. */
+.hdr--compact{box-shadow:0 1px 0 var(--c-border);background:#fff}
+.hdr--compact .hdr__row{min-height:70px;gap:16px}
+.hdr--compact .search{max-width:640px;margin:0 auto;background:var(--c-surface);border-color:transparent}
+.hdr--compact .search button{color:var(--c-primary)}
+.chips-bar{padding:0 0 12px}
+.chips-bar .chips{padding:2px 0}
+.chips-bar .chip{background:#fff;border-color:var(--c-border)}
+.chips-bar .chip--accent{background:var(--c-accent);border-color:var(--c-accent)}
+@media (max-width:1023px){.hdr--compact .hdr__row{flex-wrap:wrap;min-height:auto;padding:8px 0;gap:8px 12px}.hdr--compact .search{order:5;flex-basis:100%}.hdr--compact .logo{margin-right:auto}.chips-bar .chips{padding:0 16px}.chips-bar .wrap{padding:0}}
+.th-fresco .sec__title{color:var(--c-text);font-weight:800}
+.th-fresco .card{border-radius:22px;border-color:transparent;box-shadow:0 1px 2px rgba(29,42,34,.06),0 8px 24px -18px rgba(29,42,34,.35)}
+.card--quick .card__img{margin:8px 8px 0;background:var(--c-surface);border-radius:16px;padding:10px}
+.card--quick .card__body{padding:10px 64px 14px 14px;gap:2px}
+.card--quick .price{margin:0;order:-1}
+.card--quick .price__now{color:var(--c-text);font-size:20px;font-weight:800}
+.card--quick .price__now.is-sale{color:var(--c-accent)}
+.card--quick .price__was{width:auto}
+.card--quick .price__badge{display:none}
+.card--quick .card__name{min-height:2.7em;-webkit-line-clamp:2;font-weight:600;font-size:14px}
+.card--quick .card__unit{font-size:12.5px;color:var(--c-muted)}
+.card--quick .card__add{position:absolute;right:12px;bottom:14px}
+.card--quick .card__out{position:absolute;right:10px;bottom:14px;margin:0;font-size:12px;padding:6px 10px}
+.th-fresco .cats--tiles .cat{background:#fff;border:1.5px solid var(--c-border);aspect-ratio:auto;padding:18px 10px}
+.th-fresco .cat__ic{background:color-mix(in srgb,var(--c-accent) 14%,#fff);color:var(--c-accent);border-radius:999px}
+.th-fresco .cat__name{color:var(--c-text)}
+.th-fresco .hero--boxed .slider{border-radius:28px}
+.th-fresco .ftr{background:#173a2a;color:#eaf5ee}
+.th-fresco .ftr .logo__mark{background:#eaf5ee;color:#173a2a}

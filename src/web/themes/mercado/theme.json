@@ -1,0 +1,22 @@
+{
+  "name": "Mercado",
+  "description": "Para catálogos grandes: menú de departamentos, buscador protagonista, vitrinas con cantidad y botón «Agregar». Inspirada en las superpapelerías.",
+  "best_for": ["Papelería", "Ferretería", "Farmacia", "Tienda departamental"],
+  "presets": ["generico", "ferreteria", "farmacia"],
+  "header": "mega",
+  "card": "dense",
+  "footer": "columns",
+  "preview": "/static/themes/mercado.jpg",
+  "tokens": {"primary": "#14409a", "accent": "#e3002b", "bg": "#ffffff", "surface": "#f2f4f8", "text": "#16202f", "muted": "#6b7280", "border": "#dfe4ee", "header_bg": "primary", "header_fg": "#ffffff", "nav_bg": "#e8ebf1", "nav_fg": "#14409a", "font": "titillium", "radius": "round"},
+  "home": [
+    {"type": "hero", "enabled": true, "settings": {"layout": "split", "height": "md", "autoplay": 6}},
+    {"type": "category_grid", "enabled": true, "settings": {"title": "Nuestras categorías", "style": "icons", "limit": 12}},
+    {"type": "promo_banners", "enabled": true, "settings": {"columns": "3"}},
+    {"type": "product_shelf", "enabled": true, "settings": {"title": "Los más buscados", "source": "best_sellers", "limit": 12, "layout": "carousel"}},
+    {"type": "product_shelf", "enabled": true, "settings": {"title": "Ofertas de la semana", "source": "offers", "limit": 12, "layout": "carousel"}},
+    {"type": "tabbed_shelf", "enabled": true, "settings": {"title": "Nuestro TOP de productos", "limit": 10}},
+    {"type": "brand_logos", "enabled": true, "settings": {"title": ""}},
+    {"type": "trust_badges", "enabled": true, "settings": {}},
+    {"type": "slogan", "enabled": true, "settings": {}}
+  ]
+}

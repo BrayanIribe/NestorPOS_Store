@@ -1,0 +1,20 @@
+{
+  "name": "Fresco",
+  "description": "Para el súper de barrio: departamentos como botones, agregar con un toque, granel por kilo y el pedido por WhatsApp siempre a la vista.",
+  "best_for": ["Abarrotes", "Dulcería", "Carnicería", "Frutería"],
+  "presets": ["abarrotes", "carniceria"],
+  "header": "compact",
+  "card": "quick",
+  "footer": "columns",
+  "preview": "/static/themes/fresco.jpg",
+  "tokens": {"primary": "#0f7b4f", "accent": "#ff7a1a", "bg": "#fbfaf6", "surface": "#f1efe6", "text": "#1d2a22", "muted": "#66736b", "border": "#e5e1d5", "header_bg": "#ffffff", "header_fg": "#1d2a22", "nav_bg": "#ffffff", "nav_fg": "#1d2a22", "font": "nunito", "radius": "round"},
+  "home": [
+    {"type": "hero", "enabled": true, "settings": {"layout": "boxed", "height": "sm", "autoplay": 6}},
+    {"type": "product_shelf", "enabled": true, "settings": {"title": "Ofertas de la semana", "source": "offers", "limit": 12, "layout": "carousel"}},
+    {"type": "category_grid", "enabled": true, "settings": {"title": "¿Qué se te antoja hoy?", "style": "tiles", "limit": 12}},
+    {"type": "product_shelf", "enabled": true, "settings": {"title": "Lo más pedido", "source": "best_sellers", "limit": 12, "layout": "grid"}},
+    {"type": "whatsapp_cta", "enabled": true, "settings": {"title": "¿Surtido para tu negocio o tu fiesta?", "text": "Mándanos tu lista por WhatsApp y te la armamos.", "button": "Mandar mi lista"}},
+    {"type": "trust_badges", "enabled": true, "settings": {}},
+    {"type": "locations", "enabled": true, "settings": {"title": "Recoge en tienda"}}
+  ]
+}

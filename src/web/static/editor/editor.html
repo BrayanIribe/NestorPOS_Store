@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Editor de tienda · Nestor POS</title>
+<link rel="stylesheet" href="/static/editor/editor.css?v=3">
+</head>
+<body>
+<header class="ed-top">
+  <div class="ed-brand"><span class="ed-logo">N</span><div class="ed-brand__txt"><strong id="ed-store">Cargando…</strong><a id="ed-url" target="_blank" rel="noopener"></a></div></div>
+  <div class="ed-device" role="group" aria-label="Tamaño de la vista previa">
+    <button type="button" data-device="desktop" class="is-on">Escritorio</button>
+    <button type="button" data-device="mobile">Móvil</button>
+  </div>
+  <div class="ed-actions">
+    <span id="ed-status" class="ed-status"></span>
+    <button type="button" id="ed-discard" class="ed-btn ed-btn--ghost">Descartar cambios</button>
+    <button type="button" id="ed-publish" class="ed-btn ed-btn--primary">Publicar</button>
+  </div>
+</header>
+<div class="ed-body">
+  <aside class="ed-side">
+    <nav class="ed-tabs" id="ed-tabs" aria-label="Secciones del editor"></nav>
+    <div class="ed-panel" id="ed-panel"></div>
+  </aside>
+  <main class="ed-stage">
+    <div class="ed-frame" id="ed-frame-wrap"><iframe id="ed-frame" title="Vista previa de la tienda"></iframe></div>
+  </main>
+</div>
+<div class="ed-toast" id="ed-toast" role="status" hidden></div>
+<script src="/static/editor/editor.js?v=3" defer></script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+/* Boutique — marca con foto: logo al centro, mayúsculas espaciadas, tarjetas sin
+   marco con imagen vertical y botones rectos. */
+.hdr--centered{border-bottom:1px solid var(--c-border);background:#fff}
+.hdr--centered .hdr__row{display:grid;grid-template-columns:1fr auto 1fr;min-height:76px}
+.hdr--centered .logo{justify-self:center}
+.hdr--centered .logo__mark{display:none}
+.hdr--centered .logo__name{font-size:27px;letter-spacing:.04em;max-width:60vw}
+.hdr--centered .logo img{max-height:54px}
+.hdr__cats .wrap{display:flex;justify-content:center;flex-wrap:wrap;gap:6px 30px;padding-bottom:14px}
+.hdr__cats a{font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;padding:4px 0;border-bottom:1px solid transparent}
+.hdr__cats a:hover{border-bottom-color:currentColor}
+.hdr__cats a.is-accent{color:var(--c-accent)}
+.th-boutique .announce{background:var(--c-surface);color:var(--c-text);letter-spacing:.08em;text-transform:uppercase;font-size:11.5px}
+.th-boutique .sec__title{font-weight:500;font-size:30px;color:var(--c-text);letter-spacing:.01em}
+.th-boutique .sec__head{justify-content:center;flex-direction:column;align-items:center;text-align:center;margin-bottom:22px}
+.th-boutique .sec__more{color:var(--c-text);text-transform:uppercase;letter-spacing:.12em;font-size:12px}
+.th-boutique .btn{border-radius:0;letter-spacing:.1em;text-transform:uppercase;font-size:12.5px}
+.th-boutique .card{border:0;border-radius:0;background:transparent;box-shadow:none}
+.card--elegant .card__img{background:var(--c-surface);aspect-ratio:4/5;padding:0}
+.card--elegant .card__img img{object-fit:cover}
+.card--elegant .card__body{padding:12px 2px 4px}
+.card--elegant .card__dept{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--c-muted)}
+.card--elegant .card__name{min-height:auto;-webkit-line-clamp:2;font-size:15px}
+.card--elegant .price__now{color:var(--c-text);font-size:16px;font-weight:600}
+.card--elegant .price__now.is-sale{color:var(--c-accent)}
+.card--elegant .price__badge{display:none}
+.card--elegant .card__flag{border-radius:0;background:var(--c-text)}
+.card--elegant .card__quick{padding:10px 2px 0;opacity:0;transform:translateY(6px);transition:.2s}
+.card--elegant:hover .card__quick,.card--elegant:focus-within .card__quick{opacity:1;transform:none}
+@media (hover:none){.card--elegant .card__quick{opacity:1;transform:none}}
+.th-boutique .cats--tiles .cats__list{gap:16px}
+.th-boutique .cats--tiles .cat{aspect-ratio:3/4;border-radius:0;background:var(--c-surface);border:0}
+.th-boutique .cat__ic{background:transparent;color:var(--c-text)}
+.th-boutique .cat__ic .ic{width:48px;height:48px;stroke-width:1.1}
+.th-boutique .cat__name{color:var(--c-text);font-family:var(--font-heading);font-size:19px;font-weight:500}
+.th-boutique .slide--text{background:linear-gradient(120deg,#2b2420,#6b4c36)}
+.th-boutique .slide__text h1{font-weight:500;letter-spacing:.01em}
+.th-boutique .trust__ic{background:var(--c-surface);border-radius:999px;color:var(--c-text)}
+.th-boutique .trust__item strong{color:var(--c-text)}
+.th-boutique .ftr{background:#1f1b18}
+.th-boutique .promo{border-radius:0}
+.th-boutique .promo img{aspect-ratio:16/9}
