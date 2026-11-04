@@ -62,6 +62,7 @@ var (
 	tConectores    = page("conectores")
 	tOfertas       = page("ofertas", "catalogo")
 	tOferta        = page("oferta", "catalogo")
+	tImportar      = page("importar", "catalogo")
 )
 
 // Handler — el gestor. VerifyAccess pregunta a nfact por un código de acceso
@@ -155,6 +156,10 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/catalogo", h.need(SecCatalogo, h.catalogo)).Methods("GET")
 	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoNuevo)).Methods("GET")
 	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoGuardar)).Methods("POST")
+	a.HandleFunc("/catalogo/importar", h.need(SecCatalogo, h.importar)).Methods("GET")
+	a.HandleFunc("/catalogo/importar", h.need(SecCatalogo, h.importarSubir)).Methods("POST")
+	a.HandleFunc("/catalogo/importar/aplicar", h.need(SecCatalogo, h.importarAplicar)).Methods("POST")
+	a.HandleFunc("/catalogo/importar/{archivo:(?:plantilla|catalogo)\\.(?:csv|xlsx)}", h.need(SecCatalogo, h.importarDescargar)).Methods("GET")
 	a.HandleFunc("/catalogo/ofertas", h.need(SecCatalogo, h.ofertas)).Methods("GET")
 	a.HandleFunc("/catalogo/ofertas/nueva", h.need(SecCatalogo, h.ofertaNueva)).Methods("GET")
 	a.HandleFunc("/catalogo/ofertas/nueva", h.need(SecCatalogo, h.ofertaGuardar)).Methods("POST")

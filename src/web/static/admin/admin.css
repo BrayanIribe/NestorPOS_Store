@@ -153,3 +153,14 @@ code.big{font-size:15px;padding:6px 10px;background:#fff;border:1px solid var(--
 .tag.st-inactiva{background:#fef3c7;color:#b45309}
 .pprice s{font-weight:400;font-size:12px}
 input[type=color]{height:42px;padding:4px}
+.stats{display:flex;flex-wrap:wrap;gap:10px}
+.stats>div{flex:1 1 120px;background:#f6f7fb;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}
+.stats b{font-size:22px}.stats span{font-size:12px;color:var(--muted)}
+.stats .bad{background:#fef2f2}.stats .bad b{color:#b91c1c}
+.plist .irow{grid-template-columns:96px 1fr auto;text-decoration:none}
+.irow .pinfo small{display:block}
+.irow .imsg{color:#b45309}
+.tag.act-alta{background:#dcfce7;color:#15803d}.tag.act-cambio{background:#e0e7ff;color:#4338ca}
+.tag.act-web{background:#e0f2fe;color:#0369a1}.tag.act-igual{background:#f1f3f8;color:var(--muted)}
+.tag.act-error{background:#fee2e2;color:#b91c1c}
+table.cols{border-collapse:collapse;margin-top:8px}table.cols td{padding:4px 10px 4px 0;vertical-align:top;border-bottom:1px solid #eef0f5}

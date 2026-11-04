@@ -1,4 +1,4 @@
-{{define "subnav"}}<nav class="tabs"><a href="/admin/catalogo" class="{{if eq .Title "Catálogo"}}on{{end}}">Productos</a><a href="/admin/catalogo/departamentos" class="{{if eq .Title "Departamentos"}}on{{end}}">Departamentos y familias</a><a href="/admin/catalogo/ofertas" class="{{if or (eq .Title "Ofertas") (index .Data "oferta") (eq .Title "Nueva oferta")}}on{{end}}">Ofertas</a></nav>{{end}}
+{{define "subnav"}}<nav class="tabs"><a href="/admin/catalogo" class="{{if eq .Title "Catálogo"}}on{{end}}">Productos</a><a href="/admin/catalogo/departamentos" class="{{if eq .Title "Departamentos"}}on{{end}}">Departamentos y familias</a><a href="/admin/catalogo/ofertas" class="{{if or (eq .Title "Ofertas") (index .Data "oferta") (eq .Title "Nueva oferta")}}on{{end}}">Ofertas</a><a href="/admin/catalogo/importar" class="{{if eq .Title "Importar"}}on{{end}}">Importar</a></nav>{{end}}
 
 {{define "content"}}
 {{template "subnav" .}}

@@ -350,8 +350,7 @@ type productInput struct {
 }
 
 // readProduct valida el formulario. Devuelve un mensaje para el usuario.
-func readProduct(r *http.Request, tenantID uint) (*productInput, string) {
-	f := r.PostForm
+func readProduct(db *gorm.DB, f url.Values, tenantID uint) (*productInput, string) {
 	in := &productInput{
 		name: strings.TrimSpace(f.Get("nombre")), sku: strings.TrimSpace(f.Get("sku")),
 		barcode: strings.TrimSpace(f.Get("barcode")), brand: strings.TrimSpace(f.Get("marca")),
@@ -393,7 +392,6 @@ func readProduct(r *http.Request, tenantID uint) (*productInput, string) {
 			return nil, "Existencia: un número entero."
 		}
 	}
-	db := models.DB()
 	if in.dept != "" {
 		var n int64
 		db.Model(&models.Department{}).Where("tenant_id = ? AND sync_uuid = ? AND deleted = ?", tenantID, in.dept, false).Count(&n)
@@ -459,12 +457,25 @@ func (h *Handler) productoGuardar(w http.ResponseWriter, r *http.Request) {
 		h.afterSave(w, r, v, p, err)
 		return
 	}
-	in, msg := readProduct(r, t.ID)
+	in, msg := readProduct(models.DB(), r.PostForm, t.ID)
 	if msg != "" {
 		v.Error, v.Form = msg, r.PostForm
 		h.renderProducto(w, v, p)
 		return
 	}
+	err := models.DB().Transaction(func(tx *gorm.DB) error {
+		var err error
+		if p, err = saveManual(tx, t.ID, p, in); err != nil {
+			return err
+		}
+		return recount(tx, t.ID)
+	})
+	h.afterSave(w, r, v, p, err)
+}
+
+// saveManual crea (p == nil) o actualiza un producto del gestor con lo ya
+// validado por readProduct. No recuenta departamentos: lo hace quien llama.
+func saveManual(tx *gorm.DB, tenantID uint, p *models.Product, in *productInput) (*models.Product, error) {
 	available := sinTope
 	stockJSON := ""
 	if in.tracked {
@@ -482,25 +493,22 @@ func (h *Handler) productoGuardar(w http.ResponseWriter, r *http.Request) {
 		"search_text": textutil.Fold(strings.Join([]string{in.name, in.sku, in.barcode, in.brand}, " ")),
 		"updated_at":  time.Now().UTC(),
 	}
-	err := models.DB().Transaction(func(tx *gorm.DB) error {
-		if p == nil {
-			uuid := newUUID()
-			p = &models.Product{TenantID: t.ID, SyncUUID: uuid, Slug: productSlug(in.name, uuid), Source: "manual"}
-			if err := tx.Create(p).Error; err != nil {
-				return err
-			}
+	if p == nil {
+		uuid := newUUID()
+		p = &models.Product{TenantID: tenantID, SyncUUID: uuid, Slug: productSlug(in.name, uuid), Source: "manual"}
+		if err := tx.Create(p).Error; err != nil {
+			return nil, err
 		}
-		if err := tx.Model(&models.Product{}).Where("id = ?", p.ID).Updates(vals).Error; err != nil {
-			return err
+	}
+	if err := tx.Model(&models.Product{}).Where("id = ?", p.ID).Updates(vals).Error; err != nil {
+		return nil, err
+	}
+	if in.tracked {
+		if err := ensureStockLocation(tx, tenantID); err != nil {
+			return nil, err
 		}
-		if in.tracked {
-			if err := ensureStockLocation(tx, t.ID); err != nil {
-				return err
-			}
-		}
-		return recount(tx, t.ID)
-	})
-	h.afterSave(w, r, v, p, err)
+	}
+	return p, nil
 }
 
 func (h *Handler) afterSave(w http.ResponseWriter, r *http.Request, v *view, p *models.Product, err error) {

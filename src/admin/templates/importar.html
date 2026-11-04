@@ -1,0 +1,75 @@
+{{define "content"}}
+{{template "subnav" .}}
+{{$csrf := .CSRF}}
+{{with index .Data "hecho"}}
+<div class="card stack narrow-wide">
+  <h2>Importación aplicada</h2>
+  <p class="small muted">{{index $.Data "archivo"}}</p>
+  <div class="stats">
+    <div><b>{{.Altas}}</b><span>altas</span></div>
+    <div><b>{{.Cambios}}</b><span>actualizados</span></div>
+    <div><b>{{.Web}}</b><span>de Nestor POS (marca/descripción)</span></div>
+    <div><b>{{.Iguales}}</b><span>sin cambios</span></div>
+    <div class="{{if .Errores}}bad{{end}}"><b>{{.Errores}}</b><span>con error (no se tocaron)</span></div>
+  </div>
+  {{if .NewDepts}}<p class="small">Departamentos creados: {{range $i, $d := .NewDepts}}{{if $i}}, {{end}}{{$d}}{{end}}</p>{{end}}
+  {{if .NewFams}}<p class="small">Familias creadas: {{range $i, $d := .NewFams}}{{if $i}}, {{end}}{{$d}}{{end}}</p>{{end}}
+  <p><a class="btn small" href="/admin/catalogo">Ver el catálogo</a></p>
+</div>
+{{end}}
+
+{{with index .Data "plan"}}
+<div class="card stack narrow-wide">
+  <h2>Vista previa</h2>
+  <p class="small muted">{{index $.Data "archivo"}} · todavía no se ha cambiado nada.</p>
+  <div class="stats">
+    <div><b>{{.Altas}}</b><span>altas</span></div>
+    <div><b>{{.Cambios}}</b><span>se actualizan</span></div>
+    <div><b>{{.Web}}</b><span>de Nestor POS (marca/descripción)</span></div>
+    <div><b>{{.Iguales}}</b><span>sin cambios</span></div>
+    <div class="{{if .Errores}}bad{{end}}"><b>{{.Errores}}</b><span>con error</span></div>
+  </div>
+  {{if .NewDepts}}<p class="small">Se crearán los departamentos: <b>{{range $i, $d := .NewDepts}}{{if $i}}, {{end}}{{$d}}{{end}}</b></p>{{end}}
+  {{if .NewFams}}<p class="small">Se crearán las familias: <b>{{range $i, $d := .NewFams}}{{if $i}}, {{end}}{{$d}}{{end}}</b></p>{{end}}
+  {{with index $.Data "desconocidas"}}<p class="alert warn small">Estas columnas no se reconocen y se ignoran: {{range $i, $d := .}}{{if $i}}, {{end}}«{{$d}}»{{end}}</p>{{end}}
+  {{if or .Altas .Cambios .Web}}
+  <form method="post" action="/admin/catalogo/importar/aplicar" class="inline">
+    <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="token" value="{{index $.Data "token"}}">
+    <button class="btn primary">Aplicar {{.Altas}} alta(s) y {{.Cambios}} cambio(s){{if .Web}} + {{.Web}} de Nestor POS{{end}}</button>
+    {{if .Errores}}<span class="small muted">Los renglones con error se saltan.</span>{{end}}
+  </form>
+  {{else}}<p class="small">No hay nada que aplicar.</p>{{end}}
+</div>
+{{end}}
+
+{{with index .Data "filas"}}
+<div class="card narrow-wide">
+  <div class="plist">
+  {{range .}}
+    <div class="prow irow">
+      <span class="tag act-{{.Action}}">{{if eq .Action "alta"}}Alta{{else if eq .Action "cambio"}}Cambio{{else if eq .Action "web"}}Nestor POS{{else if eq .Action "igual"}}Sin cambios{{else}}Error{{end}}</span>
+      <span class="pinfo"><b>{{if .Name}}{{.Name}}{{else}}(sin nombre){{end}}</b><small>Renglón {{.Line}}{{with .Code}} · {{.}}{{end}}</small>
+        {{range .Msgs}}<small class="imsg">{{.}}</small>{{end}}</span>
+      {{if .ProductID}}<a class="small" href="/admin/catalogo/{{.ProductID}}">Ver</a>{{end}}
+    </div>
+  {{end}}
+  </div>
+  {{if index $.Data "recorte"}}<p class="small muted">Se muestran los primeros renglones (los errores primero).</p>{{end}}
+</div>
+{{end}}
+
+<div class="card stack narrow-wide">
+  <h2>Importar productos</h2>
+  <p class="small">Sube un archivo <b>.xlsx</b> o <b>.csv</b> (hasta 5 MB y 5,000 productos). Si el <b>SKU</b> o el <b>código de barras</b> ya existe, se actualiza ese producto; si no, se da de alta. Una celda vacía no cambia nada. De los productos de Nestor POS sólo se toman marca y descripción.</p>
+  <form method="post" action="/admin/catalogo/importar" enctype="multipart/form-data" class="inline">
+    <input type="hidden" name="_csrf" value="{{$csrf}}">
+    <input type="file" name="archivo" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required>
+    <button class="btn primary small">Ver vista previa</button>
+  </form>
+  <p class="small">Plantilla: <a href="/admin/catalogo/importar/plantilla.xlsx">Excel</a> · <a href="/admin/catalogo/importar/plantilla.csv">CSV</a>
+   &nbsp;|&nbsp; Tu catálogo actual, para cambiarlo en lote: <a href="/admin/catalogo/importar/catalogo.xlsx">Excel</a> · <a href="/admin/catalogo/importar/catalogo.csv">CSV</a></p>
+  <details><summary class="small">Columnas</summary>
+    <table class="cols small">{{range index .Data "cols"}}<tr><td><b>{{.Header}}</b></td><td>{{.Help}}</td></tr>{{end}}</table>
+  </details>
+</div>
+{{end}}
