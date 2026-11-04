@@ -8,7 +8,7 @@
 {{end}}
 {{if .Error}}<p class="alert err">{{.Error}}</p>{{end}}
 <form method="post" action="/admin/recuperar" class="stack" autocomplete="off">
-  <label>Código de acceso<input name="codigo" value="{{.Form.Get "codigo"}}" placeholder="NSA-XXXX-XXXX" class="code" maxlength="16" required></label>
+  <label>Código de acceso<input name="codigo" value="{{.Form.Get "codigo"}}" placeholder="NSA-XXXX-XXXX" class="code" maxlength="16" required><small>Empieza con NSA. Lo genera Nestor en Tiendas en línea, botón «Código de acceso». No es el código de instalación (NST).</small></label>
   {{if .SinAdmins}}<label>Tu nombre<input name="nombre" value="{{.Form.Get "nombre"}}" maxlength="160" required></label>{{end}}
   <label>Correo<input type="email" name="email" value="{{.Form.Get "email"}}" autocomplete="username" required></label>
   <label>Contraseña nueva<input type="password" name="password" autocomplete="new-password" minlength="10" required><small>Al menos 10 caracteres.</small></label>

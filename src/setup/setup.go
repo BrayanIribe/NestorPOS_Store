@@ -19,6 +19,7 @@ package setup
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
 	"encoding/hex"
@@ -30,6 +31,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -62,8 +64,11 @@ type Wizard struct {
 	// Cookie de un solo uso que recibe el navegador que activó: sólo él puede
 	// crear el superadmin desde el asistente. Si se pierde, la cuenta se crea con
 	// un código de acceso de nfact (/admin/recuperar).
-	setupToken string
-	setupUntil time.Time
+	//
+	// Se guarda en TokenFile (sólo su SHA-256 y su vencimiento) para que un
+	// reinicio entre la activación y la cuenta no deje al instalador sin poder
+	// terminar. Vacío = sólo en memoria.
+	TokenFile string
 }
 
 const setupCookie = "nstore_setup"
@@ -168,10 +173,10 @@ func (wz *Wizard) Activate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	log.Printf("[setup] instancia activada para «%s» (tienda %d) desde %s", st.Name, st.ID, httpx.ClientIP(r))
-	wz.setupToken = randToken()
-	wz.setupUntil = time.Now().Add(2 * time.Hour)
-	http.SetCookie(w, &http.Cookie{Name: setupCookie, Value: wz.setupToken, Path: "/", HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil, Expires: wz.setupUntil})
+	tok, until := randToken(), time.Now().Add(2*time.Hour)
+	wz.saveSetup(tok, until)
+	http.SetCookie(w, &http.Cookie{Name: setupCookie, Value: tok, Path: "/", HttpOnly: true,
+		SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil, Expires: until})
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "store": map[string]any{
 		"name": st.Name, "slug": st.Slug, "public_url": st.PublicURL, "theme": st.Theme}})
 }
@@ -202,8 +207,11 @@ func randToken() string {
 
 func (wz *Wizard) hasSetupCookie(r *http.Request) bool {
 	c, err := r.Cookie(setupCookie)
-	return err == nil && wz.setupToken != "" && time.Now().Before(wz.setupUntil) &&
-		subtle.ConstantTimeCompare([]byte(c.Value), []byte(wz.setupToken)) == 1
+	if err != nil || c.Value == "" {
+		return false
+	}
+	hash, until, ok := wz.loadSetup()
+	return ok && time.Now().Before(until) && subtle.ConstantTimeCompare([]byte(sha(c.Value)), []byte(hash)) == 1
 }
 
 // Account — POST /_setup/cuenta {nombre, email, password, password2}: crea el
@@ -269,8 +277,46 @@ func (wz *Wizard) Account(w http.ResponseWriter, r *http.Request) {
 	if err := admin.OpenSession(w, r, u); err != nil {
 		log.Printf("[setup] cuenta creada pero no se abrió la sesión: %v", err)
 	}
-	wz.setupToken = "" // un solo uso
+	wz.clearSetup() // un solo uso
 	http.SetCookie(w, &http.Cookie{Name: setupCookie, Value: "", Path: "/", MaxAge: -1})
 	log.Printf("[setup] superadmin %s creado desde el asistente (%s)", email, httpx.ClientIP(r))
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "redirect": "/admin?aviso=bienvenida"})
+}
+
+func sha(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:])
+}
+
+// Estado del permiso del asistente: «<sha256> <vencimiento RFC3339>».
+var memSetup string
+
+func (wz *Wizard) saveSetup(tok string, until time.Time) {
+	line := sha(tok) + " " + until.UTC().Format(time.RFC3339)
+	memSetup = line
+	if wz.TokenFile != "" {
+		_ = os.WriteFile(wz.TokenFile, []byte(line), 0o600)
+	}
+}
+
+func (wz *Wizard) loadSetup() (hash string, until time.Time, ok bool) {
+	line := memSetup
+	if wz.TokenFile != "" {
+		if b, err := os.ReadFile(wz.TokenFile); err == nil {
+			line = strings.TrimSpace(string(b))
+		}
+	}
+	parts := strings.Fields(line)
+	if len(parts) != 2 {
+		return "", time.Time{}, false
+	}
+	t, err := time.Parse(time.RFC3339, parts[1])
+	return parts[0], t, err == nil
+}
+
+func (wz *Wizard) clearSetup() {
+	memSetup = ""
+	if wz.TokenFile != "" {
+		_ = os.Remove(wz.TokenFile)
+	}
 }

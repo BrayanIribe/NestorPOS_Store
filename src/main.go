@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -126,6 +127,7 @@ func main() {
 		Static: staticFS, Admin: gestor, Build: build, Status: inst.status})
 	wz := &setup.Wizard{DefaultNfact: cfg.NfactURL, Activated: inst.activated, Progress: inst.progress,
 		EnsureTenant: inst.ensureTenant, NeedsAdmin: inst.needsAdmin,
+		TokenFile:   filepath.Join(filepath.Dir(cfg.InstanceFile), "permiso-asistente"),
 		OnActivated: func(id *nfact.Identity) error { return inst.adopt(id) }}
 	handler := setupGate(inst, wz, shop)
 

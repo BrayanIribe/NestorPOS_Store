@@ -249,6 +249,17 @@ func (h *Handler) recoverPost(w http.ResponseWriter, r *http.Request) {
 		fail(ErrTooMany.Error())
 		return
 	}
+	// Confusión frecuente: aquí va el código de ACCESO (NSA-…), no el de
+	// instalación (NST-…). Se avisa sin ir a nfact.
+	codigo := strings.ToUpper(strings.TrimSpace(r.PostFormValue("codigo")))
+	if strings.HasPrefix(codigo, "NST") {
+		fail("Ese es el código de instalación (NST-…), que ya se usó al conectar la tienda. Aquí va el código de ACCESO (NSA-…): pídelo en el panel de Nestor, en Tiendas en línea, botón «Código de acceso».")
+		return
+	}
+	if !strings.HasPrefix(codigo, "NSA") {
+		fail("El código de acceso tiene la forma NSA-XXXX-XXXX.")
+		return
+	}
 	email := models.NormalizeEmail(r.PostFormValue("email"))
 	name := strings.TrimSpace(r.PostFormValue("nombre"))
 	pass, pass2 := r.PostFormValue("password"), r.PostFormValue("password2")
