@@ -28,7 +28,7 @@
 </div>
 {{end}}
 
-<form method="post" action="/admin/apariencia/carrusel" enctype="multipart/form-data" class="card stack ratio-{{index .Data "alto"}}" data-slide-form>
+<form method="post" action="/admin/apariencia/carrusel" enctype="multipart/form-data" class="card stack ratio-{{index .Data "alto"}}" data-slide-form data-ratio="{{index .Data "ratio"}}"{{if $ed}} data-orig-src="{{or $ed.OrigURL $ed.URL}}" data-crop="{{$ed.Crop}}" data-mob-src="{{$ed.MobileURL}}"{{end}}>
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">
   {{if $ed}}<input type="hidden" name="i" value="{{$ed.I}}">{{end}}
   <h2>{{if $ed}}Editar diapositiva{{else}}Agregar diapositiva{{end}}</h2>
@@ -37,10 +37,12 @@
       <div class="hstyles">
       {{range index .Data "tipos"}}<label class="hstyle"><input type="radio" name="tipo" value="{{.Key}}" {{if eq .Key ($f.Get "tipo")}}checked{{end}}><b>{{.Label}}</b><small>{{if eq .Key "image"}}Foto o banner diseñado.{{else if eq .Key "video"}}MP4 o WebM, hasta 40 MB. Sin sonido y en ciclo.{{else}}Título y botón sobre el color de tu marca.{{end}}</small></label>{{end}}
       </div>
-      <label data-only="image video">Imagen{{if $ed}} (vacío = conservar){{end}}<input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" data-pv-src="d"><small>En video, es la portada mientras carga. Ideal {{index .Data "medida"}} px.</small></label>
+      <label data-only="image video">Imagen{{if $ed}} (vacío = conservar){{end}}<input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" data-pv-src="d"><small>Al elegirla se abre el editor para acomodarla en el cuadro. En video, es la portada mientras carga.</small></label>
+      <input type="file" name="imagen_original" hidden data-orig-input><input type="hidden" name="recorte" data-crop-input><input type="hidden" name="recorte_conservar" data-crop-keep>
+      <p class="inline" data-only="image video"><button type="button" class="btn small" data-open-editor="d"{{if not $ed}} hidden{{end}}>Ajustar imagen</button><button type="button" class="btn small" data-open-editor="m"{{if not (and $ed $ed.MobileURL)}} hidden{{end}}>Ajustar imagen de celular</button></p>
       <label data-only="image">Imagen para celular (opcional)<input type="file" name="imagen_movil" accept="image/jpeg,image/png,image/webp" data-pv-src="m"><small>Mismo cuadro, con letras más grandes para pantalla chica.{{if and $ed $ed.MobileURL}} <label class="check"><input type="checkbox" name="quitar_movil" value="1"> Quitar la actual</label>{{end}}</small></label>
       <label data-only="video">Video{{if and $ed $ed.VideoURL}} (vacío = conservar el actual){{end}}<input type="file" name="video" accept="video/mp4,video/webm" data-pv-video></label>
-      <fieldset class="fitbox" data-only="image video"><legend class="small">Cómo se acomoda en el cuadro</legend>
+      <fieldset class="fitbox" data-only="video"><legend class="small">Cómo se acomoda en el cuadro</legend>
         <label class="check"><input type="radio" name="ajuste" value="" {{if ne ($f.Get "ajuste") "contain"}}checked{{end}}> Recortar para llenar el cuadro</label>
         <label class="check"><input type="radio" name="ajuste" value="contain" {{if eq ($f.Get "ajuste") "contain"}}checked{{end}}> Mostrar completa, con relleno</label>
         <div class="row2">
@@ -65,6 +67,22 @@
       <small class="muted">Vista previa · celular</small>
       <div class="phone"><div class="pvm pvm--lg" data-pv="m">{{if $ed}}{{template "pv" (dict "B" $ed.Image "M" true)}}{{else}}<span class="pv"><span class="pv__ph">Elige una imagen</span></span>{{end}}</div></div>
       <small class="muted">Lo que queda fuera del cuadro no se ve. Si tu banner trae texto en las orillas, usa «Mostrar completa».</small>
+    </div>
+  </div>
+
+  <div class="imged" hidden data-editor role="dialog" aria-modal="true" aria-labelledby="imged-title">
+    <div class="imged__box">
+      <div class="imged__head"><b id="imged-title">Acomoda la imagen en el cuadro</b><small class="muted" data-ed-hint>Arrastra para moverla; usa el zoom para acercarla o alejarla.</small></div>
+      <div class="imged__frame" data-ed-frame><img alt="" draggable="false" data-ed-img><span class="imged__safe" aria-hidden="true"></span></div>
+      <div class="imged__tools">
+        <label class="imged__zoom">Zoom<input type="range" min="0" max="1000" value="0" data-ed-zoom></label>
+        <button type="button" class="btn small" data-ed-fit="cover">Llenar el cuadro</button>
+        <button type="button" class="btn small" data-ed-fit="contain">Completa</button>
+        <button type="button" class="btn small" data-ed-center>Centrar</button>
+        <label class="imged__bg">Relleno<input type="color" value="#ffffff" data-ed-bg></label>
+      </div>
+      <p class="small muted">La línea punteada marca la zona segura: abajo a la izquierda va el título si lo escribes.</p>
+      <div class="imged__foot"><button type="button" class="btn small" data-ed-cancel>Cancelar</button><button type="button" class="btn primary" data-ed-apply>Aplicar</button></div>
     </div>
   </div>
 </form>

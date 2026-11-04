@@ -67,15 +67,19 @@ type Image struct {
 	VideoURL  string `json:"video_url,omitempty"`
 	// Ajuste en el cuadro del carrusel: Fit "" (recortar para llenar) | "contain"
 	// (mostrar completa con relleno Bg); Focus: center | top | bottom | left | right.
-	Fit   string `json:"fit,omitempty"`
-	Focus string `json:"focus,omitempty"`
-	Bg    string `json:"bg,omitempty"`
-	URL       string `json:"url"`
-	Link      string `json:"link"`
-	Alt       string `json:"alt"`
-	Title     string `json:"title"`
-	Subtitle  string `json:"subtitle"`
-	CTA       string `json:"cta"`
+	// Editor de imagen del gestor: la original (para volver a ajustar sin perder
+	// calidad) y su posición en el cuadro («x,y,w,bg» relativos al cuadro).
+	OrigURL  string `json:"orig_url,omitempty"`
+	Crop     string `json:"crop,omitempty"`
+	Fit      string `json:"fit,omitempty"`
+	Focus    string `json:"focus,omitempty"`
+	Bg       string `json:"bg,omitempty"`
+	URL      string `json:"url"`
+	Link     string `json:"link"`
+	Alt      string `json:"alt"`
+	Title    string `json:"title"`
+	Subtitle string `json:"subtitle"`
+	CTA      string `json:"cta"`
 }
 
 // Banners: Hero = carrusel principal; Side = banners laterales del héroe dividido

@@ -7,6 +7,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -27,6 +28,9 @@ const (
 	maxSlides     = 8
 	maxVideoBytes = 40 << 20
 )
+
+// reCrop — «x,y,w,#rrggbb»: posición y ancho relativos al cuadro, y el relleno.
+var reCrop = regexp.MustCompile(`^-?[0-9.]{1,12},-?[0-9.]{1,12},[0-9.]{1,12},#[0-9a-fA-F]{6}$`)
 
 var slideFocus = []struct{ Key, Label string }{{"", "Centro"}, {"top", "Arriba"}, {"bottom", "Abajo"}, {"left", "Izquierda"}, {"right", "Derecha"}}
 
@@ -195,8 +199,11 @@ func (h *Handler) saveSlideImage(t *models.Tenant, r *http.Request, field string
 		return "", "La imagen pesa más de 12 MB."
 	}
 	maxW := 2400
-	if field == "imagen_movil" {
+	switch field {
+	case "imagen_movil":
 		maxW = 1200
+	case "imagen_original":
+		maxW = 3200
 	}
 	rel, wd, ht, err := h.Media.SaveAsset(t.UUID, "banner", data, maxW)
 	if err != nil {
@@ -342,6 +349,21 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 		}
 		if img != "" {
 			b.URL = img
+			// Con el editor, la imagen ya viene recortada al cuadro exacto: se guarda
+			// también la original y su posición para volver a ajustarla.
+			orig, msg := h.saveSlideImage(t, r, "imagen_original")
+			if msg != "" {
+				fail(msg)
+				return
+			}
+			crop := strings.TrimSpace(f.Get("recorte"))
+			if orig != "" && reCrop.MatchString(crop) {
+				b.OrigURL, b.Crop, b.Fit, b.Focus, b.Bg = orig, crop, "", "", ""
+			} else if f.Get("recorte_conservar") == "1" && reCrop.MatchString(crop) && b.OrigURL != "" {
+				b.Crop, b.Fit, b.Focus, b.Bg = crop, "", "", "" // re-ajuste de la misma original
+			} else {
+				b.OrigURL, b.Crop = "", ""
+			}
 		}
 		mob, msg := h.saveSlideImage(t, r, "imagen_movil")
 		if msg != "" {

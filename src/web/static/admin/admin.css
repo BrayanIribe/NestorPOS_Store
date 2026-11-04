@@ -231,3 +231,19 @@ ul.timeline{list-style:none;padding:0;margin:0}ul.timeline li{padding:6px 0;bord
 .grip:hover{opacity:1;background-color:#f1f3f8}
 .srow.is-dragging{position:relative;z-index:5;box-shadow:0 12px 28px -12px rgba(30,40,70,.35);cursor:grabbing}
 .is-saving{opacity:.6;pointer-events:none}
+/* Editor de imagen del carrusel (modal) */
+body.modal-open{overflow:hidden}
+.imged{position:fixed;inset:0;z-index:50;background:rgba(15,20,35,.6);display:grid;place-items:center;padding:16px}
+.imged__box{width:min(980px,100%);max-height:100%;overflow:auto;background:#fff;border-radius:18px;padding:18px;display:grid;gap:12px;box-shadow:0 30px 80px -30px rgba(0,0,0,.5)}
+.imged__head{display:flex;flex-direction:column;gap:2px}
+.imged__frame{position:relative;width:100%;aspect-ratio:var(--ratio,16/6);overflow:hidden;border-radius:10px;cursor:grab;touch-action:none;user-select:none;
+  background:#fff;outline:1px solid #d6dae3}
+.imged__frame:active{cursor:grabbing}
+.imged__frame img{position:absolute;max-width:none;pointer-events:none}
+.imged__safe{position:absolute;left:4%;right:40%;bottom:6%;height:30%;border:1.5px dashed rgba(255,255,255,.9);outline:1.5px dashed rgba(0,0,0,.35);border-radius:6px;pointer-events:none}
+.imged__tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.imged__zoom{flex:1 1 220px;flex-direction:row!important;align-items:center;gap:10px!important}
+.imged__zoom input{flex:1}
+.imged__bg{flex-direction:row!important;align-items:center;gap:8px!important}
+.imged__bg input{width:44px;height:34px;padding:2px}
+.imged__foot{display:flex;justify-content:flex-end;gap:8px}
