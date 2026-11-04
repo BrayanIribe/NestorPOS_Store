@@ -134,7 +134,9 @@ func cacheFor(d time.Duration, h http.Handler) http.Handler {
 func securityHeaders(next http.Handler) http.Handler {
 	csp := strings.Join([]string{
 		"default-src 'self'",
-		"img-src 'self' data: https:",
+		// blob: = vista previa local de lo que el comercio va a subir (carrusel del gestor).
+		"img-src 'self' data: https: blob:",
+		"media-src 'self' blob:",
 		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
 		"font-src 'self' https://fonts.gstatic.com",
 		"script-src 'self'",

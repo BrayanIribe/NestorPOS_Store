@@ -5,7 +5,7 @@
 {{/* Una diapositiva del carrusel: imagen (con versión de celular), video o texto.
    Con liga es <a>; sin liga, <div> (no lleva a ningún lado). */}}
 {{define "slide"}}{{$b := .B}}
-{{if $b.Link}}<a class="slide slide--{{if $b.Kind}}{{$b.Kind}}{{else}}image{{end}}" href="{{safeURL $b.Link}}">{{else}}<div class="slide slide--{{if $b.Kind}}{{$b.Kind}}{{else}}image{{end}}">{{end}}
+{{if $b.Link}}<a class="slide slide--{{if $b.Kind}}{{$b.Kind}}{{else}}image{{end}}{{if eq $b.Fit "contain"}} fit-contain{{end}}{{with $b.Focus}} focus-{{.}}{{end}}"{{if and (eq $b.Fit "contain") $b.Bg}} style="background:{{$b.Bg}}"{{end}} href="{{safeURL $b.Link}}">{{else}}<div class="slide slide--{{if $b.Kind}}{{$b.Kind}}{{else}}image{{end}}{{if eq $b.Fit "contain"}} fit-contain{{end}}{{with $b.Focus}} focus-{{.}}{{end}}"{{if and (eq $b.Fit "contain") $b.Bg}} style="background:{{$b.Bg}}"{{end}}>{{end}}
 {{if eq $b.Kind "text"}}<div class="slide__text">{{with $b.Title}}<h2>{{.}}</h2>{{end}}{{with $b.Subtitle}}<p>{{.}}</p>{{end}}{{with $b.CTA}}<span class="btn btn--accent">{{.}} {{icon "arrow-right"}}</span>{{end}}</div><span class="slide__art" aria-hidden="true">{{icon "bag"}}</span>
 {{else}}{{if eq $b.Kind "video"}}<video autoplay muted loop playsinline preload="{{if eq .I 0}}auto{{else}}metadata{{end}}"{{with $b.URL}} poster="{{.}}"{{end}} aria-label="{{$b.Alt}}"><source src="{{$b.VideoURL}}" type="{{if hasSuffix $b.VideoURL ".webm"}}video/webm{{else}}video/mp4{{end}}"></video>
 {{else}}<picture>{{with $b.MobileURL}}<source media="(max-width: 699px)" srcset="{{.}}">{{end}}<img src="{{$b.URL}}" alt="{{$b.Alt}}"{{if .I}} loading="lazy"{{end}}></picture>{{end}}

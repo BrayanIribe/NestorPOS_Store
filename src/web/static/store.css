@@ -506,9 +506,18 @@ a.opt{color:inherit;text-decoration:none}a.opt:hover span{color:var(--c-primary)
 .rv textarea,.rv input[name=nombre]{width:100%;border:1px solid var(--c-border,#d9dce5);border-radius:10px;padding:8px 10px;font:inherit}
 .rv .btn{justify-self:start}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-/* Carrusel: video y foto de celular ocupan la diapositiva igual que una imagen. */
-.slide picture{display:block;width:100%;height:100%}
-.slide video{display:block;width:100%;height:100%;object-fit:cover;background:#000}
+/* Carrusel: la foto (o el video) va FUERA del flujo, encima del cuadro: así el
+   cuadro lo define sólo aspect-ratio y una foto alta no lo estira. */
+.slide{overflow:hidden}
+.slide>picture,.slide>video{position:absolute;inset:0;display:block;width:100%;height:100%}
+.slide>picture>img{width:100%;height:100%;object-fit:cover;object-position:center}
+.slide>video{object-fit:cover;background:#000}
+.slide.fit-contain>picture>img,.slide.fit-contain>video{object-fit:contain;background:transparent}
+.slide.focus-top>picture>img,.slide.focus-top>video{object-position:center top}
+.slide.focus-bottom>picture>img,.slide.focus-bottom>video{object-position:center bottom}
+.slide.focus-left>picture>img,.slide.focus-left>video{object-position:left center}
+.slide.focus-right>picture>img,.slide.focus-right>video{object-position:right center}
+.slide__cap{z-index:1}
 .slide--text h2{font-size:28px;color:inherit}
 @media (min-width:1024px){.slide--text h2{font-size:42px}}
 @media (prefers-reduced-motion:reduce){.slide video{animation:none}}

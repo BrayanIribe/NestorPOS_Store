@@ -14,6 +14,7 @@ import (
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/storecfg"
+	"nestorpos_store/src/theme"
 )
 
 // Carrusel de la portada (Apariencia › Carrusel). Cada diapositiva es una imagen
@@ -26,6 +27,8 @@ const (
 	maxSlides     = 8
 	maxVideoBytes = 40 << 20
 )
+
+var slideFocus = []struct{ Key, Label string }{{"", "Centro"}, {"top", "Arriba"}, {"bottom", "Abajo"}, {"left", "Izquierda"}, {"right", "Derecha"}}
 
 var slideKinds = []struct{ Key, Label string }{{"image", "Imagen"}, {"video", "Video"}, {"text", "Banner de texto"}}
 
@@ -95,6 +98,12 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 	}
 	hero := h.heroSection(cfg)
 	v.Data["slides"], v.Data["tipos"], v.Data["max"] = rows, slideKinds, maxSlides
+	v.Data["focos"] = slideFocus
+	// Proporción real del cuadro según el alto elegido (store.css: .hero--sm/md/lg .slide).
+	alto := setting(hero, "height", "md")
+	v.Data["ratio"] = map[string]string{"sm": "16 / 5", "md": "16 / 6", "lg": "16 / 7"}[alto]
+	v.Data["alto"] = alto // clase ratio-<alto> (html/template no deja pasar el valor en style)
+	v.Data["medida"] = map[string]string{"sm": "2400 × 750", "md": "2400 × 900", "lg": "2400 × 1050"}[alto]
 	if len(v.Form) == 0 {
 		v.Form.Set("autoplay", setting(hero, "autoplay", "6"))
 		v.Form.Set("alto", setting(hero, "height", "md"))
@@ -106,7 +115,8 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 			b := cfg.Banners.Hero[i]
 			v.Data["editando"] = slideRow{Image: b, I: i, KindName: kindOf(b)}
 			if v.Form.Get("tipo") == "" {
-				for k, val := range map[string]string{"tipo": kindOf(b), "titulo": b.Title, "subtitulo": b.Subtitle, "boton": b.CTA, "liga": b.Link, "alt": b.Alt} {
+				for k, val := range map[string]string{"tipo": kindOf(b), "titulo": b.Title, "subtitulo": b.Subtitle, "boton": b.CTA, "liga": b.Link, "alt": b.Alt,
+					"ajuste": b.Fit, "enfoque": b.Focus, "relleno": b.Bg} {
 					v.Form.Set(k, val)
 				}
 			}
@@ -114,6 +124,9 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 	}
 	if v.Form.Get("tipo") == "" {
 		v.Form.Set("tipo", "image")
+	}
+	if v.Form.Get("relleno") == "" {
+		v.Form.Set("relleno", "#ffffff")
 	}
 	render(w, tCarrusel, v)
 }
@@ -277,6 +290,24 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		b.Link = link
+		b.Fit, b.Focus, b.Bg = f.Get("ajuste"), f.Get("enfoque"), strings.ToLower(strings.TrimSpace(f.Get("relleno")))
+		if b.Fit != "" && b.Fit != "contain" {
+			fail("Ajuste inválido.")
+			return
+		}
+		okFocus := false
+		for _, x := range slideFocus {
+			okFocus = okFocus || x.Key == b.Focus
+		}
+		if !okFocus {
+			fail("Enfoque inválido.")
+			return
+		}
+		if b.Fit != "contain" {
+			b.Bg = ""
+		} else if !theme.ValidColor(b.Bg) {
+			b.Bg = "#ffffff"
+		}
 		// Archivos: los que no se suben se conservan (al editar).
 		img, msg := h.saveSlideImage(t, r, "imagen")
 		if msg != "" {

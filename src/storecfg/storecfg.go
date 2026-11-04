@@ -65,6 +65,11 @@ type Image struct {
 	Kind      string `json:"kind,omitempty"`
 	MobileURL string `json:"mobile_url,omitempty"` // imagen para celular (opcional)
 	VideoURL  string `json:"video_url,omitempty"`
+	// Ajuste en el cuadro del carrusel: Fit "" (recortar para llenar) | "contain"
+	// (mostrar completa con relleno Bg); Focus: center | top | bottom | left | right.
+	Fit   string `json:"fit,omitempty"`
+	Focus string `json:"focus,omitempty"`
+	Bg    string `json:"bg,omitempty"`
 	URL       string `json:"url"`
 	Link      string `json:"link"`
 	Alt       string `json:"alt"`

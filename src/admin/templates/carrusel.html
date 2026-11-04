@@ -1,16 +1,23 @@
+{{define "pv"}}{{/* Vista previa de una diapositiva con su ajuste real. .B = diapositiva, .M = usar la versión de celular */}}{{$b := .B}}
+<span class="pv{{if eq $b.Fit "contain"}} fit-contain{{end}}{{with $b.Focus}} focus-{{.}}{{end}}"{{if and (eq $b.Fit "contain") $b.Bg}} style="background:{{$b.Bg}}"{{end}}>
+{{if eq $b.Kind "text"}}<span class="pv__text">{{$b.Title}}</span>
+{{else}}{{$src := $b.URL}}{{if and .M $b.MobileURL}}{{$src = $b.MobileURL}}{{end}}{{if $src}}<img src="{{$src}}" alt="">{{else}}<span class="pv__ph">Video</span>{{end}}{{end}}
+{{if and (ne $b.Kind "text") (or $b.Title $b.CTA)}}<span class="pv__cap">{{$b.Title}}{{with $b.CTA}}<em>{{.}}</em>{{end}}</span>{{end}}
+</span>{{end}}
+
 {{define "content"}}
 {{template "subnav-apariencia" .}}
-{{$f := .Form}}{{$csrf := .CSRF}}{{$ed := index .Data "editando"}}
-<p class="small muted">Las diapositivas del banner principal de tu portada. Pueden ser imágenes, videos cortos o banners de texto; hasta {{index .Data "max"}}.</p>
+{{$f := .Form}}{{$csrf := .CSRF}}{{$ed := index .Data "editando"}}{{$ratio := index .Data "ratio"}}
+<p class="small muted">El banner principal de tu portada: imágenes, videos cortos o banners de texto; hasta {{index .Data "max"}}. Cada cuadro mide <b>{{$ratio}}</b> (medida ideal {{index .Data "medida"}} px) y así se ve en computadora y en celular.</p>
 {{$ss := index .Data "slides"}}
 {{if not $ss}}<div class="card empty"><p>Tu carrusel está vacío: la portada muestra un banner con el nombre de tu tienda.</p></div>{{else}}
-<div class="plist">
+<div class="plist ratio-{{index .Data "alto"}}">
 {{range $ss}}
   <div class="prow srow">
-    <span class="sthumb">{{if eq .Kind "video"}}{{if .URL}}<img src="{{.URL}}" alt="">{{else}}<span class="sthumb__ph">Video</span>{{end}}{{else if eq .Kind "text"}}<span class="sthumb__ph sthumb__ph--text">Aa</span>{{else}}<img src="{{.URL}}" alt="">{{end}}</span>
-    <span class="pinfo"><b>{{if .Title}}{{.Title}}{{else}}(sin título){{end}}</b><small>{{.KindName}}{{with .Link}} · lleva a {{.}}{{end}}{{if .MobileURL}} · con versión para celular{{end}}</small></span>
-    <span class="inline">
-      <form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}"><button class="btn small" name="accion" value="subir" title="Subir">Subir</button><button class="btn small" name="accion" value="bajar" title="Bajar">Bajar</button></form>
+    <span class="pvpair"><span class="pvd">{{template "pv" (dict "B" .Image "M" false)}}</span><span class="pvm">{{template "pv" (dict "B" .Image "M" true)}}</span></span>
+    <span class="pinfo"><b>{{if .Title}}{{.Title}}{{else}}(sin título){{end}}</b><small>{{.KindName}}{{if eq .Fit "contain"}} · completa con relleno{{else if ne .Kind "text"}} · recortada al cuadro{{end}}{{with .Link}} · lleva a {{.}}{{end}}{{if .MobileURL}} · con versión para celular{{end}}</small></span>
+    <span class="sacts">
+      <form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}"><button class="btn small" name="accion" value="subir">Subir</button><button class="btn small" name="accion" value="bajar">Bajar</button></form>
       <a class="btn small" href="/admin/apariencia/carrusel?editar={{.I}}">Editar</a>
       <form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}"><button class="btn small danger" name="accion" value="quitar">Quitar</button></form>
     </span>
@@ -19,36 +26,54 @@
 </div>
 {{end}}
 
-<form method="post" action="/admin/apariencia/carrusel" enctype="multipart/form-data" class="card stack narrow-wide">
+<form method="post" action="/admin/apariencia/carrusel" enctype="multipart/form-data" class="card stack ratio-{{index .Data "alto"}}" data-slide-form>
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">
   {{if $ed}}<input type="hidden" name="i" value="{{$ed.I}}">{{end}}
   <h2>{{if $ed}}Editar diapositiva{{else}}Agregar diapositiva{{end}}</h2>
-  <div class="hstyles">
-  {{range index .Data "tipos"}}<label class="hstyle"><input type="radio" name="tipo" value="{{.Key}}" {{if eq .Key ($f.Get "tipo")}}checked{{end}}><b>{{.Label}}</b><small>{{if eq .Key "image"}}Foto o banner diseñado. Ideal 2400 × 900 px.{{else if eq .Key "video"}}MP4 o WebM, hasta 40 MB. Se reproduce sin sonido y en ciclo.{{else}}Título y botón sobre el color de tu marca.{{end}}</small></label>{{end}}
+  <div class="slide-editor">
+    <div class="stack">
+      <div class="hstyles">
+      {{range index .Data "tipos"}}<label class="hstyle"><input type="radio" name="tipo" value="{{.Key}}" {{if eq .Key ($f.Get "tipo")}}checked{{end}}><b>{{.Label}}</b><small>{{if eq .Key "image"}}Foto o banner diseñado.{{else if eq .Key "video"}}MP4 o WebM, hasta 40 MB. Sin sonido y en ciclo.{{else}}Título y botón sobre el color de tu marca.{{end}}</small></label>{{end}}
+      </div>
+      <label data-only="image video">Imagen{{if $ed}} (vacío = conservar){{end}}<input type="file" name="imagen" accept="image/jpeg,image/png,image/webp" data-pv-src="d"><small>En video, es la portada mientras carga. Ideal {{index .Data "medida"}} px.</small></label>
+      <label data-only="image">Imagen para celular (opcional)<input type="file" name="imagen_movil" accept="image/jpeg,image/png,image/webp" data-pv-src="m"><small>Mismo cuadro, con letras más grandes para pantalla chica.{{if and $ed $ed.MobileURL}} <label class="check"><input type="checkbox" name="quitar_movil" value="1"> Quitar la actual</label>{{end}}</small></label>
+      <label data-only="video">Video{{if and $ed $ed.VideoURL}} (vacío = conservar el actual){{end}}<input type="file" name="video" accept="video/mp4,video/webm" data-pv-video></label>
+      <fieldset class="fitbox" data-only="image video"><legend class="small">Cómo se acomoda en el cuadro</legend>
+        <label class="check"><input type="radio" name="ajuste" value="" {{if ne ($f.Get "ajuste") "contain"}}checked{{end}}> Recortar para llenar el cuadro</label>
+        <label class="check"><input type="radio" name="ajuste" value="contain" {{if eq ($f.Get "ajuste") "contain"}}checked{{end}}> Mostrar completa, con relleno</label>
+        <div class="row2">
+          <label>Enfoque del recorte<select name="enfoque">{{$fo := $f.Get "enfoque"}}{{range index .Data "focos"}}<option value="{{.Key}}" {{if eq .Key $fo}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+          <label>Color de relleno<span class="colorpick"><input type="color" name="relleno" value="{{$f.Get "relleno"}}"></span></label>
+        </div>
+      </fieldset>
+      <div class="row2">
+        <label>Título<input name="titulo" value="{{$f.Get "titulo"}}" maxlength="90" data-pv-title></label>
+        <label>Subtítulo<input name="subtitulo" value="{{$f.Get "subtitulo"}}" maxlength="160"></label>
+      </div>
+      <div class="row2">
+        <label>Texto del botón<input name="boton" value="{{$f.Get "boton"}}" maxlength="30" placeholder="Ej. Ver ofertas" data-pv-cta></label>
+        <label>Liga al pulsar<input name="liga" value="{{$f.Get "liga"}}" placeholder="/ofertas, /d/confiteria o https://…"></label>
+      </div>
+      <label>Descripción para lectores de pantalla<input name="alt" value="{{$f.Get "alt"}}" maxlength="160" placeholder="Qué se ve en la imagen"></label>
+      <div class="inline"><button class="btn primary">{{if $ed}}Guardar cambios{{else}}Agregar al carrusel{{end}}</button>{{if $ed}}<a class="btn small" href="/admin/apariencia/carrusel">Cancelar</a>{{end}}</div>
+    </div>
+    <div class="slide-preview">
+      <small class="muted">Vista previa · computadora</small>
+      <div class="pvd pvd--lg" data-pv="d">{{if $ed}}{{template "pv" (dict "B" $ed.Image "M" false)}}{{else}}<span class="pv"><span class="pv__ph">Elige una imagen</span></span>{{end}}</div>
+      <small class="muted">Vista previa · celular</small>
+      <div class="phone"><div class="pvm pvm--lg" data-pv="m">{{if $ed}}{{template "pv" (dict "B" $ed.Image "M" true)}}{{else}}<span class="pv"><span class="pv__ph">Elige una imagen</span></span>{{end}}</div></div>
+      <small class="muted">Lo que queda fuera del cuadro no se ve. Si tu banner trae texto en las orillas, usa «Mostrar completa».</small>
+    </div>
   </div>
-  <div class="row2">
-    <label>Imagen{{if $ed}} (déjalo vacío para conservarla){{end}}<input type="file" name="imagen" accept="image/jpeg,image/png,image/webp"><small>Para video, es la portada que se ve mientras carga.</small></label>
-    <label>Imagen para celular (opcional)<input type="file" name="imagen_movil" accept="image/jpeg,image/png,image/webp"><small>Vertical o cuadrada, 1200 px de ancho.{{if and $ed $ed.MobileURL}} <label class="check"><input type="checkbox" name="quitar_movil" value="1"> Quitar la actual</label>{{end}}</small></label>
-  </div>
-  <label>Video (MP4 o WebM){{if and $ed $ed.VideoURL}} — ya tiene uno; súbelo sólo para reemplazarlo{{end}}<input type="file" name="video" accept="video/mp4,video/webm"></label>
-  <div class="row2">
-    <label>Título (opcional en imagen y video)<input name="titulo" value="{{$f.Get "titulo"}}" maxlength="90"></label>
-    <label>Subtítulo<input name="subtitulo" value="{{$f.Get "subtitulo"}}" maxlength="160"></label>
-  </div>
-  <div class="row2">
-    <label>Texto del botón<input name="boton" value="{{$f.Get "boton"}}" maxlength="30" placeholder="Ej. Ver ofertas"></label>
-    <label>Liga al pulsar<input name="liga" value="{{$f.Get "liga"}}" placeholder="/ofertas, /d/confiteria o https://…"></label>
-  </div>
-  <label>Descripción para lectores de pantalla<input name="alt" value="{{$f.Get "alt"}}" maxlength="160" placeholder="Qué se ve en la imagen"></label>
-  <div class="inline"><button class="btn primary">{{if $ed}}Guardar cambios{{else}}Agregar al carrusel{{end}}</button>{{if $ed}}<a class="btn small" href="/admin/apariencia/carrusel">Cancelar</a>{{end}}</div>
 </form>
+<script src="/static/admin/carrusel.js" defer></script>
 
 <form method="post" action="/admin/apariencia/carrusel" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="ajustes">
   <h2>Ajustes del carrusel</h2>
   <div class="row2">
     <label>Cambiar cada (segundos)<input name="autoplay" value="{{$f.Get "autoplay"}}" inputmode="numeric"><small>0 = no cambia solo.</small></label>
-    <label>Alto<select name="alto">{{$a := $f.Get "alto"}}<option value="sm" {{if eq $a "sm"}}selected{{end}}>Bajo</option><option value="md" {{if eq $a "md"}}selected{{end}}>Medio</option><option value="lg" {{if eq $a "lg"}}selected{{end}}>Alto</option></select></label>
+    <label>Alto<select name="alto">{{$a := $f.Get "alto"}}<option value="sm" {{if eq $a "sm"}}selected{{end}}>Bajo (16:5)</option><option value="md" {{if eq $a "md"}}selected{{end}}>Medio (16:6)</option><option value="lg" {{if eq $a "lg"}}selected{{end}}>Alto (16:7)</option></select></label>
   </div>
   <label>Ancho<select name="ancho">{{$w := $f.Get "ancho"}}<option value="full" {{if eq $w "full"}}selected{{end}}>De orilla a orilla</option><option value="boxed" {{if eq $w "boxed"}}selected{{end}}>En caja, con márgenes</option></select></label>
   <button class="btn primary">Guardar ajustes</button>

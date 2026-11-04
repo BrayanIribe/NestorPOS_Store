@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"log"
 	"net/http"
@@ -29,6 +30,13 @@ var funcs = template.FuncMap{
 	"roleLabel": RoleLabel,
 	"can":       Can,
 	"add":       func(a, b int) int { return a + b },
+	"dict": func(kv ...any) map[string]any {
+		m := map[string]any{}
+		for i := 0; i+1 < len(kv); i += 2 {
+			m[fmt.Sprint(kv[i])] = kv[i+1]
+		}
+		return m
+	},
 	"hasPrefix": strings.HasPrefix,
 	"fecha": func(t *time.Time) string {
 		if t == nil {
