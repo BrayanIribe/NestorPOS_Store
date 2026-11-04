@@ -67,6 +67,7 @@ var (
 	tPedidos       = page("pedidos")
 	tResenas       = page("resenas", "catalogo")
 	tApariencia    = page("apariencia")
+	tCarrusel      = page("carrusel", "apariencia")
 	tPedido        = page("pedido")
 )
 
@@ -188,6 +189,8 @@ func (h *Handler) Routes(r *mux.Router) {
 
 	a.HandleFunc("/apariencia", h.need(SecApariencia, h.apariencia)).Methods("GET")
 	a.HandleFunc("/apariencia", h.need(SecApariencia, h.aparienciaPost)).Methods("POST")
+	a.HandleFunc("/apariencia/carrusel", h.need(SecApariencia, h.carrusel)).Methods("GET")
+	a.HandleFunc("/apariencia/carrusel", h.need(SecApariencia, h.carruselPost)).Methods("POST")
 
 	for sec, titulo := range map[string]string{SecPagos: "Pagos"} {
 		sec, titulo := sec, titulo

@@ -60,12 +60,17 @@ type Announcement struct {
 }
 
 type Image struct {
-	URL      string `json:"url"`
-	Link     string `json:"link"`
-	Alt      string `json:"alt"`
-	Title    string `json:"title"`
-	Subtitle string `json:"subtitle"`
-	CTA      string `json:"cta"`
+	// Kind (sólo diapositivas del carrusel): "" o "image" | "video" | "text".
+	// En un video, URL es la imagen de portada (poster) y VideoURL el archivo.
+	Kind      string `json:"kind,omitempty"`
+	MobileURL string `json:"mobile_url,omitempty"` // imagen para celular (opcional)
+	VideoURL  string `json:"video_url,omitempty"`
+	URL       string `json:"url"`
+	Link      string `json:"link"`
+	Alt       string `json:"alt"`
+	Title     string `json:"title"`
+	Subtitle  string `json:"subtitle"`
+	CTA       string `json:"cta"`
 }
 
 // Banners: Hero = carrusel principal; Side = banners laterales del héroe dividido

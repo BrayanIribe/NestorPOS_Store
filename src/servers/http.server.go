@@ -97,7 +97,7 @@ func NewRouter(d Deps) http.Handler {
 	return recoverer(securityHeaders(logRequests(r)))
 }
 
-// mediaHandler sirve las imágenes con nombre versionado (cache de un año) y con una
+// mediaHandler sirve las imágenes (y los videos del carrusel) con nombre versionado (cache de un año) y con una
 // CSP de sandbox: aunque alguien lograra subir un archivo activo, abierto directo en
 // el navegador no ejecutaría nada en el origen de la tienda.
 func mediaHandler(dir string) http.Handler {
@@ -109,6 +109,10 @@ func mediaHandler(dir string) http.Handler {
 		}
 		switch strings.ToLower(filepath.Ext(r.URL.Path)) {
 		case ".jpg", ".jpeg", ".png", ".webp":
+		case ".mp4": // videos del carrusel (FileServer atiende Range: Safari lo exige)
+			w.Header().Set("Content-Type", "video/mp4")
+		case ".webm":
+			w.Header().Set("Content-Type", "video/webm")
 		default:
 			http.NotFound(w, r)
 			return

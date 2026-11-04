@@ -2,12 +2,22 @@
 
 {{define "section"}}{{$t := .S.Type}}{{if eq $t "hero"}}{{template "sec:hero" .}}{{else if eq $t "category_grid"}}{{template "sec:categories" .}}{{else if eq $t "product_shelf"}}{{template "sec:shelf" .}}{{else if eq $t "tabbed_shelf"}}{{template "sec:tabs" .}}{{else if eq $t "promo_banners"}}{{template "sec:promos" .}}{{else if eq $t "brand_logos"}}{{template "sec:brands" .}}{{else if eq $t "trust_badges"}}{{template "sec:trust" .}}{{else if eq $t "slogan"}}{{template "sec:slogan" .}}{{else if eq $t "rich_text"}}{{template "sec:text" .}}{{else if eq $t "department_showcase"}}{{template "sec:showcase" .}}{{else if eq $t "whatsapp_cta"}}{{template "sec:wa" .}}{{else if eq $t "locations"}}{{template "sec:locations" .}}{{end}}{{end}}
 
+{{/* Una diapositiva del carrusel: imagen (con versión de celular), video o texto.
+   Con liga es <a>; sin liga, <div> (no lleva a ningún lado). */}}
+{{define "slide"}}{{$b := .B}}
+{{if $b.Link}}<a class="slide slide--{{if $b.Kind}}{{$b.Kind}}{{else}}image{{end}}" href="{{safeURL $b.Link}}">{{else}}<div class="slide slide--{{if $b.Kind}}{{$b.Kind}}{{else}}image{{end}}">{{end}}
+{{if eq $b.Kind "text"}}<div class="slide__text">{{with $b.Title}}<h2>{{.}}</h2>{{end}}{{with $b.Subtitle}}<p>{{.}}</p>{{end}}{{with $b.CTA}}<span class="btn btn--accent">{{.}} {{icon "arrow-right"}}</span>{{end}}</div><span class="slide__art" aria-hidden="true">{{icon "bag"}}</span>
+{{else}}{{if eq $b.Kind "video"}}<video autoplay muted loop playsinline preload="{{if eq .I 0}}auto{{else}}metadata{{end}}"{{with $b.URL}} poster="{{.}}"{{end}} aria-label="{{$b.Alt}}"><source src="{{$b.VideoURL}}" type="{{if hasSuffix $b.VideoURL ".webm"}}video/webm{{else}}video/mp4{{end}}"></video>
+{{else}}<picture>{{with $b.MobileURL}}<source media="(max-width: 699px)" srcset="{{.}}">{{end}}<img src="{{$b.URL}}" alt="{{$b.Alt}}"{{if .I}} loading="lazy"{{end}}></picture>{{end}}
+{{if or $b.Title $b.CTA}}<span class="slide__cap">{{with $b.Title}}<strong>{{.}}</strong>{{end}}{{with $b.Subtitle}}<span>{{.}}</span>{{end}}{{with $b.CTA}}<em class="btn btn--accent">{{.}}</em>{{end}}</span>{{end}}{{end}}
+{{if $b.Link}}</a>{{else}}</div>{{end}}{{end}}
+
 {{define "sec:hero"}}{{$s := .S}}{{$pd := .PD}}{{$layout := settingS $s.S "layout" "full"}}{{if and (eq $layout "split") (not $s.Side)}}{{$layout = "full"}}{{end}}
 <section class="sec hero hero--{{$layout}} hero--{{settingS $s.S "height" "md"}}" data-section="{{$s.ID}}">
 <div class="wrap hero__grid">
 <div class="slider hero__main" data-slider data-autoplay="{{settingI $s.S "autoplay" 6}}">
 <div class="slider__track">
-{{if $s.Banners}}{{range $s.Banners}}<a class="slide" href="{{safeURL .Link}}"><img src="{{.URL}}" alt="{{.Alt}}">{{if or .Title .CTA}}<span class="slide__cap">{{with .Title}}<strong>{{.}}</strong>{{end}}{{with .Subtitle}}<span>{{.}}</span>{{end}}{{with .CTA}}<em class="btn btn--accent">{{.}}</em>{{end}}</span>{{end}}</a>{{end}}
+{{if $s.Banners}}{{range $i, $b := $s.Banners}}{{template "slide" (dict "B" $b "I" $i "PD" $pd)}}{{end}}
 {{else}}<div class="slide slide--text"><div class="slide__text"><p class="eyebrow">Tienda en línea</p><h1>{{$pd.S.Name}}</h1><p>Compra desde casa y recoge en tienda.{{if $pd.Depts}} {{len $pd.Depts}} departamentos con los mismos precios de mostrador.{{end}}</p><a class="btn btn--accent" href="/catalogo">Ver catálogo {{icon "arrow-right"}}</a></div><span class="slide__art" aria-hidden="true">{{icon "bag"}}</span></div>{{end}}
 </div>
 {{if gt (len $s.Banners) 1}}<button class="slider__nav slider__nav--prev" type="button" aria-label="Anterior">{{icon "chevron-left"}}</button><button class="slider__nav slider__nav--next" type="button" aria-label="Siguiente">{{icon "chevron-right"}}</button><div class="slider__dots"></div>{{end}}

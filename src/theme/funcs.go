@@ -46,6 +46,7 @@ func Funcs() template.FuncMap {
 		"lower":     strings.ToLower,
 		"upper":     strings.ToUpper,
 		"hasPrefix": strings.HasPrefix,
+		"hasSuffix": strings.HasSuffix,
 		"contains":  strings.Contains,
 		"year":      func() int { return time.Now().Year() },
 		"pageURL":   pageURL,

@@ -1,4 +1,6 @@
+{{define "subnav-apariencia"}}<nav class="tabs"><a href="/admin/apariencia" class="{{if eq .Title "Apariencia"}}on{{end}}">Colores y encabezado</a><a href="/admin/apariencia/carrusel" class="{{if eq .Title "Carrusel"}}on{{end}}">Carrusel de la portada</a></nav>{{end}}
 {{define "content"}}
+{{template "subnav-apariencia" .}}
 {{$f := .Form}}{{$csrf := .CSRF}}
 <form method="post" action="/admin/apariencia" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">

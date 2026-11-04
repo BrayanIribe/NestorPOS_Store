@@ -1,0 +1,366 @@
+package admin
+
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"nestorpos_store/src/media"
+	"nestorpos_store/src/models"
+	"nestorpos_store/src/storecfg"
+)
+
+// Carrusel de la portada (Apariencia › Carrusel). Cada diapositiva es una imagen
+// (con versión opcional para celular), un video (MP4/WebM que se sube aquí y se
+// reproduce en silencio y en ciclo) o un banner de texto sobre el color de la
+// marca. Vive en cfg.Banners.Hero; los ajustes del carrusel (tiempo, alto,
+// ancho) en la sección "hero" del inicio.
+
+const (
+	maxSlides     = 8
+	maxVideoBytes = 40 << 20
+)
+
+var slideKinds = []struct{ Key, Label string }{{"image", "Imagen"}, {"video", "Video"}, {"text", "Banner de texto"}}
+
+type slideRow struct {
+	storecfg.Image
+	I        int
+	KindName string
+}
+
+func kindOf(b storecfg.Image) string {
+	if b.Kind == "" {
+		return "image"
+	}
+	return b.Kind
+}
+
+// heroSection devuelve (creándola si hace falta) la sección del carrusel del
+// inicio. Si el comercio nunca personalizó el inicio, se copia el de la plantilla
+// para poder guardar ajustes sin perder las demás secciones.
+func (h *Handler) heroSection(c *storecfg.Config) *storecfg.Section {
+	if len(c.Home) == 0 && h.Themes != nil {
+		for _, s := range h.Themes.Get(c.Theme).Home {
+			cp := s
+			cp.Settings = map[string]any{}
+			for k, v := range s.Settings {
+				cp.Settings[k] = v
+			}
+			c.Home = append(c.Home, cp)
+		}
+	}
+	for i := range c.Home {
+		if c.Home[i].Type == "hero" {
+			if c.Home[i].Settings == nil {
+				c.Home[i].Settings = map[string]any{}
+			}
+			return &c.Home[i]
+		}
+	}
+	c.Home = append([]storecfg.Section{{ID: "hero-1", Type: "hero", Enabled: true, Settings: map[string]any{}}}, c.Home...)
+	return &c.Home[0]
+}
+
+func setting(s *storecfg.Section, key, def string) string {
+	if v, ok := s.Settings[key]; ok {
+		return fmt.Sprint(v)
+	}
+	return def
+}
+
+func (h *Handler) carrusel(w http.ResponseWriter, r *http.Request) {
+	v := h.base(r, "Carrusel", SecApariencia)
+	h.renderCarrusel(w, r, v)
+}
+
+func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view) {
+	cfg := storecfg.ForTenant(v.Tenant, false)
+	rows := make([]slideRow, 0, len(cfg.Banners.Hero))
+	for i, b := range cfg.Banners.Hero {
+		k := kindOf(b)
+		name := ""
+		for _, sk := range slideKinds {
+			if sk.Key == k {
+				name = sk.Label
+			}
+		}
+		rows = append(rows, slideRow{Image: b, I: i, KindName: name})
+	}
+	hero := h.heroSection(cfg)
+	v.Data["slides"], v.Data["tipos"], v.Data["max"] = rows, slideKinds, maxSlides
+	if len(v.Form) == 0 {
+		v.Form.Set("autoplay", setting(hero, "autoplay", "6"))
+		v.Form.Set("alto", setting(hero, "height", "md"))
+		v.Form.Set("ancho", setting(hero, "layout", "full"))
+	}
+	// Edición de una diapositiva (?editar=N).
+	if s := r.URL.Query().Get("editar"); s != "" {
+		if i, err := strconv.Atoi(s); err == nil && i >= 0 && i < len(cfg.Banners.Hero) {
+			b := cfg.Banners.Hero[i]
+			v.Data["editando"] = slideRow{Image: b, I: i, KindName: kindOf(b)}
+			if v.Form.Get("tipo") == "" {
+				for k, val := range map[string]string{"tipo": kindOf(b), "titulo": b.Title, "subtitulo": b.Subtitle, "boton": b.CTA, "liga": b.Link, "alt": b.Alt} {
+					v.Form.Set(k, val)
+				}
+			}
+		}
+	}
+	if v.Form.Get("tipo") == "" {
+		v.Form.Set("tipo", "image")
+	}
+	render(w, tCarrusel, v)
+}
+
+// linkOK — liga interna (/…) o http(s), mailto y tel.
+func linkOK(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return "", true
+	}
+	if strings.HasPrefix(s, "/") && !strings.HasPrefix(s, "//") {
+		return s, len(s) <= 300
+	}
+	u, err := url.Parse(s)
+	if err != nil {
+		return "", false
+	}
+	switch strings.ToLower(u.Scheme) {
+	case "http", "https", "mailto", "tel":
+		return s, len(s) <= 500
+	case "":
+		if strings.Contains(s, ".") {
+			return "https://" + s, true
+		}
+	}
+	return "", false
+}
+
+func readUpload(r *http.Request, field string) ([]byte, *multipart.FileHeader, error) {
+	if r.MultipartForm == nil || len(r.MultipartForm.File[field]) == 0 {
+		return nil, nil, nil
+	}
+	fh := r.MultipartForm.File[field][0]
+	if fh.Size == 0 {
+		return nil, nil, nil
+	}
+	f, err := fh.Open()
+	if err != nil {
+		return nil, nil, err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxVideoBytes+1))
+	return data, fh, err
+}
+
+// videoExt reconoce MP4 (caja ftyp) y WebM (cabecera EBML) por su contenido.
+func videoExt(data []byte) string {
+	switch {
+	case len(data) > 12 && string(data[4:8]) == "ftyp":
+		return "mp4"
+	case len(data) > 4 && bytes.Equal(data[:4], []byte{0x1A, 0x45, 0xDF, 0xA3}):
+		return "webm"
+	}
+	return ""
+}
+
+func (h *Handler) saveSlideImage(t *models.Tenant, r *http.Request, field string) (string, string) {
+	data, _, err := readUpload(r, field)
+	if err != nil {
+		return "", "No se pudo leer la imagen."
+	}
+	if data == nil {
+		return "", ""
+	}
+	if len(data) > media.MaxUploadBytes {
+		return "", "La imagen pesa más de 12 MB."
+	}
+	maxW := 2400
+	if field == "imagen_movil" {
+		maxW = 1200
+	}
+	rel, wd, ht, err := h.Media.SaveAsset(t.UUID, "banner", data, maxW)
+	if err != nil {
+		return "", err.Error()
+	}
+	models.DB().Create(&models.Asset{TenantID: t.ID, Kind: "banner", Path: rel, ContentHash: media.Hash(data), Width: wd, Height: ht, Bytes: int64(len(data))})
+	return "/media/" + rel, ""
+}
+
+func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
+	v := h.base(r, "Carrusel", SecApariencia)
+	t := v.Tenant
+	f := r.PostForm
+	if r.MultipartForm != nil {
+		f = url.Values(r.MultipartForm.Value)
+	}
+	fail := func(msg string) {
+		v.Error, v.Form = msg, f
+		h.renderCarrusel(w, r, v)
+	}
+	cfg := storecfg.ForTenant(t, false)
+	slides := cfg.Banners.Hero
+	idx, _ := strconv.Atoi(f.Get("i"))
+	inRange := idx >= 0 && idx < len(slides)
+
+	var apply func(c *storecfg.Config)
+	switch acc := f.Get("accion"); acc {
+	case "ajustes":
+		ap, err := strconv.Atoi(f.Get("autoplay"))
+		alto, ancho := f.Get("alto"), f.Get("ancho")
+		if err != nil || ap < 0 || ap > 30 || (alto != "sm" && alto != "md" && alto != "lg") || (ancho != "full" && ancho != "boxed") {
+			fail("Ajustes inválidos: segundos de 0 a 30, alto y ancho de la lista.")
+			return
+		}
+		apply = func(c *storecfg.Config) {
+			s := h.heroSection(c)
+			s.Enabled = true
+			s.Settings["autoplay"], s.Settings["height"], s.Settings["layout"] = ap, alto, ancho
+		}
+	case "subir", "bajar", "quitar":
+		if !inRange {
+			fail("Esa diapositiva ya no existe.")
+			return
+		}
+		apply = func(c *storecfg.Config) {
+			hs := c.Banners.Hero
+			if idx >= len(hs) {
+				return
+			}
+			switch acc {
+			case "subir":
+				if idx > 0 {
+					hs[idx-1], hs[idx] = hs[idx], hs[idx-1]
+				}
+			case "bajar":
+				if idx < len(hs)-1 {
+					hs[idx+1], hs[idx] = hs[idx], hs[idx+1]
+				}
+			case "quitar":
+				c.Banners.Hero = append(hs[:idx], hs[idx+1:]...)
+			}
+		}
+	case "guardar":
+		editing := f.Get("i") != ""
+		if editing && !inRange {
+			fail("Esa diapositiva ya no existe.")
+			return
+		}
+		if !editing && len(slides) >= maxSlides {
+			fail(fmt.Sprintf("El carrusel admite hasta %d diapositivas.", maxSlides))
+			return
+		}
+		var b storecfg.Image
+		if editing {
+			b = slides[idx]
+		}
+		b.Kind = f.Get("tipo")
+		if b.Kind != "image" && b.Kind != "video" && b.Kind != "text" {
+			fail("Elige el tipo de diapositiva.")
+			return
+		}
+		b.Title, b.Subtitle, b.CTA, b.Alt = strings.TrimSpace(f.Get("titulo")), strings.TrimSpace(f.Get("subtitulo")),
+			strings.TrimSpace(f.Get("boton")), strings.TrimSpace(f.Get("alt"))
+		if utf8.RuneCountInString(b.Title) > 90 || utf8.RuneCountInString(b.Subtitle) > 160 || utf8.RuneCountInString(b.CTA) > 30 || utf8.RuneCountInString(b.Alt) > 160 {
+			fail("Textos demasiado largos: título 90, subtítulo 160, botón 30 caracteres.")
+			return
+		}
+		link, ok := linkOK(f.Get("liga"))
+		if !ok {
+			fail("La liga debe ser una dirección de tu tienda (/catalogo, /d/…) o completa (https://…).")
+			return
+		}
+		b.Link = link
+		// Archivos: los que no se suben se conservan (al editar).
+		img, msg := h.saveSlideImage(t, r, "imagen")
+		if msg != "" {
+			fail(msg)
+			return
+		}
+		if img != "" {
+			b.URL = img
+		}
+		mob, msg := h.saveSlideImage(t, r, "imagen_movil")
+		if msg != "" {
+			fail(msg)
+			return
+		}
+		if mob != "" {
+			b.MobileURL = mob
+		}
+		if f.Get("quitar_movil") == "1" {
+			b.MobileURL = ""
+		}
+		if b.Kind == "video" {
+			data, _, err := readUpload(r, "video")
+			if err != nil {
+				fail("No se pudo leer el video.")
+				return
+			}
+			if data != nil {
+				if len(data) > maxVideoBytes {
+					fail("El video pesa más de 40 MB: recórtalo o bájale la calidad.")
+					return
+				}
+				ext := videoExt(data)
+				if ext == "" {
+					fail("El video debe ser MP4 o WebM.")
+					return
+				}
+				rel := fmt.Sprintf("%s/a/video-%s.%s", t.UUID, media.Hash(data)[:16], ext)
+				if err := h.Media.WriteRaw(rel, data); err != nil {
+					fail("No se pudo guardar el video: " + err.Error())
+					return
+				}
+				models.DB().Create(&models.Asset{TenantID: t.ID, Kind: "video", Path: rel, ContentHash: media.Hash(data), Bytes: int64(len(data))})
+				b.VideoURL = "/media/" + rel
+			}
+		}
+		switch b.Kind {
+		case "image":
+			b.VideoURL = ""
+			if b.URL == "" {
+				fail("Sube la imagen de la diapositiva.")
+				return
+			}
+		case "video":
+			b.MobileURL = ""
+			if b.VideoURL == "" {
+				fail("Sube el video (MP4 o WebM).")
+				return
+			}
+		case "text":
+			b.URL, b.MobileURL, b.VideoURL = "", "", ""
+			if b.Title == "" {
+				fail("Un banner de texto necesita al menos el título.")
+				return
+			}
+		}
+		apply = func(c *storecfg.Config) {
+			if editing {
+				if idx < len(c.Banners.Hero) {
+					c.Banners.Hero[idx] = b
+				}
+				return
+			}
+			c.Banners.Hero = append(c.Banners.Hero, b)
+			s := h.heroSection(c) // que el carrusel se vea aunque el inicio no lo tuviera
+			s.Enabled = true
+		}
+	default:
+		fail("Acción desconocida.")
+		return
+	}
+	if err := updateConfig(models.DB(), t, apply); err != nil {
+		fail("No se pudo guardar: " + err.Error())
+		return
+	}
+	h.touch(t.ID)
+	redirect(w, r, "/admin/apariencia/carrusel?aviso=guardado")
+}
