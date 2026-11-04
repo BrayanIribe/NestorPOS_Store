@@ -249,7 +249,7 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 	// Colores reales de la tienda para la vista previa del texto (botón = secundario).
 	if h.Themes != nil {
 		tk := theme.Effective(h.Themes.Get(cfg.Theme), cfg, v.Tenant.BrandPrimary, v.Tenant.BrandSecondary)
-		v.Data["accent"] = tk.Accent
+		v.Data["accent"] = tk.Primary // los botones van en el color primario
 	}
 	// Proporción real del cuadro según el alto elegido (store.css: .hero--sm/md/lg .slide).
 	alto := setting(hero, "height", "md")

@@ -101,7 +101,7 @@
 {{if $cv.RemainingForFree}}<p class="notice notice--info">{{icon "truck"}}<span>Te faltan <strong>{{money $cv.RemainingForFree}}</strong> para el envío gratis.</span></p>{{end}}
 {{if $cv.BelowMin}}<p class="notice notice--warn">{{icon "info"}}<span>El pedido mínimo es de {{money $cv.MinOrderCents}}.</span></p>{{end}}
 <p class="muted small">Los precios incluyen impuestos. El costo de envío se calcula al confirmar.</p>
-{{if not $cv.BelowMin}}<a class="btn btn--accent btn--block btn--lg" href="/checkout">Continuar {{icon "arrow-right"}}</a>{{end}}
+{{if not $cv.BelowMin}}<a class="btn btn--primary btn--block btn--lg" href="/checkout">Continuar {{icon "arrow-right"}}</a>{{end}}
 <a class="btn btn--ghost btn--block" href="/">Seguir comprando</a>
 </aside>
 </div>
@@ -153,7 +153,7 @@
 <div class="summary__row"><span>Subtotal</span><strong>{{money $co.Cart.SubtotalCents}}</strong></div>
 <div class="summary__row" data-for="delivery"><span>Envío</span><strong>{{if $co.ShippingCents}}{{money $co.ShippingCents}}{{else}}Gratis{{end}}</strong></div>
 <div class="summary__row summary__total"><span>Total</span><strong data-for="pickup">{{money $co.TotalPickup}}</strong><strong data-for="delivery">{{money $co.TotalDelivery}}</strong></div>
-<button class="btn btn--accent btn--block btn--lg" type="submit">{{icon "lock"}}<span>Confirmar pedido</span></button>
+<button class="btn btn--primary btn--block btn--lg" type="submit">{{icon "lock"}}<span>Confirmar pedido</span></button>
 <p class="muted small">Al confirmar aceptas los <a href="/pagina/terminos">términos</a> y el <a href="/pagina/aviso-de-privacidad">aviso de privacidad</a>.</p>
 </aside>
 </form>
