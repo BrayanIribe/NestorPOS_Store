@@ -1,4 +1,4 @@
-{{define "subnav-apariencia"}}<nav class="tabs"><a href="/admin/apariencia" class="{{if eq .Title "Apariencia"}}on{{end}}">Colores y encabezado</a><a href="/admin/apariencia/carrusel" class="{{if eq .Title "Carrusel"}}on{{end}}">Carrusel de la portada</a></nav>{{end}}
+{{define "subnav-apariencia"}}<nav class="tabs"><a href="/admin/apariencia" class="{{if eq .Title "Apariencia"}}on{{end}}">Colores y encabezado</a><a href="/admin/apariencia/carrusel" class="{{if eq .Title "Carrusel"}}on{{end}}">Carrusel de la portada</a><a href="/admin/apariencia/carrusel/ajustes" class="{{if eq .Title "Ajustes del carrusel"}}on{{end}}">Ajustes del carrusel</a></nav>{{end}}
 {{define "content"}}
 {{template "subnav-apariencia" .}}
 {{$f := .Form}}{{$csrf := .CSRF}}

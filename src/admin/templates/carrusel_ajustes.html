@@ -1,0 +1,15 @@
+{{define "content"}}
+{{template "subnav-apariencia" .}}
+{{$f := .Form}}{{$csrf := .CSRF}}
+<form method="post" action="/admin/apariencia/carrusel/ajustes" class="card stack narrow-wide">
+  <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="ajustes">
+  <h2>Ajustes del carrusel</h2>
+  <p class="small muted">Se aplican a todas las diapositivas. Si cambias el alto, revisa en «Carrusel de la portada» cómo queda cada imagen y reajústala si hace falta.</p>
+  <div class="row2">
+    <label>Cambiar cada (segundos)<input name="autoplay" value="{{$f.Get "autoplay"}}" inputmode="numeric"><small>0 = no cambia solo.</small></label>
+    <label>Alto<select name="alto">{{$a := $f.Get "alto"}}<option value="sm" {{if eq $a "sm"}}selected{{end}}>Bajo (16:5)</option><option value="md" {{if eq $a "md"}}selected{{end}}>Medio (16:6)</option><option value="lg" {{if eq $a "lg"}}selected{{end}}>Alto (16:7)</option></select></label>
+  </div>
+  <label>Ancho<select name="ancho">{{$w := $f.Get "ancho"}}<option value="full" {{if eq $w "full"}}selected{{end}}>De orilla a orilla</option><option value="boxed" {{if eq $w "boxed"}}selected{{end}}>En caja, con márgenes</option></select></label>
+  <button class="btn primary">Guardar ajustes</button>
+</form>
+{{end}}

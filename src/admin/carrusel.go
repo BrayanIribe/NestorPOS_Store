@@ -87,6 +87,12 @@ func (h *Handler) carrusel(w http.ResponseWriter, r *http.Request) {
 	h.renderCarrusel(w, r, v)
 }
 
+// carruselAjustes — pestaña aparte con los ajustes de todo el carrusel.
+func (h *Handler) carruselAjustes(w http.ResponseWriter, r *http.Request) {
+	v := h.base(r, "Ajustes del carrusel", SecApariencia)
+	h.renderCarrusel(w, r, v)
+}
+
 func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view) {
 	cfg := storecfg.ForTenant(v.Tenant, false)
 	rows := make([]slideRow, 0, len(cfg.Banners.Hero))
@@ -136,6 +142,10 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 	}
 	if v.Form.Get("relleno") == "" {
 		v.Form.Set("relleno", "#ffffff")
+	}
+	if v.Title == "Ajustes del carrusel" {
+		render(w, tCarruselAjust, v)
+		return
 	}
 	render(w, tCarrusel, v)
 }
@@ -224,6 +234,10 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 	f := r.PostForm
 	if r.MultipartForm != nil {
 		f = url.Values(r.MultipartForm.Value)
+	}
+	back := "/admin/apariencia/carrusel"
+	if f.Get("accion") == "ajustes" {
+		v.Title, back = "Ajustes del carrusel", back+"/ajustes"
 	}
 	fail := func(msg string) {
 		v.Error, v.Form = msg, f
@@ -446,5 +460,5 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.touch(t.ID)
-	redirect(w, r, "/admin/apariencia/carrusel?aviso=guardado")
+	redirect(w, r, back+"?aviso=guardado")
 }
