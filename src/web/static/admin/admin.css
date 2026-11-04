@@ -285,3 +285,4 @@ body.modal-open{overflow:hidden}
 .pvm .pv .pv__tx{max-width:90%}
 /* En celular el banner de texto mide al menos 250 px de alto (store.css .hero .slide--text). */
 .pvm .pv:has(.pv__text){aspect-ratio:390/250}
+.logoprev{max-height:36px;max-width:140px;vertical-align:middle;border:1px solid #e3e6ef;border-radius:6px;padding:2px;background:#fff}

@@ -1,0 +1,17 @@
+{{define "content"}}
+{{template "subnav-tienda" .}}
+{{$f := .Form}}{{$c := index .Data "cfg"}}
+<form method="post" action="/admin/tienda/seo" enctype="multipart/form-data" class="card stack narrow-wide">
+  <input type="hidden" name="_csrf" value="{{.CSRF}}">
+  <h2>Cómo te ve Google</h2>
+  <label>Título de la portada<input name="titulo" value="{{$f.Get "titulo"}}" maxlength="70" placeholder="{{.Tenant.Name}} · Tienda en línea"><small>Hasta 70 caracteres. Vacío = el nombre de tu tienda.</small></label>
+  <label>Descripción<textarea name="descripcion" rows="2" maxlength="170">{{$f.Get "descripcion"}}</textarea><small>Hasta 170 caracteres: lo que aparece bajo el título en Google.</small></label>
+  <label>Imagen al compartir (Facebook, WhatsApp){{if $c.SEO.ShareImage}} (vacío = conservar){{end}}<input type="file" name="imagen_compartir" accept="image/jpeg,image/png,image/webp"><small>{{if $c.SEO.ShareImage}}<img src="{{$c.SEO.ShareImage}}" alt="" class="logoprev"> <label class="check"><input type="checkbox" name="quitar_imagen" value="1"> Quitar</label>{{else}}1200 × 630 px.{{end}}</small></label>
+  <h2>Analítica</h2>
+  <div class="row2">
+    <label>Google Analytics 4<input name="ga4" value="{{$f.Get "ga4"}}" maxlength="20" placeholder="G-XXXXXXXXXX"></label>
+    <label>Píxel de Meta (Facebook)<input name="pixel" value="{{$f.Get "pixel"}}" maxlength="20" inputmode="numeric" placeholder="Número del píxel"></label>
+  </div>
+  <button class="btn primary">Guardar</button>
+</form>
+{{end}}

@@ -28,14 +28,14 @@ import (
 var files embed.FS
 
 var funcs = template.FuncMap{
-	"roleLabel": RoleLabel,
-	"can":       Can,
-	"add":       func(a, b int) int { return a + b },
-	"icon":      theme.Icon,
+	"roleLabel":  RoleLabel,
+	"can":        Can,
+	"add":        func(a, b int) int { return a + b },
+	"icon":       theme.Icon,
 	"slideCSS":   theme.SlideCSS,
 	"slideClass": theme.SlideClass,
 	"slideIcon":  theme.SlideIcon,
-	"v":         web.Version, // versión de los estáticos: la caché del navegador se renueva en cada publicación
+	"v":          web.Version, // versión de los estáticos: la caché del navegador se renueva en cada publicación
 	"dict": func(kv ...any) map[string]any {
 		m := map[string]any{}
 		for i := 0; i+1 < len(kv); i += 2 {
@@ -83,6 +83,11 @@ var (
 	tApariencia    = page("apariencia")
 	tCarrusel      = page("carrusel", "apariencia")
 	tCarruselAjust = page("carrusel_ajustes", "apariencia")
+	tTiendaGeneral = page("tienda_general", "tienda")
+	tTiendaEntrega = page("tienda_entrega", "tienda")
+	tTiendaPagos   = page("tienda_pagos")
+	tTiendaPaginas = page("tienda_paginas", "tienda")
+	tTiendaSEO     = page("tienda_seo", "tienda")
 	tPedido        = page("pedido")
 )
 
@@ -209,12 +214,7 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/apariencia/carrusel/ajustes", h.need(SecApariencia, h.carruselAjustes)).Methods("GET")
 	a.HandleFunc("/apariencia/carrusel/ajustes", h.need(SecApariencia, h.carruselPost)).Methods("POST")
 
-	for sec, titulo := range map[string]string{SecPagos: "Pagos"} {
-		sec, titulo := sec, titulo
-		a.HandleFunc("/"+sec, h.need(sec, func(w http.ResponseWriter, r *http.Request) {
-			render(w, tPronto, h.base(r, titulo, sec))
-		})).Methods("GET")
-	}
+	h.routesTienda(a)
 }
 
 // need — exige sesión (y la sección, si se indica). Los POST además exigen CSRF.

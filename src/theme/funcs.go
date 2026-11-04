@@ -20,14 +20,15 @@ import (
 // debe poder salir como script.
 func Funcs() template.FuncMap {
 	return template.FuncMap{
-		"money":      money.Format,
-		"icon":       Icon,
-		"slideCSS":   SlideCSS,
-		"slideClass": SlideClass,
-		"slideIcon":  SlideIcon,
-		"slideFonts": SlideFontHrefs,
-		"md":         textutil.MiniMarkdown,
-		"excerpt":    textutil.Excerpt,
+		"money":            money.Format,
+		"icon":             Icon,
+		"slideCSS":         SlideCSS,
+		"slideClass":       SlideClass,
+		"slideIcon":        SlideIcon,
+		"slideFonts":       SlideFontHrefs,
+		"footerExtraPages": FooterExtraPages,
+		"md":               textutil.MiniMarkdown,
+		"excerpt":          textutil.Excerpt,
 		"jsonld": func(v any) template.JS {
 			b, _ := json.Marshal(v) // json.Marshal escapa <, > y & dentro de strings
 			return template.JS(b)   // #nosec

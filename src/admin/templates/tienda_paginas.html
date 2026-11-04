@@ -1,0 +1,21 @@
+{{define "content"}}
+{{template "subnav-tienda" .}}
+{{$f := .Form}}{{$csrf := .CSRF}}{{$ed := index .Data "editando"}}
+<div class="card stack narrow-wide">
+  <h2>Páginas de tu tienda</h2>
+  <p class="small muted">Aviso de privacidad, términos, preguntas frecuentes… Las marcadas «en el pie» aparecen como liga al final de cada página.</p>
+  {{with index .Data "paginas"}}<div class="plist">{{range $i, $p := .}}
+    <div class="prow qrow"><span class="pinfo"><b>{{$p.Title}}</b><small>/pagina/{{$p.Slug}}{{if $p.InFooter}} · en el pie{{end}}</small></span>
+      <span class="inline"><a class="btn small" href="/admin/tienda/paginas?editar={{$i}}">Editar</a>
+      <form method="post" action="/admin/tienda/paginas"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="quitar"><input type="hidden" name="i" value="{{$i}}"><button class="btn small danger">Quitar</button></form></span></div>
+  {{end}}</div>{{end}}
+</div>
+<form method="post" action="/admin/tienda/paginas" class="card stack narrow-wide">
+  <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">{{if $f.Get "i"}}<input type="hidden" name="i" value="{{$f.Get "i"}}">{{end}}
+  <h2>{{if $f.Get "i"}}Editar página{{else}}Nueva página{{end}}</h2>
+  <label>Título<input name="titulo" value="{{$f.Get "titulo"}}" maxlength="100"></label>
+  <label>Contenido<textarea name="contenido" rows="14">{{$f.Get "contenido"}}</textarea><small>Formato sencillo: «## Subtítulo» en su propio renglón, **negritas** y una línea en blanco entre párrafos.</small></label>
+  <label class="check"><input type="checkbox" name="pie" value="1" {{if or ($f.Get "pie") (not ($f.Get "i"))}}checked{{end}}> Mostrar liga en el pie de página</label>
+  <div class="inline"><button class="btn primary">Guardar página</button>{{if $f.Get "i"}}<a class="btn small" href="/admin/tienda/paginas">Cancelar</a>{{end}}</div>
+</form>
+{{end}}

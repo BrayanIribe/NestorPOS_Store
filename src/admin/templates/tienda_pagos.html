@@ -1,0 +1,31 @@
+{{define "content"}}
+{{$f := .Form}}
+<form method="post" action="/admin/pagos" class="card stack narrow-wide">
+  <input type="hidden" name="_csrf" value="{{.CSRF}}">
+  <h2>Formas de pago</h2>
+  <p class="small muted">Las que actives aparecen al confirmar el pedido, según la forma de entrega.</p>
+  <label class="check"><input type="checkbox" name="efectivo_recoger" value="1" {{if $f.Get "efectivo_recoger"}}checked{{end}}> Pago al recoger (efectivo o tarjeta en mostrador)</label>
+  <label class="check"><input type="checkbox" name="efectivo_entrega" value="1" {{if $f.Get "efectivo_entrega"}}checked{{end}}> Efectivo contra entrega</label>
+  <label class="check"><input type="checkbox" name="tarjeta_entrega" value="1" {{if $f.Get "tarjeta_entrega"}}checked{{end}}> Tarjeta contra entrega (llevas terminal)</label>
+  <label class="check"><input type="checkbox" name="whatsapp" value="1" {{if $f.Get "whatsapp"}}checked{{end}}> Enviar el pedido por WhatsApp y acordar el pago por chat</label>
+  <h2>Transferencia o depósito</h2>
+  <label class="check"><input type="checkbox" name="transferencia" value="1" {{if $f.Get "transferencia"}}checked{{end}}> Aceptar transferencia (el comprador ve tus datos al confirmar)</label>
+  <div class="row2">
+    <label>Banco<input name="banco" value="{{$f.Get "banco"}}" maxlength="60"></label>
+    <label>Titular<input name="titular" value="{{$f.Get "titular"}}" maxlength="120"></label>
+  </div>
+  <div class="row2">
+    <label>CLABE<input name="clabe" value="{{$f.Get "clabe"}}" inputmode="numeric" maxlength="22" placeholder="18 dígitos"></label>
+    <label>Nota<input name="nota_transferencia" value="{{$f.Get "nota_transferencia"}}" maxlength="200" placeholder="Envía tu comprobante a…"></label>
+  </div>
+  <h2>Pago en línea (Mercado Pago)</h2>
+  <label class="check"><input type="checkbox" name="mp" value="1" {{if $f.Get "mp"}}checked{{end}}> Cobrar en línea con Mercado Pago (tarjeta, OXXO, saldo)</label>
+  <div class="row2">
+    <label>Llave pública<input name="mp_publica" value="{{$f.Get "mp_publica"}}" maxlength="120" placeholder="APP_USR-…"></label>
+    <label>Access token{{if index .Data "mpToken"}} (ya guardado: vacío = conservar){{end}}<input name="mp_token" type="password" autocomplete="off" placeholder="{{if index .Data "mpToken"}}••••••••{{else}}APP_USR-…{{end}}"><small>Se guarda cifrado y nunca se vuelve a mostrar.</small></label>
+  </div>
+  <label class="check"><input type="checkbox" name="mp_pruebas" value="1" {{if $f.Get "mp_pruebas"}}checked{{end}}> Modo de pruebas (credenciales de prueba de Mercado Pago)</label>
+  {{if index .Data "mpToken"}}<label class="check"><input type="checkbox" name="quitar_mp_token" value="1"> Quitar el access token guardado</label>{{end}}
+  <button class="btn primary">Guardar</button>
+</form>
+{{end}}

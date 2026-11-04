@@ -119,6 +119,24 @@ func SlideIcon(b storecfg.Image) string {
 	return ""
 }
 
+// FooterExtraPages — páginas marcadas «en el pie» que ninguna columna del pie ya
+// enlaza (las columnas por omisión traen las páginas de fábrica).
+func FooterExtraPages(cfg *storecfg.Config) []storecfg.Page {
+	linked := map[string]bool{}
+	for _, col := range cfg.Footer.Columns {
+		for _, l := range col.Links {
+			linked[l.URL] = true
+		}
+	}
+	var out []storecfg.Page
+	for _, p := range cfg.Pages {
+		if p.InFooter && !linked["/pagina/"+p.Slug] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // SlideFontHrefs — hojas de Google Fonts que piden los banners de texto (sin la de
 // la tienda, que ya se carga).
 func SlideFontHrefs(cfg *storecfg.Config, base string) []string {

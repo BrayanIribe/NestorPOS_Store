@@ -52,7 +52,8 @@ func sanitize(c *storecfg.Config, themes *theme.Registry) {
 		}
 	}
 	c.Announcement.Messages = msgs
-	c.Banners.Hero = images(c.Banners.Hero, 8)
+	// c.Banners.Hero lo administra el gestor (Apariencia › Carrusel): diapositivas
+	// de texto, video y anuncios de npos que images() descartaría.
 	c.Banners.Side = images(c.Banners.Side, 2)
 	c.Banners.Promo = images(c.Banners.Promo, 8)
 	c.Brands = images(c.Brands, 18)

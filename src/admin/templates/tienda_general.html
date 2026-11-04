@@ -1,0 +1,40 @@
+{{define "content"}}
+{{template "subnav-tienda" .}}
+{{$f := .Form}}{{$c := index .Data "cfg"}}
+<form method="post" action="/admin/tienda" enctype="multipart/form-data" class="card stack narrow-wide">
+  <input type="hidden" name="_csrf" value="{{.CSRF}}">
+  <h2>Tu tienda</h2>
+  <div class="row2">
+    <label>Nombre que se muestra<input name="nombre" value="{{$f.Get "nombre"}}" maxlength="80" placeholder="{{.Tenant.Name}}"><small>Vacío = el nombre registrado.</small></label>
+    <label>Logo<input type="file" name="logo" accept="image/jpeg,image/png,image/webp"><small>{{if $c.Brand.LogoURL}}<img src="{{$c.Brand.LogoURL}}" alt="" class="logoprev"> <label class="check"><input type="checkbox" name="quitar_logo" value="1"> Quitar (usar el de Nestor POS)</label>{{else}}PNG con fondo transparente, de preferencia.{{end}}</small></label>
+  </div>
+  <h2>Contacto</h2>
+  <div class="row2">
+    <label>Teléfono<input name="telefono" value="{{$f.Get "telefono"}}" maxlength="30"></label>
+    <label>Correo<input name="correo" value="{{$f.Get "correo"}}" maxlength="120" inputmode="email"></label>
+  </div>
+  <label>Dirección<input name="direccion" value="{{$f.Get "direccion"}}" maxlength="240"></label>
+  <div class="row2">
+    <label>Horario<input name="horario" value="{{$f.Get "horario"}}" maxlength="160" placeholder="Lun a Sáb de 9:00 a 20:00"></label>
+    <label>Liga del mapa<input name="mapa" value="{{$f.Get "mapa"}}" placeholder="https://maps.google.com/…"></label>
+  </div>
+  <div class="row2">
+    <label>WhatsApp de contacto<input name="whatsapp" value="{{$f.Get "whatsapp"}}" inputmode="tel" placeholder="10 dígitos"></label>
+    <label class="check"><input type="checkbox" name="wa_flotante" value="1" {{if $f.Get "wa_flotante"}}checked{{end}}> Botón flotante de WhatsApp en la tienda</label>
+  </div>
+  <h2>Redes sociales</h2>
+  <div class="row2">
+    <label>Facebook<input name="facebook" value="{{$f.Get "facebook"}}" placeholder="https://facebook.com/…"></label>
+    <label>Instagram<input name="instagram" value="{{$f.Get "instagram"}}" placeholder="https://instagram.com/…"></label>
+  </div>
+  <div class="row2">
+    <label>TikTok<input name="tiktok" value="{{$f.Get "tiktok"}}"></label>
+    <label>YouTube<input name="youtube" value="{{$f.Get "youtube"}}"></label>
+  </div>
+  <h2>Franja de anuncios</h2>
+  <label class="check"><input type="checkbox" name="anuncio" value="1" {{if $f.Get "anuncio"}}checked{{end}}> Mostrar la franja arriba del encabezado</label>
+  <label>Mensajes (uno por renglón; se van alternando)<textarea name="mensajes" rows="3" maxlength="900">{{$f.Get "mensajes"}}</textarea></label>
+  <label>Leyenda del pie de página<input name="leyenda" value="{{$f.Get "leyenda"}}" maxlength="200" placeholder="Ej. Precios sujetos a cambio sin previo aviso."></label>
+  <button class="btn primary">Guardar</button>
+</form>
+{{end}}

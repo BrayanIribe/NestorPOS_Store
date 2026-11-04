@@ -219,11 +219,12 @@ const (
 	SecApariencia = "apariencia"
 	SecUsuarios   = "usuarios"
 	SecConectores = "conectores"
+	SecTienda     = "tienda" // configuración: contacto, entrega, páginas, SEO
 )
 
 var roleSections = map[string]map[string]bool{
-	models.RoleSuperadmin: {SecInicio: true, SecCatalogo: true, SecPedidos: true, SecPagos: true, SecApariencia: true, SecUsuarios: true, SecConectores: true},
-	models.RoleAdmin:      {SecInicio: true, SecCatalogo: true, SecPedidos: true, SecApariencia: true},
+	models.RoleSuperadmin: {SecInicio: true, SecCatalogo: true, SecPedidos: true, SecPagos: true, SecApariencia: true, SecTienda: true, SecUsuarios: true, SecConectores: true},
+	models.RoleAdmin:      {SecInicio: true, SecCatalogo: true, SecPedidos: true, SecApariencia: true, SecTienda: true},
 	models.RoleCatalogo:   {SecInicio: true, SecCatalogo: true},
 	models.RolePedidos:    {SecInicio: true, SecPedidos: true},
 }

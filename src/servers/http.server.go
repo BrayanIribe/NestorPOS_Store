@@ -141,8 +141,9 @@ func securityHeaders(next http.Handler) http.Handler {
 		"media-src 'self' blob:",
 		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
 		"font-src 'self' https://fonts.gstatic.com",
-		"script-src 'self'",
-		"connect-src 'self'",
+		// Analítica (sólo se carga si el comercio la configuró: static/analytics.js).
+		"script-src 'self' https://www.googletagmanager.com https://connect.facebook.net",
+		"connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://www.facebook.com",
 		"frame-ancestors 'self'",
 		"base-uri 'self'",
 		// MercadoPago: el checkout redirige allá tras el POST del formulario, y Chrome
