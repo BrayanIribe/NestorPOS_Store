@@ -35,6 +35,8 @@ type Tokens struct {
 	HeaderFg string `json:"header_fg"`
 	NavBg    string `json:"nav_bg"`
 	NavFg    string `json:"nav_fg"`
+	BarBg    string `json:"bar_bg"` // franja de anuncios (vacío = color del texto)
+	BarFg    string `json:"bar_fg"`
 	Font     string `json:"font"`
 	Radius   string `json:"radius"` // round | soft | square
 }
@@ -220,6 +222,16 @@ func Effective(t *Theme, cfg *storecfg.Config, posPrimary, posSecondary string) 
 	if tk.NavBg == "primary" {
 		tk.NavBg = tk.Primary
 	}
+	// Estilo de encabezado elegido por el comercio: gana sobre la plantilla y no
+	// toca los colores de marca (botones, precios y ofertas siguen igual).
+	switch cfg.Brand.HeaderStyle {
+	case "white":
+		tk.HeaderBg, tk.HeaderFg, tk.NavBg, tk.NavFg, tk.BarBg, tk.BarFg = "#ffffff", "#1f2937", "#f4f5f7", "#374151", "#eceef1", "#4b5563"
+	case "gray":
+		tk.HeaderBg, tk.HeaderFg, tk.NavBg, tk.NavFg, tk.BarBg, tk.BarFg = "#f3f4f6", "#1f2937", "#ffffff", "#374151", "#e5e7eb", "#374151"
+	case "primary":
+		tk.HeaderBg, tk.HeaderFg, tk.NavBg, tk.NavFg = tk.Primary, "", mix(tk.Primary, "#ffffff", 0.9), tk.Primary
+	}
 	return tk
 }
 
@@ -251,6 +263,8 @@ func CSSVars(tk Tokens) template.CSS {
 		col(tk.Bg, "#ffffff"), col(tk.Surface, "#f4f6fa"), col(tk.Text, "#1b2230"), col(tk.Muted, "#6b7280"), col(tk.Border, "#e3e7ef"))
 	fmt.Fprintf(&b, "--c-header-bg:%s;--c-header-fg:%s;--c-nav-bg:%s;--c-nav-fg:%s;",
 		headerBg, col(tk.HeaderFg, inkFor(headerBg)), navBg, col(tk.NavFg, inkFor(navBg)))
+	barBg := col(tk.BarBg, col(tk.Text, "#1b2230"))
+	fmt.Fprintf(&b, "--c-bar-bg:%s;--c-bar-fg:%s;", barBg, col(tk.BarFg, inkFor(barBg)))
 	fmt.Fprintf(&b, "--font-body:%s;--font-heading:%s;--radius:%s;--radius-pill:%s;}", f.Body, f.Heading, radius[0], radius[1])
 	return template.CSS(b.String()) // #nosec: valores validados arriba
 }

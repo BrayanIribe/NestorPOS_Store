@@ -47,8 +47,11 @@ type Brand struct {
 	Primary      string `json:"primary"`
 	Accent       string `json:"accent"`
 	UsePOSColors bool   `json:"use_pos_colors"`
-	Font         string `json:"font"`   // preset (ver theme.Fonts); vacío = el de la plantilla
-	Radius       string `json:"radius"` // round | soft | square; vacío = el de la plantilla
+	// HeaderStyle — color del encabezado, independiente de los colores de marca:
+	// "" = el de la plantilla | white | gray | primary.
+	HeaderStyle string `json:"header_style"`
+	Font        string `json:"font"`   // preset (ver theme.Fonts); vacío = el de la plantilla
+	Radius      string `json:"radius"` // round | soft | square; vacío = el de la plantilla
 }
 
 type Announcement struct {

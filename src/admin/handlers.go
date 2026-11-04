@@ -19,6 +19,7 @@ import (
 	"nestorpos_store/src/httpx"
 	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
+	"nestorpos_store/src/theme"
 )
 
 //go:embed templates/*.html
@@ -65,6 +66,7 @@ var (
 	tImportar      = page("importar", "catalogo")
 	tPedidos       = page("pedidos")
 	tResenas       = page("resenas", "catalogo")
+	tApariencia    = page("apariencia")
 	tPedido        = page("pedido")
 )
 
@@ -75,6 +77,7 @@ type Handler struct {
 	PublicURL    func(t *models.Tenant) string
 	Media        *media.Store // fotos de productos
 	Invalidate   func()       // olvida la caché del sitio tras un cambio
+	Themes       *theme.Registry
 }
 
 // avisos — mensajes de una sola vez tras una redirección (?aviso=clave).
@@ -183,7 +186,10 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/pedidos/{id:[0-9]+}", h.need(SecPedidos, h.pedidoVer)).Methods("GET")
 	a.HandleFunc("/pedidos/{id:[0-9]+}", h.need(SecPedidos, h.pedidoAccion)).Methods("POST")
 
-	for sec, titulo := range map[string]string{SecPagos: "Pagos", SecApariencia: "Apariencia"} {
+	a.HandleFunc("/apariencia", h.need(SecApariencia, h.apariencia)).Methods("GET")
+	a.HandleFunc("/apariencia", h.need(SecApariencia, h.aparienciaPost)).Methods("POST")
+
+	for sec, titulo := range map[string]string{SecPagos: "Pagos"} {
 		sec, titulo := sec, titulo
 		a.HandleFunc("/"+sec, h.need(sec, func(w http.ResponseWriter, r *http.Request) {
 			render(w, tPronto, h.base(r, titulo, sec))

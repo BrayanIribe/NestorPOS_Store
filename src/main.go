@@ -120,7 +120,7 @@ func main() {
 	}
 
 	staticFS, _ := fs.Sub(web.FS, ".")
-	gestor := &admin.Handler{VerifyAccess: inst.verifyAccess, Media: store, Invalidate: resolver.Invalidate, PublicURL: func(t *models.Tenant) string {
+	gestor := &admin.Handler{VerifyAccess: inst.verifyAccess, Media: store, Invalidate: resolver.Invalidate, Themes: themes, PublicURL: func(t *models.Tenant) string {
 		if t.CustomDomain != nil && *t.CustomDomain != "" {
 			return "https://" + *t.CustomDomain
 		}

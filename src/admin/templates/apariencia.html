@@ -1,0 +1,39 @@
+{{define "content"}}
+{{$f := .Form}}{{$csrf := .CSRF}}
+<form method="post" action="/admin/apariencia" class="card stack narrow-wide">
+  <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">
+  <h2>Colores de tu marca</h2>
+  <p class="small muted">Plantilla: {{index .Data "plantilla"}}. Los cambios se ven en tu tienda al guardar.</p>
+  <div class="row2">
+    <label>Color primario
+      <span class="colorpick"><input type="color" name="primario" value="{{$f.Get "primario"}}"><span class="mono small">{{$f.Get "primario"}}</span></span>
+      <small>Botones, precios y enlaces.</small></label>
+    <label>Color secundario
+      <span class="colorpick"><input type="color" name="secundario" value="{{$f.Get "secundario"}}"><span class="mono small">{{$f.Get "secundario"}}</span></span>
+      <small>Ofertas, etiquetas y acentos.</small></label>
+  </div>
+  {{if index .Data "hayPOS"}}
+  <label class="check"><input type="checkbox" name="pos" value="1" {{if $f.Get "pos"}}checked{{end}}> Partir de los colores de Nestor POS
+    <span class="swatch" style="background:{{index .Data "posPrimario"}}"></span>{{with index .Data "posSecundario"}}<span class="swatch" style="background:{{.}}"></span>{{end}}</label>
+  {{end}}
+
+  <h2>Encabezado</h2>
+  <div class="hstyles">
+  {{range index .Data "estilos"}}
+    <label class="hstyle">
+      <input type="radio" name="encabezado" value="{{.Key}}" {{if eq .Key ($f.Get "encabezado")}}checked{{end}}>
+      <span class="hstyle__mock hs-{{if .Key}}{{.Key}}{{else}}theme{{end}}"{{if eq .Key "primary"}} style="--brand:{{$f.Get "primario"}}"{{end}}><i></i><i></i><i></i></span>
+      <b>{{.Label}}</b><small>{{.Help}}</small>
+    </label>
+  {{end}}
+  </div>
+  <div class="inline">
+    <button class="btn primary">Guardar</button>
+    {{if .StoreURL}}<a class="btn small" href="{{.StoreURL}}" target="_blank" rel="noopener">Ver mi tienda</a>{{end}}
+  </div>
+</form>
+<form method="post" action="/admin/apariencia" class="card narrow-wide">
+  <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="restablecer">
+  <p class="small">¿Volver a los colores y al encabezado de la plantilla? <button class="btn small">Restablecer</button></p>
+</form>
+{{end}}

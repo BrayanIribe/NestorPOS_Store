@@ -46,7 +46,7 @@ p{margin:0}
 .pill{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;background:#1fa855;color:#fff;font-weight:700;font-size:14px}
 
 /* ---------- Barra de anuncios ---------- */
-.announce{background:var(--c-text);color:#fff;text-align:center;font-size:13px;padding:7px 16px;min-height:33px}
+.announce{background:var(--c-bar-bg,var(--c-text));color:var(--c-bar-fg,#fff);text-align:center;font-size:13px;padding:7px 16px;min-height:33px}
 .announce span{animation:fadein .4s}
 @keyframes fadein{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 
