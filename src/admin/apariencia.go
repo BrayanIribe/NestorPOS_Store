@@ -12,8 +12,8 @@ import (
 // Apariencia — colores de la marca (como en npos › /settings/business: color
 // primario y secundario) y el estilo del encabezado.
 //
-//	Primario    botones, precios y enlaces
-//	Secundario  ofertas y acentos
+//	Primario    botones, íconos, precios y enlaces
+//	Secundario  pie de página, ofertas y etiquetas
 //	Encabezado  de la plantilla | blanco | gris claro | color primario
 
 var headerStyles = []struct{ Key, Label, Help string }{

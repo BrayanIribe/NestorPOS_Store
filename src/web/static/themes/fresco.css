@@ -23,8 +23,6 @@
 .card--quick .card__add{position:absolute;right:12px;bottom:14px}
 .card--quick .card__out{position:absolute;right:10px;bottom:14px;margin:0;font-size:12px;padding:6px 10px}
 .th-fresco .cats--tiles .cat{background:#fff;border:1.5px solid var(--c-border);aspect-ratio:auto;padding:18px 10px}
-.th-fresco .cat__ic{background:color-mix(in srgb,var(--c-accent) 14%,#fff);color:var(--c-accent);border-radius:999px}
+.th-fresco .cat__ic{background:color-mix(in srgb,var(--c-primary) 12%,#fff);color:var(--c-primary);border-radius:999px}
 .th-fresco .cat__name{color:var(--c-text)}
 .th-fresco .hero--boxed .slider{border-radius:28px}
-.th-fresco .ftr{background:#173a2a;color:#eaf5ee}
-.th-fresco .ftr .logo__mark{background:#eaf5ee;color:#173a2a}

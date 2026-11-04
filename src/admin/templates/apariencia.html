@@ -7,10 +7,10 @@
   <div class="row2">
     <label>Color primario
       <span class="colorpick"><input type="color" name="primario" value="{{$f.Get "primario"}}"><span class="mono small">{{$f.Get "primario"}}</span></span>
-      <small>Botones, precios y enlaces.</small></label>
+      <small>Botones, íconos, precios y enlaces.</small></label>
     <label>Color secundario
       <span class="colorpick"><input type="color" name="secundario" value="{{$f.Get "secundario"}}"><span class="mono small">{{$f.Get "secundario"}}</span></span>
-      <small>Ofertas, etiquetas y acentos.</small></label>
+      <small>Pie de página, ofertas y etiquetas.</small></label>
   </div>
   {{if index .Data "hayPOS"}}
   <label class="check"><input type="checkbox" name="pos" value="1" {{if $f.Get "pos"}}checked{{end}}> Partir de los colores de Nestor POS

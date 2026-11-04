@@ -14,7 +14,7 @@
 @media (max-width:1023px){.hdr--mega .hdr__top .hdr__row{min-height:58px;justify-content:space-between}.hdr--mega .hdr__nav .hdr__row{min-height:62px}.hdr--mega .logo{margin:0 auto}}
 .th-mercado .cat{border-radius:26px;padding:22px 10px 16px}
 .th-mercado .cat__ic{background:transparent;width:70px;height:70px}
-.th-mercado .cat__ic .ic{width:44px;height:44px;stroke-width:1.4;color:var(--c-accent)}
+.th-mercado .cat__ic .ic{width:44px;height:44px;stroke-width:1.4;color:var(--c-primary)}
 .th-mercado .cat__name{font-size:15.5px}
 .th-mercado .card{border-radius:22px}
 .th-mercado .card__img{padding:16px 16px 6px}
