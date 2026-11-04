@@ -10,10 +10,12 @@
 {{$f := .Form}}{{$csrf := .CSRF}}{{$ed := index .Data "editando"}}{{$ratio := index .Data "ratio"}}
 <p class="small muted">El banner principal de tu portada: imágenes, videos cortos o banners de texto; hasta {{index .Data "max"}}. Cada cuadro mide <b>{{$ratio}}</b> (medida ideal {{index .Data "medida"}} px) y así se ve en computadora y en celular.</p>
 {{$ss := index .Data "slides"}}
+{{if gt (len $ss) 1}}<p class="small muted">Arrastra una diapositiva desde la agarradera para cambiar el orden; se guarda al soltarla.</p>{{end}}
 {{if not $ss}}<div class="card empty"><p>Tu carrusel está vacío: la portada muestra un banner con el nombre de tu tienda.</p></div>{{else}}
-<div class="plist ratio-{{index .Data "alto"}}">
+<div class="plist ratio-{{index .Data "alto"}}" data-sortable data-csrf="{{$csrf}}">
 {{range $ss}}
-  <div class="prow srow">
+  <div class="prow srow" data-i="{{.I}}">
+    <span class="grip" title="Arrastra para cambiar el orden" aria-hidden="true"></span>
     <span class="pvpair"><span class="pvd">{{template "pv" (dict "B" .Image "M" false)}}</span><span class="pvm">{{template "pv" (dict "B" .Image "M" true)}}</span></span>
     <span class="pinfo"><b>{{if .Title}}{{.Title}}{{else}}(sin título){{end}}</b><small>{{.KindName}}{{if eq .Fit "contain"}} · completa con relleno{{else if ne .Kind "text"}} · recortada al cuadro{{end}}{{with .Link}} · lleva a {{.}}{{end}}{{if .MobileURL}} · con versión para celular{{end}}</small></span>
     <span class="sacts">

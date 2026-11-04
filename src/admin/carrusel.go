@@ -236,6 +236,32 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 			s.Enabled = true
 			s.Settings["autoplay"], s.Settings["height"], s.Settings["layout"] = ap, alto, ancho
 		}
+	case "orden": // arrastrar y soltar: «orden» = índices actuales en el orden nuevo
+		parts := strings.Split(f.Get("orden"), ",")
+		if len(parts) != len(slides) {
+			fail("El carrusel cambió mientras lo ordenabas: recarga la página.")
+			return
+		}
+		perm := make([]int, len(parts))
+		seen := map[int]bool{}
+		for k, p := range parts {
+			n, err := strconv.Atoi(strings.TrimSpace(p))
+			if err != nil || n < 0 || n >= len(slides) || seen[n] {
+				fail("Orden inválido.")
+				return
+			}
+			seen[n], perm[k] = true, n
+		}
+		apply = func(c *storecfg.Config) {
+			if len(c.Banners.Hero) != len(perm) {
+				return
+			}
+			out := make([]storecfg.Image, len(perm))
+			for k, n := range perm {
+				out[k] = c.Banners.Hero[n]
+			}
+			c.Banners.Hero = out
+		}
 	case "subir", "bajar", "quitar":
 		if !inRange {
 			fail("Esa diapositiva ya no existe.")

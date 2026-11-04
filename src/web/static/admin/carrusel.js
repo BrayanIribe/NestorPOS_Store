@@ -58,3 +58,53 @@
   form.addEventListener('input', function (e) { if (e.target.matches('[data-pv-title],[data-pv-cta]')) render(); });
   render();
 })();
+
+// Arrastrar y soltar para ordenar el carrusel. Con eventos de puntero (sirve igual
+// con mouse y con el dedo; el drag-and-drop nativo de HTML5 no funciona en iPhone).
+// Al soltar se manda el orden nuevo (índices actuales) y se recarga.
+(function () {
+  var list = document.querySelector('[data-sortable]');
+  if (!list) return;
+  var drag = null;
+  list.addEventListener('pointerdown', function (e) {
+    var grip = e.target.closest('.grip');
+    if (!grip) return;
+    var row = grip.closest('[data-i]');
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    var before = Array.prototype.map.call(list.querySelectorAll('[data-i]'), function (r) { return r.dataset.i; }).join(',');
+    drag = { row: row, grip: grip, y: e.clientY, before: before };
+    row.classList.add('is-dragging');
+  });
+  list.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dy = e.clientY - drag.y;
+    drag.row.style.transform = 'translateY(' + dy + 'px)';
+    var rows = Array.prototype.slice.call(list.querySelectorAll('[data-i]'));
+    var mid = drag.row.getBoundingClientRect();
+    var center = mid.top + mid.height / 2;
+    rows.forEach(function (r) {
+      if (r === drag.row) return;
+      var b = r.getBoundingClientRect(), c = b.top + b.height / 2;
+      var idx = rows.indexOf(r), me = rows.indexOf(drag.row);
+      if (idx < me && center < c) { list.insertBefore(drag.row, r); reset(e); }
+      else if (idx > me && center > c) { list.insertBefore(drag.row, r.nextSibling); reset(e); }
+    });
+  });
+  function reset(e) { drag.y = e.clientY; drag.row.style.transform = ''; }
+  function end() {
+    if (!drag) return;
+    var d = drag; drag = null;
+    d.row.classList.remove('is-dragging');
+    d.row.style.transform = '';
+    var order = Array.prototype.map.call(list.querySelectorAll('[data-i]'), function (r) { return r.dataset.i; }).join(',');
+    if (order === d.before) return;
+    list.classList.add('is-saving');
+    var body = new URLSearchParams({ _csrf: list.dataset.csrf, accion: 'orden', orden: order });
+    fetch('/admin/apariencia/carrusel', { method: 'POST', body: body, credentials: 'same-origin' })
+      .then(function (r) { location.href = (r.redirected && r.url.indexOf('aviso=guardado') > 0) ? r.url : '/admin/apariencia/carrusel'; })
+      .catch(function () { location.reload(); });
+  }
+  list.addEventListener('pointerup', end);
+  list.addEventListener('pointercancel', end);
+})();

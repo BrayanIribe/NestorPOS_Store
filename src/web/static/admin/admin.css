@@ -225,3 +225,9 @@ ul.timeline{list-style:none;padding:0;margin:0}ul.timeline li{padding:6px 0;bord
 [hidden]{display:none!important}
 .pvpair .pv__cap{font-size:10px;padding:4px 6px}.pvpair .pv__cap em{display:none}
 .pvpair .pvm .pv__cap{display:none}
+.plist .srow{grid-template-columns:auto auto 1fr auto}
+.grip{width:22px;height:40px;cursor:grab;touch-action:none;border-radius:6px;
+  background-image:radial-gradient(circle,#9aa1ae 1.6px,transparent 1.8px);background-size:8px 8px;background-position:3px 4px;opacity:.8}
+.grip:hover{opacity:1;background-color:#f1f3f8}
+.srow.is-dragging{position:relative;z-index:5;box-shadow:0 12px 28px -12px rgba(30,40,70,.35);cursor:grabbing}
+.is-saving{opacity:.6;pointer-events:none}
