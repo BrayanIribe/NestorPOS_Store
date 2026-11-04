@@ -60,6 +60,8 @@ var (
 	tProducto      = page("producto")
 	tDepartamentos = page("departamentos", "catalogo")
 	tConectores    = page("conectores")
+	tOfertas       = page("ofertas", "catalogo")
+	tOferta        = page("oferta", "catalogo")
 )
 
 // Handler — el gestor. VerifyAccess pregunta a nfact por un código de acceso
@@ -153,6 +155,11 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/catalogo", h.need(SecCatalogo, h.catalogo)).Methods("GET")
 	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoNuevo)).Methods("GET")
 	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoGuardar)).Methods("POST")
+	a.HandleFunc("/catalogo/ofertas", h.need(SecCatalogo, h.ofertas)).Methods("GET")
+	a.HandleFunc("/catalogo/ofertas/nueva", h.need(SecCatalogo, h.ofertaNueva)).Methods("GET")
+	a.HandleFunc("/catalogo/ofertas/nueva", h.need(SecCatalogo, h.ofertaGuardar)).Methods("POST")
+	a.HandleFunc("/catalogo/ofertas/{id:[0-9]+}", h.need(SecCatalogo, h.ofertaVer)).Methods("GET")
+	a.HandleFunc("/catalogo/ofertas/{id:[0-9]+}", h.need(SecCatalogo, h.ofertaGuardar)).Methods("POST")
 	a.HandleFunc("/catalogo/departamentos", h.need(SecCatalogo, h.departamentos)).Methods("GET")
 	a.HandleFunc("/catalogo/departamentos", h.need(SecCatalogo, h.departamentosPost)).Methods("POST")
 	a.HandleFunc("/catalogo/{id:[0-9]+}", h.need(SecCatalogo, h.productoEditar)).Methods("GET")

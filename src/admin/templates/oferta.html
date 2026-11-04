@@ -1,0 +1,69 @@
+{{define "content"}}
+{{template "subnav" .}}
+{{$o := index .Data "oferta"}}{{$manual := or (not $o) (index .Data "manual")}}{{$f := .Form}}{{$csrf := .CSRF}}{{$sel := index .Data "diasSel"}}
+<p class="muted small"><a href="/admin/catalogo/ofertas">Ofertas</a> › {{if $o}}{{$o.Name}}{{else}}Nueva{{end}}{{with index .Data "estado"}} · <span class="tag st-{{.}}">{{if eq . "vigente"}}Vigente ahora{{else if eq . "programada"}}Programada{{else if eq . "vencida"}}Vencida{{else}}Fuera de horario{{end}}</span>{{end}}</p>
+{{if not $manual}}<p class="alert warn">Esta oferta viene de <b>Nestor POS</b>: se cambia en la caja.</p>{{end}}
+
+<form method="post" action="{{if $o}}/admin/catalogo/ofertas/{{$o.ID}}{{else}}/admin/catalogo/ofertas/nueva{{end}}" class="card stack narrow-wide">
+  <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">
+  <div class="row2">
+    <label>Nombre<input name="nombre" value="{{$f.Get "nombre"}}" maxlength="160" required {{if not $manual}}disabled{{end}}></label>
+    <label>Color de la etiqueta<input type="color" name="color" value="{{$f.Get "color"}}" {{if not $manual}}disabled{{end}}></label>
+  </div>
+  <div class="row2">
+    <label>Descuento<select name="tipo" {{if not $manual}}disabled{{end}}>{{$t := $f.Get "tipo"}}
+      <option value="0" {{if eq $t "0"}}selected{{end}}>Porcentaje</option>
+      <option value="1" {{if eq $t "1"}}selected{{end}}>Monto menos por pieza</option>
+      <option value="2" {{if eq $t "2"}}selected{{end}}>Precio fijo</option></select></label>
+    <label>Valor<input name="valor" value="{{$f.Get "valor"}}" inputmode="decimal" placeholder="Ej. 15 (%) o 25.00 ($)" {{if not $manual}}disabled{{end}}><small>En los mismos términos que el precio del producto (con o sin impuestos).</small></label>
+  </div>
+  <div class="row2">
+    <label>Inicia<input type="date" name="inicio" value="{{$f.Get "inicio"}}" {{if not $manual}}disabled{{end}}></label>
+    <label>Termina<input type="date" name="fin" value="{{$f.Get "fin"}}" {{if not $manual}}disabled{{end}}></label>
+  </div>
+  <div class="row2">
+    <label>Desde la hora<input name="hora_ini" value="{{$f.Get "hora_ini"}}" placeholder="HH:MM (opcional)" {{if not $manual}}disabled{{end}}></label>
+    <label>Hasta la hora<input name="hora_fin" value="{{$f.Get "hora_fin"}}" placeholder="HH:MM (opcional)" {{if not $manual}}disabled{{end}}></label>
+  </div>
+  <div><span class="small muted">Días</span>
+    <div class="days">{{range index .Data "dias"}}<label class="check"><input type="checkbox" name="dia" value="{{.Bit}}" {{if index $sel (printf "%d" .Bit)}}checked{{end}} {{if not $manual}}disabled{{end}}> {{.Label}}</label>{{end}}</div>
+  </div>
+  {{if $manual}}<button class="btn primary">Guardar oferta</button>{{end}}
+</form>
+
+{{if $o}}
+<div class="card stack narrow-wide">
+  <h2>Productos en oferta</h2>
+  {{if $manual}}
+  <div class="row2">
+    <form method="post" action="/admin/catalogo/ofertas/{{$o.ID}}" class="stack">
+      <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="agregar_codigos">
+      <label>Por código<textarea name="codigos" rows="3" placeholder="SKU o código de barras, uno por renglón"></textarea></label>
+      <button class="btn small">Agregar</button>
+    </form>
+    <form method="post" action="/admin/catalogo/ofertas/{{$o.ID}}" class="stack">
+      <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="agregar_dep">
+      <label>Todo un departamento<select name="departamento"><option value="">Elige…</option>{{range index .Data "deps"}}<option value="{{.SyncUUID}}">{{.Name}}</option>{{end}}</select></label>
+      <button class="btn small">Agregar departamento</button>
+    </form>
+  </div>
+  {{end}}
+  {{with index .Data "productos"}}
+  <div class="plist">
+    {{range .}}
+    <div class="prow orow">
+      <span class="pinfo"><b>{{.Name}}</b><small>{{.Code}}</small></span>
+      <span class="pprice"><s class="muted">{{.Price}}</s>{{.OfferPri}}</span>
+      {{if $manual}}<form method="post" action="/admin/catalogo/ofertas/{{$o.ID}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="quitar_prod"><input type="hidden" name="disc" value="{{.DiscID}}"><button class="btn small">Quitar</button></form>{{end}}
+    </div>
+    {{end}}
+  </div>
+  {{else}}<p class="muted small">Todavía no tiene productos.</p>{{end}}
+</div>
+{{if $manual}}
+<div class="card narrow-wide"><details><summary class="danger">Eliminar oferta</summary>
+  <form method="post" action="/admin/catalogo/ofertas/{{$o.ID}}" class="inline"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="borrar"><span class="small">Los precios vuelven a la normalidad.</span><button class="btn small danger">Sí, eliminar</button></form>
+</details></div>
+{{end}}
+{{end}}
+{{end}}

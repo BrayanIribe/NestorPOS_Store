@@ -176,10 +176,14 @@ type Offer struct {
 	EndHour    string `gorm:"size:5"`
 	ActiveDays uint   // bitmask Lu=1 … Do=64 (0 = todos)
 	OfferType  uint
-	Color      string `gorm:"size:16"`
-	Deleted    bool
-	RowHash    string `gorm:"size:64"`
-	UpdatedAt  time.Time
+	// Descuento de la oferta (sólo las del gestor: una oferta = un descuento para
+	// todos sus productos). Las de la caja lo llevan por producto.
+	DiscountType  uint
+	DiscountValue int64
+	Color         string `gorm:"size:16"`
+	Deleted       bool
+	RowHash       string `gorm:"size:64"`
+	UpdatedAt     time.Time
 }
 
 type OfferProductDiscount struct {

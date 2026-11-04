@@ -1,0 +1,19 @@
+{{define "content"}}
+{{template "subnav" .}}
+<div class="toolbar">
+  <p class="muted small">Descuentos con vigencia. La tienda muestra el precio tachado mientras la oferta está vigente.</p>
+  <a href="/admin/catalogo/ofertas/nueva" class="btn primary small">Nueva oferta</a>
+</div>
+{{$os := index .Data "ofertas"}}
+{{if not $os}}<div class="card empty"><p>Todavía no hay ofertas.</p></div>{{else}}
+<div class="plist">
+{{range $os}}
+  <a class="prow orow" href="/admin/catalogo/ofertas/{{.ID}}">
+    <span class="odot" style="background:{{.Color}}"></span>
+    <span class="pinfo"><b>{{.Name}}</b><small>{{.Descuento}} · {{.Productos}} producto(s) · del {{.StartDate}} al {{.EndDate}}{{with .Horario}} · {{.}}{{end}}</small></span>
+    <span class="ptags">{{if not .Manual}}<span class="tag blue">Nestor POS</span>{{end}}<span class="tag st-{{.Estado}}">{{if eq .Estado "vigente"}}Vigente ahora{{else if eq .Estado "programada"}}Programada{{else if eq .Estado "vencida"}}Vencida{{else}}Fuera de horario{{end}}</span></span>
+  </a>
+{{end}}
+</div>
+{{end}}
+{{end}}
