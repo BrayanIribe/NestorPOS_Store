@@ -120,7 +120,8 @@
 {{if $co.PickupOn}}<label class="choice"><input type="radio" name="delivery" value="pickup"{{if eq $f.delivery "pickup"}} checked{{end}}><span>{{icon "store"}}<strong>Recoger en tienda</strong><small>Sin costo</small></span></label>{{end}}
 {{if $co.DeliveryOn}}<label class="choice"><input type="radio" name="delivery" value="delivery"{{if eq $f.delivery "delivery"}} checked{{end}}><span>{{icon "truck"}}<strong>Envío a domicilio</strong><small>{{if $co.ShippingCents}}{{money $co.ShippingCents}}{{else}}Gratis{{end}}</small></span></label>{{end}}
 </div>
-<div data-for="pickup">{{range $i, $p := $co.Pickup}}<label class="choice choice--wide"><input type="radio" name="pickup" value="{{$p.Key}}"{{if or (eq $f.pickup $p.Key) (and (not $f.pickup) (eq $i 0))}} checked{{end}}><span><strong>{{$p.Name}}</strong><small>{{$p.Address}}{{with $p.Hours}} · {{.}}{{end}}</small></span></label>{{end}}{{with $e.pickup}}<p class="field__err">{{.}}</p>{{end}}</div>
+<div data-for="pickup">{{if $co.Pickup}}<p class="choice-title">¿Dónde lo recoges?</p>
+<div class="choice-row">{{range $i, $p := $co.Pickup}}<label class="choice"><input type="radio" name="pickup" value="{{$p.Key}}"{{if or (eq $f.pickup $p.Key) (and (not $f.pickup) (eq $i 0))}} checked{{end}}><span>{{icon "map-pin"}}<strong>{{$p.Name}}</strong><small>{{if $p.Address}}{{$p.Address}}{{else}}Sucursal{{end}}{{with $p.Hours}} · {{.}}{{end}}</small></span></label>{{end}}</div>{{end}}{{with $e.pickup}}<p class="field__err">{{.}}</p>{{end}}</div>
 <div class="fields" data-for="delivery">
 <label class="field field--wide"><span>Calle y número</span><input name="street" value="{{$f.street}}" autocomplete="address-line1">{{with $e.street}}<em class="field__err">{{.}}</em>{{end}}</label>
 <label class="field"><span>Colonia</span><input name="colony" value="{{$f.colony}}" autocomplete="address-level3"></label>
