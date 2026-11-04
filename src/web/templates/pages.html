@@ -13,8 +13,8 @@
 {{range .}}<a class="opt" href="{{.URL}}"><span>{{.Name}}</span><em>{{.Count}}</em></a>{{end}}
 </fieldset>{{end}}{{end}}
 {{with .Result.Families}}<fieldset><legend>Categoría</legend>
-<label class="opt"><input type="radio" name="familia" value="" data-autosubmit{{if not $pd.Family}} checked{{end}}><span>Todas</span></label>
-{{range .}}<label class="opt"><input type="radio" name="familia" value="{{.UUID}}" data-autosubmit{{if eq .UUID $pd.Family}} checked{{end}}><span>{{.Name}}</span><em>{{.Count}}</em></label>{{end}}
+<label class="opt opt--pick"><input type="radio" name="familia" value="" data-autosubmit{{if not $pd.Family}} checked{{end}}><span>Todas</span></label>
+{{range .}}<label class="opt opt--pick"><input type="radio" name="familia" value="{{.UUID}}" data-autosubmit{{if eq .UUID $pd.Family}} checked{{end}}><span>{{.Name}}</span><em>{{.Count}}</em></label>{{end}}
 </fieldset>{{end}}
 <fieldset><legend>Precio</legend>
 <div class="range"><input name="min" inputmode="decimal" placeholder="Mín" value="{{.MinQ}}" aria-label="Precio mínimo"><span>a</span><input name="max" inputmode="decimal" placeholder="Máx" value="{{.MaxQ}}" aria-label="Precio máximo"></div>
@@ -140,6 +140,8 @@
 {{define "page:checkout"}}{{template "head" .}}{{$co := .Checkout}}{{$f := $co.Form}}{{$e := $co.Errors}}
 <div class="wrap page page--narrow">
 <h1 class="page__title">Confirmar pedido</h1>
+{{if .Customer}}<p class="notice notice--info">{{icon "user"}}<span>Compras como <strong>{{.Customer.Name}}</strong>; usamos los datos de tu cuenta. <a href="/cuenta">Mi cuenta</a></span></p>
+{{else}}<p class="notice notice--info">{{icon "user"}}<span>¿Tienes cuenta? <a href="/cuenta/entrar?volver=/checkout">Entra</a> para usar tus datos y direcciones guardadas, o compra como invitado.</span></p>{{end}}
 {{with $e.form}}<p class="notice notice--warn">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 <form class="checkout" action="/checkout" method="post" data-checkout novalidate>
 <div class="checkout__main">
@@ -151,11 +153,13 @@
 <div data-for="pickup">{{if $co.Pickup}}{{$solaSuc := eq (len $co.Pickup) 1}}<p class="choice-title">{{if $solaSuc}}Lo recoges en{{else}}¿Dónde lo recoges?{{end}}</p>
 <div class="choice-row">{{range $i, $p := $co.Pickup}}<label class="choice{{if $solaSuc}} choice--only{{end}}"><input type="radio" name="pickup" value="{{$p.Key}}"{{if or (eq $f.pickup $p.Key) (and (not $f.pickup) (eq $i 0))}} checked{{end}}><span>{{icon "map-pin"}}<strong>{{$p.Name}}</strong><small>{{if $p.Address}}{{$p.Address}}{{else}}Sucursal{{end}}{{with $p.Hours}} · {{.}}{{end}}</small>{{if $solaSuc}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{end}}</div>{{end}}{{with $e.pickup}}<p class="field__err">{{.}}</p>{{end}}</div>
 <div class="fields" data-for="delivery">
+{{if gt (len $co.Addresses) 1}}<label class="field field--wide"><span>Mis direcciones</span><select data-addr-pick>{{range $co.Addresses}}<option data-street="{{.Street}}" data-colony="{{.Colony}}" data-zip="{{.Zip}}" data-city="{{.City}}" data-refs="{{.Refs}}">{{if .Label}}{{.Label}}: {{end}}{{.Street}}, CP {{.Zip}}</option>{{end}}</select></label>{{end}}
 <label class="field field--wide"><span>Calle y número</span><input name="street" value="{{$f.street}}" autocomplete="address-line1">{{with $e.street}}<em class="field__err">{{.}}</em>{{end}}</label>
 <label class="field"><span>Colonia</span><input name="colony" value="{{$f.colony}}" autocomplete="address-level3"></label>
 <label class="field"><span>Código postal</span><input name="zip" value="{{$f.zip}}" inputmode="numeric" maxlength="5" autocomplete="postal-code">{{with $e.zip}}<em class="field__err">{{.}}</em>{{end}}</label>
 <label class="field"><span>Ciudad</span><input name="city" value="{{$f.city}}" autocomplete="address-level2"></label>
 <label class="field field--wide"><span>Referencias (opcional)</span><input name="refs" value="{{$f.refs}}" placeholder="Entre calles, color de la fachada…"></label>
+{{if .Customer}}<label class="opt field--wide"><input type="checkbox" name="guardar_dir" value="1"{{if not $co.Addresses}} checked{{end}}><span>Guardar esta dirección en mi cuenta</span></label>{{end}}
 {{with .Cfg.Checkout.DeliveryNote}}<p class="muted small field--wide">{{.}}</p>{{end}}
 </div>
 </fieldset>

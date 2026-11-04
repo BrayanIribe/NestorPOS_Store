@@ -124,6 +124,7 @@ func autoMigrate(g *gorm.DB) error {
 		&EditorSession{}, &Asset{},
 		&AdminUser{}, &AdminSession{},
 		&Review{}, &SearchUsage{}, &Notification{},
+		&Customer{}, &CustomerAddress{}, &CustomerSession{}, &CustomerCode{},
 	); err != nil {
 		return err
 	}

@@ -40,6 +40,7 @@ type Order struct {
 	PickupKey      string `gorm:"size:64" json:"pickup_location_key"`
 	PickupName     string `gorm:"size:160" json:"pickup_location_name"`
 
+	CustomerID    *uint  `gorm:"index" json:"-"` // cuenta del comprador (nil = invitado)
 	CustomerName  string `gorm:"size:160" json:"customer_name"`
 	CustomerPhone string `gorm:"size:32" json:"customer_phone"`
 	CustomerEmail string `gorm:"size:160" json:"customer_email"`

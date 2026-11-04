@@ -68,6 +68,8 @@ type CartSummary struct {
 
 // PageData: lo que recibe cualquier plantilla de página.
 type PageData struct {
+	Customer     *models.Customer // comprador con sesión (nil = invitado)
+	Account      *AccountView
 	PrimaryColor string // color primario efectivo (manifiesto, theme-color)
 	S            *StoreInfo
 	Cfg          *storecfg.Config
@@ -168,6 +170,7 @@ func (s *Server) base(w http.ResponseWriter, r *http.Request) (*PageData, *catal
 		Depts: cat.Departments(), Cart: readCart(r, s.Cfg.SecretKey).summary(), Preview: preview,
 		Path: r.URL.Path, RawQuery: r.URL.RawQuery, TracksStock: cat.TracksStock(),
 	}
+	pd.Customer = s.currentCustomer(r, t)
 	pd.Meta = Meta{Title: firstNonEmpty(cfg.SEO.Title, name), Description: firstNonEmpty(cfg.SEO.Description, "Compra en línea en "+name+". Recoge en tienda o recibe a domicilio."),
 		Canonical: pd.S.URL + r.URL.Path, Image: absURL(pd.S.URL, cfg.SEO.ShareImage), OGType: "website"}
 	if preview {

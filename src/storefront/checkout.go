@@ -31,6 +31,7 @@ import (
 
 type CheckoutView struct {
 	Cart            *CartView
+	Addresses       []models.CustomerAddress // de la cuenta (comprador con sesión)
 	PickupOn        bool
 	DeliveryOn      bool
 	PickupMethods   []payments.Method
@@ -41,6 +42,24 @@ type CheckoutView struct {
 	TotalDelivery   int64
 	Form            map[string]string
 	Errors          map[string]string
+}
+
+// saveCheckoutAddress guarda en la cuenta la dirección de un pedido a domicilio
+// (si el comprador lo pidió y no la tenía ya).
+func saveCheckoutAddress(c *models.Customer, o *models.Order) {
+	db := models.DB()
+	var n int64
+	db.Model(&models.CustomerAddress{}).Where("customer_id = ? AND street = ? AND zip = ?", c.ID, o.AddrStreet, o.AddrZip).Count(&n)
+	if n > 0 {
+		return
+	}
+	var total int64
+	db.Model(&models.CustomerAddress{}).Where("customer_id = ?", c.ID).Count(&total)
+	if total >= 10 {
+		return
+	}
+	db.Create(&models.CustomerAddress{CustomerID: c.ID, Street: o.AddrStreet, Colony: o.AddrColony, Zip: o.AddrZip, City: o.AddrCity,
+		Refs: o.AddrRefs, IsDefault: total == 0})
 }
 
 func (s *Server) checkoutView(cat *catalog.Catalog, cfg *storecfg.Config, t *models.Tenant, cv *CartView) *CheckoutView {
@@ -84,6 +103,15 @@ func (s *Server) CheckoutPage(w http.ResponseWriter, r *http.Request) {
 	}
 	pd.Checkout = s.checkoutView(cat, pd.Cfg, t, cv)
 	pd.Checkout.Form["delivery"] = defaultDelivery(pd.Checkout)
+	if c := pd.Customer; c != nil {
+		f := pd.Checkout.Form
+		f["name"], f["phone"], f["email"], f["rfc"] = c.Name, c.Phone, c.Email, c.RFC
+		models.DB().Where("customer_id = ?", c.ID).Order("is_default DESC, id").Find(&pd.Checkout.Addresses)
+		if len(pd.Checkout.Addresses) > 0 {
+			a := pd.Checkout.Addresses[0]
+			f["street"], f["colony"], f["zip"], f["city"], f["refs"] = a.Street, a.Colony, a.Zip, a.City, a.Refs
+		}
+	}
 	pd.Cart.Count = cv.Count
 	pd.Title = "Confirmar pedido"
 	pd.Meta.Title = "Confirmar pedido · " + pd.S.Name
@@ -198,6 +226,9 @@ func (s *Server) CheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		Notes: limit(f["notes"], 500), InvoiceRequested: invoice, InvoiceRFC: strings.ToUpper(limit(f["rfc"], 13)),
 		SubtotalCents: cv.SubtotalCents, ShippingCents: shipping, TotalCents: cv.SubtotalCents + shipping,
 	}
+	if pd.Customer != nil {
+		order.CustomerID = &pd.Customer.ID
+	}
 	if pickup != nil {
 		order.PickupKey, order.PickupName = pickup.Key, pickup.Name
 	} else {
@@ -220,6 +251,9 @@ func (s *Server) CheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 		pd.Checkout = co
 		s.render(w, r, pd, "page:checkout", http.StatusInternalServerError)
 		return
+	}
+	if pd.Customer != nil && order.DeliveryMethod == "delivery" && r.FormValue("guardar_dir") == "1" {
+		saveCheckoutAddress(pd.Customer, order)
 	}
 	if order.Status == models.OrderNew { // con pago en línea, al confirmarse el pago
 		notify.Order(nil, order, notify.KindNew)

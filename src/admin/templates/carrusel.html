@@ -87,8 +87,10 @@
         <template data-icons>{{range index .Data "iconos"}}<span data-icon="{{.Key}}">{{icon .Key}}</span>{{end}}</template>
       </fieldset>
       <fieldset class="fitbox" data-only="video"><legend class="small">Cómo se acomoda en el cuadro</legend>
-        <label class="check"><input type="radio" name="ajuste" value="" {{if ne ($f.Get "ajuste") "contain"}}checked{{end}}> Recortar para llenar el cuadro</label>
-        <label class="check"><input type="radio" name="ajuste" value="contain" {{if eq ($f.Get "ajuste") "contain"}}checked{{end}}> Mostrar completa, con relleno</label>
+        <div class="hstyles">
+          <label class="hstyle"><input type="radio" name="ajuste" value="" {{if ne ($f.Get "ajuste") "contain"}}checked{{end}}><b>Recortar</b><small>Llena el cuadro; se pierden las orillas.</small></label>
+          <label class="hstyle"><input type="radio" name="ajuste" value="contain" {{if eq ($f.Get "ajuste") "contain"}}checked{{end}}><b>Completa</b><small>Se ve entera, con relleno de color.</small></label>
+        </div>
         <div class="row2">
           <label>Enfoque del recorte<select name="enfoque">{{$fo := $f.Get "enfoque"}}{{range index .Data "focos"}}<option value="{{.Key}}" {{if eq .Key $fo}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
           <label>Color de relleno<span class="colorpick"><input type="color" name="relleno" value="{{$f.Get "relleno"}}"></span></label>

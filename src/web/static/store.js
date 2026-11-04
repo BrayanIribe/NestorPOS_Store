@@ -287,6 +287,16 @@
       .then(function () { if (btn) btn.disabled = false; });
   });
 
+  // ---- Checkout: elegir una dirección guardada de la cuenta ----
+  var addrPick = $('[data-addr-pick]');
+  if (addrPick) addrPick.addEventListener('change', function () {
+    var o = addrPick.options[addrPick.selectedIndex];
+    ['street', 'colony', 'zip', 'city', 'refs'].forEach(function (k) {
+      var el = document.querySelector('[data-checkout] [name="' + k + '"]');
+      if (el) el.value = o.getAttribute('data-' + k) || '';
+    });
+  });
+
   // ---- Panel lateral del carrito ----
   // Se abre al agregar un producto y con el ícono del carrito. El servidor manda el
   // panel ya armado (/carrito/panel: misma lógica que /carrito); aquí sólo se pinta

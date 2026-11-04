@@ -137,6 +137,14 @@ func main() {
 	go finder.Run(ctx, models.InstanceTenant)
 	// Avisos de pedidos (correo y SMS por nfact).
 	notify.StoreURL = gestor.PublicURL
+	// Códigos de las cuentas de comprador: se mandan al momento (no por la cola).
+	storefront.SendMessage = func(m nfact.Message) error {
+		c := inst.client()
+		if c == nil {
+			return errors.New("la tienda no está activada")
+		}
+		return c.SendMessage(m)
+	}
 	gestor.SMSBalance = func() (int, error) {
 		c := inst.client()
 		if c == nil {

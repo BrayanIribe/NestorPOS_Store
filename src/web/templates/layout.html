@@ -63,7 +63,7 @@
 <div class="search__suggest" hidden></div>
 </form>{{end}}
 
-{{define "cart-link"}}<a class="icon-btn cart-link" href="/carrito" aria-label="Carrito">{{icon "cart"}}<span class="badge" data-cart-count{{if not .Cart.Count}} hidden{{end}}>{{.Cart.Count}}</span></a>{{end}}
+{{define "cart-link"}}<a class="icon-btn acct-link" href="/cuenta" aria-label="{{if .Customer}}Mi cuenta{{else}}Entrar o crear cuenta{{end}}" title="{{if .Customer}}Mi cuenta{{else}}Entrar{{end}}">{{icon "user"}}</a><a class="icon-btn cart-link" href="/carrito" aria-label="Carrito">{{icon "cart"}}<span class="badge" data-cart-count{{if not .Cart.Count}} hidden{{end}}>{{.Cart.Count}}</span></a>{{end}}
 
 {{define "header"}}{{if eq .Theme.Header "mega"}}{{template "header:mega" .}}{{else if eq .Theme.Header "centered"}}{{template "header:centered" .}}{{else if eq .Theme.Header "compact"}}{{template "header:compact" .}}{{else}}{{template "header:simple" .}}{{end}}{{template "drawer" .}}{{end}}
 
