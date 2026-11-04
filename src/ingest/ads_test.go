@@ -59,4 +59,27 @@ func TestReconcileAds(t *testing.T) {
 	if hs[0].URL != "/media/x/ads/h4.jpg" || hs[0].Crop != "" || hs[0].SourceOff {
 		t.Fatalf("archivo nuevo: %+v", hs[0])
 	}
+
+	// El comercio quita el 2 de la tienda: la caja lo sigue mandando y no regresa.
+	c.Banners.Hero = append(c.Banners.Hero[:1], c.Banners.Hero[2:]...)
+	c.Banners.RemovedPOS = []storecfg.RemovedAd{{ID: 2, Name: "Piñatas"}}
+	reconcileAds(c, ads, media)
+	for _, b := range c.Banners.Hero {
+		if b.SourceID == 2 {
+			t.Fatalf("un anuncio quitado regresó: %+v", c.Banners.Hero)
+		}
+	}
+	if len(c.Banners.RemovedPOS) != 1 {
+		t.Fatalf("se perdió el quitado: %+v", c.Banners.RemovedPOS)
+	}
+	// npos lo borra: ya no hay nada que recordar.
+	reconcileAds(c, ads[:1], media)
+	if len(c.Banners.RemovedPOS) != 0 {
+		t.Fatalf("el quitado debía olvidarse: %+v", c.Banners.RemovedPOS)
+	}
+	// Restaurado (fuera de la lista) y de vuelta en la caja: regresa al final.
+	reconcileAds(c, ads, media)
+	if last := c.Banners.Hero[len(c.Banners.Hero)-1]; last.SourceID != 2 || last.Title != "" {
+		t.Fatalf("restaurado: %+v", c.Banners.Hero)
+	}
 }

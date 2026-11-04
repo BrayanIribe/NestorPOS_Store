@@ -2,13 +2,14 @@
 
 {{define "pv"}}{{/* Vista previa de una diapositiva con su ajuste real. .B = diapositiva, .M = usar la versión de celular */}}{{$b := .B}}
 <span class="pv{{if eq $b.Fit "contain"}} fit-contain{{end}}{{with $b.Focus}} focus-{{.}}{{end}}"{{if and (eq $b.Fit "contain") $b.Bg}} style="background:{{$b.Bg}}"{{end}}>
-{{if eq $b.Kind "text"}}<span class="pv__text">{{$b.Title}}</span>
+{{if eq $b.Kind "text"}}<span class="pv__text {{slideClass $b}}"{{with slideCSS $b}} style="{{.}}"{{end}}><span class="pv__tx">{{with $b.Style}}{{with .Eyebrow}}<small>{{.}}</small>{{end}}{{end}}<b>{{$b.Title}}</b>{{with $b.CTA}}<em>{{.}}</em>{{end}}</span>{{with slideIcon $b}}<span class="pv__art">{{icon .}}</span>{{end}}</span>
 {{else}}{{$src := $b.URL}}{{if and .M $b.MobileURL}}{{$src = $b.MobileURL}}{{end}}{{if $src}}<img src="{{$src}}" alt="">{{else}}<span class="pv__ph">Video</span>{{end}}{{end}}
 {{if and (ne $b.Kind "text") (or $b.Title $b.CTA)}}<span class="pv__cap">{{$b.Title}}{{with $b.CTA}}<em>{{.}}</em>{{end}}</span>{{end}}
 </span>{{end}}
 
 {{define "content"}}
 {{template "subnav-apariencia" .}}
+{{range index .Data "fuentesUsadas"}}<link rel="stylesheet" href="{{.}}">{{end}}
 {{$f := .Form}}{{$csrf := .CSRF}}{{$ed := index .Data "editando"}}{{$ratio := index .Data "ratio"}}
 <p class="small muted">El banner principal de tu portada: imágenes, videos cortos o banners de texto; hasta {{index .Data "max"}}. Cada cuadro mide <b>{{$ratio}}</b> (medida ideal {{index .Data "medida"}} px) y así se ve en computadora y en celular.</p>
 {{$ss := index .Data "slides"}}
@@ -25,10 +26,18 @@
     <span class="sacts">
       <form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}"><button class="btn small" name="accion" value="subir">Subir</button><button class="btn small" name="accion" value="bajar">Bajar</button></form>
       <a class="btn small" href="/admin/apariencia/carrusel?editar={{.I}}">Editar</a>
-      {{if not .FromPOS}}<form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}"><button class="btn small danger" name="accion" value="quitar">Quitar</button></form>{{end}}
+      <form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}">{{if .FromPOS}}<input type="hidden" name="src" value="{{.SourceID}}">{{end}}<button class="btn small danger" name="accion" value="quitar"{{if .FromPOS}} title="Deja de mostrarse en la tienda; en npos sigue igual"{{end}}>Quitar</button></form>
     </span>
   </div>
 {{end}}
+</div>
+{{end}}
+
+{{with index .Data "quitados"}}
+<div class="card stack narrow-wide">
+  <h2>Anuncios de Nestor POS quitados</h2>
+  <p class="small muted">No se muestran en tu tienda aunque sigan en npos. Al restaurarlos vuelven al carrusel en la siguiente sincronización (unos minutos).</p>
+  <div class="plist">{{range .}}<div class="prow qrow"><span class="pinfo"><b>{{if .Name}}{{.Name}}{{else}}Anuncio {{.ID}}{{end}}</b></span><form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="src" value="{{.ID}}"><button class="btn small" name="accion" value="restaurar">Restaurar</button></form></div>{{end}}</div>
 </div>
 {{end}}
 
@@ -53,6 +62,30 @@
       {{if not $pos}}<label data-only="image">Imagen para celular (opcional)<input type="file" name="imagen_movil" accept="image/jpeg,image/png,image/webp" data-pv-src="m"><small>Mismo cuadro, con letras más grandes para pantalla chica.{{if and $ed $ed.MobileURL}} <label class="check"><input type="checkbox" name="quitar_movil" value="1"> Quitar la actual</label>{{end}}</small></label>
       <label data-only="video">Video{{if and $ed $ed.VideoURL}} (vacío = conservar el actual){{end}}<input type="file" name="video" accept="video/mp4,video/webm" data-pv-video></label>
       {{end}}
+      <fieldset class="fitbox stbox" data-only="text"><legend class="small">Diseño del banner</legend>
+        <div class="stgrid">
+          <label>Fondo<select name="st_bg" data-st>{{$sb := $f.Get "st_bg"}}<option value="" {{if eq $sb ""}}selected{{end}}>Colores de la marca</option><option value="color" {{if eq $sb "color"}}selected{{end}}>Color sólido</option><option value="gradient" {{if eq $sb "gradient"}}selected{{end}}>Degradado</option><option value="image" {{if eq $sb "image"}}selected{{end}}>Imagen</option></select></label>
+          <label data-st-only="color gradient">Color{{if eq $sb "gradient"}} 1{{end}}<span class="colorpick"><input type="color" name="st_color1" value="{{$f.Get "st_color1"}}" data-st></span></label>
+          <label data-st-only="gradient">Color 2<span class="colorpick"><input type="color" name="st_color2" value="{{$f.Get "st_color2"}}" data-st></span></label>
+          <label data-st-only="gradient">Ángulo<input type="range" name="st_angulo" min="0" max="360" value="{{$f.Get "st_angulo"}}" data-st></label>
+          <label data-st-only="image">Imagen de fondo{{if $f.Get "st_imagen_url"}} (vacío = conservar){{end}}<input type="file" name="st_imagen" accept="image/jpeg,image/png,image/webp" data-st-img>{{with $f.Get "st_imagen_url"}}<input type="hidden" data-st-img-url value="{{.}}">{{end}}</label>
+          <label data-st-only="image">Oscurecer la imagen<input type="range" name="st_oscurecer" min="0" max="80" value="{{$f.Get "st_oscurecer"}}" data-st></label>
+        </div>
+        <div class="stgrid">
+          <label>Texto superior (opcional)<input name="st_superior" value="{{$f.Get "st_superior"}}" maxlength="60" placeholder="Ej. SÓLO ESTA SEMANA" data-st></label>
+          <label>Color del texto<span class="colorpick"><input type="color" name="st_texto" value="{{$f.Get "st_texto"}}" data-st></span></label>
+          <label>Fuente del título<select name="st_fuente" data-st>{{$fu := $f.Get "st_fuente"}}<option value="">La de la tienda</option>{{range index .Data "fuentes"}}<option value="{{.Key}}" data-href="{{.Href}}" data-family="{{.Family}}" {{if eq .Key $fu}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+          <label>Tamaño del título<select name="st_tamano" data-st>{{$ta := $f.Get "st_tamano"}}<option value="s" {{if eq $ta "s"}}selected{{end}}>Chico</option><option value="m" {{if or (eq $ta "m") (eq $ta "")}}selected{{end}}>Mediano</option><option value="l" {{if eq $ta "l"}}selected{{end}}>Grande</option><option value="xl" {{if eq $ta "xl"}}selected{{end}}>Muy grande</option></select></label>
+          <label>Alineación<select name="st_alinear" data-st>{{$al := $f.Get "st_alinear"}}<option value="left" {{if or (eq $al "left") (eq $al "")}}selected{{end}}>Izquierda</option><option value="center" {{if eq $al "center"}}selected{{end}}>Centro</option><option value="right" {{if eq $al "right"}}selected{{end}}>Derecha</option></select></label>
+          <label>Posición vertical<select name="st_vertical" data-st>{{$ve := $f.Get "st_vertical"}}<option value="top" {{if eq $ve "top"}}selected{{end}}>Arriba</option><option value="middle" {{if or (eq $ve "middle") (eq $ve "")}}selected{{end}}>Centro</option><option value="bottom" {{if eq $ve "bottom"}}selected{{end}}>Abajo</option></select></label>
+        </div>
+        <div class="stgrid">
+          <label>Botón: fondo<span class="colorpick"><input type="color" name="st_btn_bg" value="{{$f.Get "st_btn_bg"}}" data-st></span></label>
+          <label>Botón: texto<span class="colorpick"><input type="color" name="st_btn_fg" value="{{$f.Get "st_btn_fg"}}" data-st></span></label>
+          <label>Ícono decorativo<select name="st_icono" data-st>{{$ic := $f.Get "st_icono"}}<option value="" {{if eq $ic ""}}selected{{end}}>Bolsa</option><option value="none" {{if eq $ic "none"}}selected{{end}}>Ninguno</option>{{range index .Data "iconos"}}{{if ne .Key "bag"}}<option value="{{.Key}}" {{if eq .Key $ic}}selected{{end}}>{{.Label}}</option>{{end}}{{end}}</select></label>
+        </div>
+        <template data-icons>{{range index .Data "iconos"}}<span data-icon="{{.Key}}">{{icon .Key}}</span>{{end}}</template>
+      </fieldset>
       <fieldset class="fitbox" data-only="video"><legend class="small">Cómo se acomoda en el cuadro</legend>
         <label class="check"><input type="radio" name="ajuste" value="" {{if ne ($f.Get "ajuste") "contain"}}checked{{end}}> Recortar para llenar el cuadro</label>
         <label class="check"><input type="radio" name="ajuste" value="contain" {{if eq ($f.Get "ajuste") "contain"}}checked{{end}}> Mostrar completa, con relleno</label>

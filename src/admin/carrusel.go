@@ -129,6 +129,100 @@ func (h *Handler) carrusel(w http.ResponseWriter, r *http.Request) {
 	h.renderCarrusel(w, r, v)
 }
 
+var iconLabels = map[string]string{"bag": "Bolsa", "gift": "Regalo", "star": "Estrella", "tag": "Etiqueta", "percent": "Porcentaje",
+	"candy": "Dulce", "cookie": "Galleta", "heart": "Corazón", "truck": "Camión", "sparkles": "Destellos", "cup": "Taza", "apple": "Manzana"}
+
+type iconChoice struct{ Key, Label string }
+
+func iconChoices() []iconChoice {
+	out := make([]iconChoice, 0, len(theme.SlideIcons))
+	for _, k := range theme.SlideIcons {
+		out = append(out, iconChoice{Key: k, Label: firstNonEmpty(iconLabels[k], k)})
+	}
+	return out
+}
+
+type fontChoice struct{ Key, Label, Href, Family string }
+
+func fontChoices() []fontChoice {
+	out := []fontChoice{}
+	for _, k := range theme.FontKeys() {
+		f := theme.Fonts[k]
+		out = append(out, fontChoice{Key: k, Label: f.Label, Href: "https://fonts.googleapis.com/css2?" + f.Google + "&display=swap", Family: f.Heading})
+	}
+	return out
+}
+
+func oneOf(v string, ok ...string) string {
+	for _, o := range ok {
+		if v == o {
+			return v
+		}
+	}
+	return ok[0]
+}
+
+// readSlideStyle valida el diseño de un banner de texto (prev = el que tenía).
+func (h *Handler) readSlideStyle(r *http.Request, f url.Values, prev *storecfg.SlideStyle, t *models.Tenant) (*storecfg.SlideStyle, string) {
+	col := func(k string) string {
+		if c := strings.ToLower(strings.TrimSpace(f.Get(k))); theme.ValidColor(c) {
+			return c
+		}
+		return ""
+	}
+	num := func(k string, lo, hi int) int {
+		n, _ := strconv.Atoi(f.Get(k))
+		if n < lo {
+			n = lo
+		}
+		if n > hi {
+			n = hi
+		}
+		return n
+	}
+	st := &storecfg.SlideStyle{
+		Bg: oneOf(f.Get("st_bg"), "", "color", "gradient", "image"), Color1: col("st_color1"), Color2: col("st_color2"),
+		Angle: num("st_angulo", 0, 360), Overlay: num("st_oscurecer", 0, 80), Text: col("st_texto"),
+		BtnBg: col("st_btn_bg"), BtnFg: col("st_btn_fg"), Size: oneOf(f.Get("st_tamano"), "m", "s", "l", "xl"),
+		Align: oneOf(f.Get("st_alinear"), "left", "center", "right"), VAlign: oneOf(f.Get("st_vertical"), "middle", "top", "bottom"),
+		Eyebrow: strings.TrimSpace(f.Get("st_superior")),
+	}
+	if utf8.RuneCountInString(st.Eyebrow) > 60 {
+		return nil, "El texto superior admite hasta 60 caracteres."
+	}
+	if _, ok := theme.Fonts[f.Get("st_fuente")]; ok {
+		st.Font = f.Get("st_fuente")
+	}
+	if ic := f.Get("st_icono"); ic == "none" {
+		st.Icon = "none"
+	} else {
+		for _, k := range theme.SlideIcons {
+			if k == ic {
+				st.Icon = ic
+			}
+		}
+	}
+	if prev != nil {
+		st.Image = prev.Image
+	}
+	if st.Bg == "image" {
+		img, msg := h.saveSlideImage(t, r, "st_imagen")
+		if msg != "" {
+			return nil, msg
+		}
+		if img != "" {
+			st.Image = img
+		}
+		if st.Image == "" {
+			return nil, "Sube la imagen de fondo del banner."
+		}
+	}
+	if (st.Bg == "color" && st.Color1 == "") || (st.Bg == "gradient" && (st.Color1 == "" || st.Color2 == "")) {
+		return nil, "Elige los colores del fondo."
+	}
+	return st, ""
+}
+
 // carruselAjustes — pestaña aparte con los ajustes de todo el carrusel.
 func (h *Handler) carruselAjustes(w http.ResponseWriter, r *http.Request) {
 	v := h.base(r, "Ajustes del carrusel", SecApariencia)
@@ -150,6 +244,7 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 	}
 	hero := h.heroSection(cfg)
 	v.Data["slides"], v.Data["tipos"], v.Data["max"] = rows, slideKinds, maxSlides
+	v.Data["quitados"] = cfg.Banners.RemovedPOS
 	v.Data["focos"] = slideFocus
 	// Colores reales de la tienda para la vista previa del texto (botón = secundario).
 	if h.Themes != nil {
@@ -185,6 +280,14 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 				if b.Sound {
 					v.Form.Set("sonido", "1")
 				}
+				if st := b.Style; st != nil {
+					for k, val := range map[string]string{"st_bg": st.Bg, "st_color1": st.Color1, "st_color2": st.Color2,
+						"st_angulo": strconv.Itoa(st.Angle), "st_oscurecer": strconv.Itoa(st.Overlay), "st_texto": st.Text,
+						"st_btn_bg": st.BtnBg, "st_btn_fg": st.BtnFg, "st_fuente": st.Font, "st_tamano": st.Size,
+						"st_alinear": st.Align, "st_vertical": st.VAlign, "st_superior": st.Eyebrow, "st_icono": st.Icon, "st_imagen_url": st.Image} {
+						v.Form.Set(k, val)
+					}
+				}
 			}
 		}
 	}
@@ -195,6 +298,14 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 	if v.Form.Get("relleno") == "" {
 		v.Form.Set("relleno", "#ffffff")
 	}
+	for k, val := range map[string]string{"st_color1": "#1f2937", "st_color2": "#7c3aed", "st_texto": "#ffffff",
+		"st_btn_bg": "#ffffff", "st_btn_fg": "#111827", "st_angulo": "120", "st_oscurecer": "35"} {
+		if v.Form.Get(k) == "" {
+			v.Form.Set(k, val)
+		}
+	}
+	v.Data["fuentes"], v.Data["iconos"] = fontChoices(), iconChoices()
+	v.Data["fuentesUsadas"] = theme.SlideFontHrefs(cfg, "")
 	if v.Title == "Ajustes del carrusel" {
 		render(w, tCarruselAjust, v)
 		return
@@ -314,6 +425,17 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 			s.Enabled = true
 			s.Settings["autoplay"], s.Settings["height"], s.Settings["layout"] = ap, alto, ancho
 		}
+	case "restaurar": // vuelve a mostrarse en la siguiente sincronización
+		id, _ := strconv.Atoi(f.Get("src"))
+		apply = func(c *storecfg.Config) {
+			keep := c.Banners.RemovedPOS[:0]
+			for _, r := range c.Banners.RemovedPOS {
+				if r.ID != uint(id) {
+					keep = append(keep, r)
+				}
+			}
+			c.Banners.RemovedPOS = keep
+		}
 	case "orden": // arrastrar y soltar: «orden» = índices actuales en el orden nuevo
 		parts := strings.Split(f.Get("orden"), ",")
 		if len(parts) != len(slides) {
@@ -346,8 +468,24 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if acc == "quitar" && slides[idx].FromPOS() {
-			fail("Ese anuncio viene de Nestor POS (Propaganda digital): se quita en npos. Aquí puedes pausarlo sólo en la tienda.")
-			return
+			// Por su id de la caja (una sincronización pudo moverlo de lugar).
+			src := slides[idx].SourceID
+			if s := f.Get("src"); s != "" && s != strconv.Itoa(int(src)) {
+				fail("El carrusel cambió mientras lo editabas: recarga la página.")
+				return
+			}
+			apply = func(c *storecfg.Config) {
+				hs := c.Banners.Hero[:0]
+				for _, b := range c.Banners.Hero {
+					if b.FromPOS() && b.SourceID == src {
+						c.Banners.RemovedPOS = append(c.Banners.RemovedPOS, storecfg.RemovedAd{ID: src, Name: firstNonEmpty(b.Name, b.Title)})
+						continue
+					}
+					hs = append(hs, b)
+				}
+				c.Banners.Hero = hs
+			}
+			break
 		}
 		apply = func(c *storecfg.Config) {
 			hs := c.Banners.Hero
@@ -521,6 +659,17 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 				models.DB().Create(&models.Asset{TenantID: t.ID, Kind: "video", Path: rel, ContentHash: media.Hash(data), Bytes: int64(len(data))})
 				b.VideoURL = "/media/" + rel
 			}
+		}
+		// Diseño del banner de texto.
+		if b.Kind == "text" && !pos {
+			st, msg := h.readSlideStyle(r, f, b.Style, t)
+			if msg != "" {
+				fail(msg)
+				return
+			}
+			b.Style = st
+		} else if !pos {
+			b.Style = nil
 		}
 		switch {
 		case pos:

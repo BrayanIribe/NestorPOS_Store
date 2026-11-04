@@ -254,3 +254,34 @@ body.modal-open{overflow:hidden}
 .alert.info{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
 .tag.st-pausada{background:#f1f3f8;color:#475569}.tag.st-pendiente{background:#fff7ed;color:#c2410c}
 .srow .pinfo .ptags{display:flex;gap:6px;flex-wrap:wrap;margin:3px 0}
+.plist .qrow{grid-template-columns:1fr auto}
+/* Diseño del banner de texto (y su vista previa, que imita store.css .slide--text). */
+.stbox{gap:12px}
+.stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;align-items:end}
+.pv__text{display:flex;align-items:center;padding:0 7%;color:#fff;overflow:hidden;font-size:clamp(8px,1.6vw,16px)}
+.pv__tx{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:.35em;max-width:70%}
+.pv__tx small{font-size:.7em;letter-spacing:.06em;opacity:.85;font-family:var(--st-font,inherit)}
+.pv__tx b{font-size:1.6em;line-height:1.1;font-family:var(--st-font,inherit)}
+.pv__tx i{font-style:normal;font-size:.8em;opacity:.9}
+.pv__tx em{font-style:normal;font-weight:700;font-size:.75em;background:var(--st-btn-bg,#fff);color:var(--st-btn-fg,#111);border-radius:999px;padding:.35em .9em}
+.pv__art{position:absolute;right:-4%;bottom:-18%;opacity:.14;color:inherit}
+.pv__art .ic{width:clamp(60px,16vw,200px);height:auto;aspect-ratio:1;stroke:currentColor;fill:none;stroke-width:1.2}
+.pv__text.st-va-top{align-items:flex-start;padding-top:4%}.pv__text.st-va-bottom{align-items:flex-end;padding-bottom:4%}
+.pv__text.st-al-center .pv__tx{margin:0 auto;align-items:center;text-align:center}
+.pv__text.st-al-right .pv__tx{margin-left:auto;align-items:flex-end;text-align:right}
+.pv__text.st-al-right .pv__art{right:auto;left:-4%}
+.pv__text.st-size-s b{font-size:1.25em}.pv__text.st-size-l b{font-size:2.1em}.pv__text.st-size-xl b{font-size:2.6em}
+/* Escala real: el texto se mide contra el ANCHO DEL CUADRO (cqw), con las mismas
+   proporciones que store.css (escritorio ~1250 px: base 16 px, título 30/42/54/68;
+   celular ~390 px: base 16 px, título 22/28/36/44). */
+.pv{container-type:inline-size}
+.pv .pv__text{font-size:1.28cqw}
+.pv .pv__tx{max-width:75%}
+.pv .pv__tx small{font-size:.8em}
+.pv .pv__tx b{font-size:2.6em}.pv .pv__text.st-size-s b{font-size:1.9em}.pv .pv__text.st-size-l b{font-size:3.4em}.pv .pv__text.st-size-xl b{font-size:4.25em}
+.pv .pv__tx em{font-size:.95em}
+.pvm .pv .pv__text{font-size:4.1cqw}
+.pvm .pv .pv__tx b{font-size:1.75em}.pvm .pv .pv__text.st-size-s b{font-size:1.4em}.pvm .pv .pv__text.st-size-l b{font-size:2.25em}.pvm .pv .pv__text.st-size-xl b{font-size:2.75em}
+.pvm .pv .pv__tx{max-width:90%}
+/* En celular el banner de texto mide al menos 250 px de alto (store.css .hero .slide--text). */
+.pvm .pv:has(.pv__text){aspect-ratio:390/250}

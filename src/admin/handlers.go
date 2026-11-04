@@ -31,6 +31,10 @@ var funcs = template.FuncMap{
 	"roleLabel": RoleLabel,
 	"can":       Can,
 	"add":       func(a, b int) int { return a + b },
+	"icon":      theme.Icon,
+	"slideCSS":   theme.SlideCSS,
+	"slideClass": theme.SlideClass,
+	"slideIcon":  theme.SlideIcon,
 	"v":         web.Version, // versión de los estáticos: la caché del navegador se renueva en cada publicación
 	"dict": func(kv ...any) map[string]any {
 		m := map[string]any{}

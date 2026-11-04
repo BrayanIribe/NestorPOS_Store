@@ -44,8 +44,7 @@
         if (val('enfoque')) pv.classList.add('focus-' + val('enfoque'));
       }
       if (kind === 'text') {
-        var t = document.createElement('span'); t.className = 'pv__text'; t.textContent = $('[data-pv-title]').value || 'Título';
-        pv.appendChild(t);
+        pv.appendChild(textBanner());
       } else if (kind === 'video' && urls.v) {
         var v = document.createElement('video'); v.src = urls.v; v.muted = true; v.autoplay = true; v.loop = true; v.playsInline = true;
         pv.appendChild(v);
@@ -62,8 +61,49 @@
       }
       box.replaceChildren(pv);
     }
+    // ── Banner de texto: el mismo diseño que pinta la tienda (theme.SlideCSS) ──
+    var stImgURL = null;
+    function sv(n) { var el = form.querySelector('[name="' + n + '"]'); return el ? el.value : ''; }
+    function textBanner() {
+      var bg = sv('st_bg');
+      var t = document.createElement('span');
+      t.className = 'pv__text st-size-' + (sv('st_tamano') || 'm') + ' st-al-' + (sv('st_alinear') || 'left') + ' st-va-' + (sv('st_vertical') || 'middle');
+      if (bg === 'color') t.style.background = sv('st_color1');
+      if (bg === 'gradient') t.style.background = 'linear-gradient(' + sv('st_angulo') + 'deg,' + sv('st_color1') + ',' + sv('st_color2') + ')';
+      if (bg === 'image') {
+        var img = stImgURL || ((form.querySelector('[data-st-img-url]') || {}).value || '');
+        var o = (parseInt(sv('st_oscurecer'), 10) || 0) / 100;
+        if (img) t.style.background = 'linear-gradient(rgba(0,0,0,' + o + '),rgba(0,0,0,' + o + ')),url("' + img + '") center/cover no-repeat';
+      }
+      t.style.color = sv('st_texto');
+      var opt = form.querySelector('[name="st_fuente"] option:checked');
+      if (opt && opt.dataset.family) {
+        t.style.setProperty('--st-font', opt.dataset.family);
+        if (opt.dataset.href && !document.querySelector('link[href="' + opt.dataset.href + '"]')) {
+          var l = document.createElement('link'); l.rel = 'stylesheet'; l.href = opt.dataset.href; document.head.appendChild(l);
+        }
+      }
+      t.style.setProperty('--st-btn-bg', sv('st_btn_bg')); t.style.setProperty('--st-btn-fg', sv('st_btn_fg'));
+      var tx = document.createElement('span'); tx.className = 'pv__tx';
+      if (sv('st_superior')) { var sm = document.createElement('small'); sm.textContent = sv('st_superior'); tx.appendChild(sm); }
+      var b = document.createElement('b'); b.textContent = $('[data-pv-title]').value || 'Título'; tx.appendChild(b);
+      if (sv('subtitulo')) { var p = document.createElement('i'); p.textContent = sv('subtitulo'); tx.appendChild(p); }
+      if ($('[data-pv-cta]').value) { var em = document.createElement('em'); em.textContent = $('[data-pv-cta]').value; tx.appendChild(em); }
+      t.appendChild(tx);
+      var ic = sv('st_icono') || 'bag', tpl = form.querySelector('template[data-icons]');
+      var src = ic !== 'none' && tpl && tpl.content.querySelector('[data-icon="' + ic + '"]');
+      if (src) { var art = document.createElement('span'); art.className = 'pv__art'; art.innerHTML = src.innerHTML; t.appendChild(art); }
+      return t;
+    }
+    var stImgIn = form.querySelector('[data-st-img]');
+    if (stImgIn) stImgIn.addEventListener('change', function () { if (stImgIn.files[0]) stImgURL = URL.createObjectURL(stImgIn.files[0]); render(); });
+
     function render() {
       var kind = val('tipo');
+      var bgSel = sv('st_bg');
+      form.querySelectorAll('[data-st-only]').forEach(function (el) {
+        el.hidden = el.getAttribute('data-st-only').split(' ').indexOf(bgSel) < 0;
+      });
       form.querySelectorAll('[data-only]').forEach(function (el) {
         el.hidden = el.getAttribute('data-only').split(' ').indexOf(kind) < 0;
       });
@@ -251,7 +291,7 @@
       if (t.matches('[data-pv-video]') && t.files[0]) urls.v = URL.createObjectURL(t.files[0]);
       render();
     });
-    form.addEventListener('input', function (e) { if (e.target.matches('[data-pv-title],[data-pv-cta]')) render(); });
+    form.addEventListener('input', function (e) { if (e.target.matches('[data-pv-title],[data-pv-cta],[data-st],[name="subtitulo"]')) render(); });
     render();
   }
 

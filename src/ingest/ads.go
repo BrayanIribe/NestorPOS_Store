@@ -110,13 +110,26 @@ func rfc(t *time.Time) string {
 // reconcileAds deja en el carrusel exactamente los anuncios de la caja. media
 // dice la URL de un archivo si ya está en la tienda.
 func reconcileAds(c *storecfg.Config, ads []adItem, media func(hash, ext string) (string, bool)) bool {
-	before, _ := json.Marshal(c.Banners.Hero)
+	before, _ := json.Marshal(c.Banners)
 	sort.SliceStable(ads, func(i, j int) bool {
 		if ads[i].SortOrder != ads[j].SortOrder {
 			return ads[i].SortOrder < ads[j].SortOrder
 		}
 		return ads[i].ID < ads[j].ID
 	})
+	removed := map[uint]bool{}
+	inPOS := map[uint]bool{}
+	for _, a := range ads {
+		inPOS[a.ID] = true
+	}
+	keep := c.Banners.RemovedPOS[:0]
+	for _, r := range c.Banners.RemovedPOS {
+		if inPOS[r.ID] { // si npos lo borró, ya no hay nada que recordar
+			keep = append(keep, r)
+			removed[r.ID] = true
+		}
+	}
+	c.Banners.RemovedPOS = keep
 	prev := map[uint]storecfg.Image{}
 	for _, b := range c.Banners.Hero {
 		if b.FromPOS() {
@@ -125,6 +138,9 @@ func reconcileAds(c *storecfg.Config, ads []adItem, media func(hash, ext string)
 	}
 	fresh := make([]storecfg.Image, 0, len(ads))
 	for _, a := range ads {
+		if removed[a.ID] {
+			continue // el comercio lo quitó de la tienda
+		}
 		b, had := prev[a.ID]
 		if !had {
 			b = storecfg.Image{Source: storecfg.SlideSourceNPOS, SourceID: a.ID}
@@ -168,7 +184,7 @@ func reconcileAds(c *storecfg.Config, ads []adItem, media func(hash, ext string)
 	}
 	out = append(out, fresh[k:]...)
 	c.Banners.Hero = out
-	after, _ := json.Marshal(c.Banners.Hero)
+	after, _ := json.Marshal(c.Banners)
 	return string(before) != string(after)
 }
 

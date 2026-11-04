@@ -88,12 +88,14 @@ type Image struct {
 	SourceOff  bool   `json:"source_off,omitempty"` // en pausa en la caja
 	SourceSort int    `json:"source_sort,omitempty"`
 	Name       string `json:"name,omitempty"` // nombre interno (el de la campaña en npos)
-	URL        string `json:"url"`
-	Link       string `json:"link"`
-	Alt        string `json:"alt"`
-	Title      string `json:"title"`
-	Subtitle   string `json:"subtitle"`
-	CTA        string `json:"cta"`
+	// Style — diseño del banner de texto (nil = el de la marca, como siempre).
+	Style    *SlideStyle `json:"style,omitempty"`
+	URL      string      `json:"url"`
+	Link     string      `json:"link"`
+	Alt      string      `json:"alt"`
+	Title    string      `json:"title"`
+	Subtitle string      `json:"subtitle"`
+	CTA      string      `json:"cta"`
 }
 
 // Banners: Hero = carrusel principal; Side = banners laterales del héroe dividido
@@ -102,6 +104,35 @@ type Banners struct {
 	Hero  []Image `json:"hero"`
 	Side  []Image `json:"side"`
 	Promo []Image `json:"promo"`
+	// RemovedPOS — anuncios de Nestor POS que el comercio quitó de la tienda: la
+	// sincronización ya no los vuelve a meter (siguen en npos). «Restaurar» los saca
+	// de aquí; si npos los borra, también.
+	RemovedPOS []RemovedAd `json:"removed_pos,omitempty"`
+}
+
+// SlideStyle — diseño de un banner de texto. Todo se valida al pintarlo
+// (theme.SlideCSS): un valor inválido cae a lo de la marca.
+type SlideStyle struct {
+	Bg      string `json:"bg,omitempty"` // "" (de la marca) | color | gradient | image
+	Color1  string `json:"color1,omitempty"`
+	Color2  string `json:"color2,omitempty"`
+	Angle   int    `json:"angle,omitempty"`
+	Image   string `json:"image,omitempty"`   // /media/… (fondo)
+	Overlay int    `json:"overlay,omitempty"` // 0-80: cuánto se oscurece la imagen
+	Text    string `json:"text,omitempty"`    // color del texto
+	BtnBg   string `json:"btn_bg,omitempty"`
+	BtnFg   string `json:"btn_fg,omitempty"`
+	Font    string `json:"font,omitempty"`   // clave de theme.Fonts ("" = la de la tienda)
+	Size    string `json:"size,omitempty"`   // s | m | l | xl
+	Align   string `json:"align,omitempty"`  // left | center | right
+	VAlign  string `json:"valign,omitempty"` // top | middle | bottom
+	Eyebrow string `json:"eyebrow,omitempty"`
+	Icon    string `json:"icon,omitempty"` // "none" | clave de ícono ("" = bolsa)
+}
+
+type RemovedAd struct {
+	ID   uint   `json:"id"`
+	Name string `json:"name"`
 }
 
 type TrustItem struct {
