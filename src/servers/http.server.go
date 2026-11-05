@@ -139,6 +139,8 @@ func securityHeaders(next http.Handler) http.Handler {
 		// blob: = vista previa local de lo que el comercio va a subir (carrusel del gestor).
 		"img-src 'self' data: https: blob:",
 		"media-src 'self' blob:",
+		// Sección «Video»: YouTube sin cookies, sólo cuando el comprador lo reproduce.
+		"frame-src 'self' https://www.youtube-nocookie.com",
 		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
 		"font-src 'self' https://fonts.gstatic.com",
 		// Analítica (sólo se carga si el comercio la configuró: static/analytics.js).

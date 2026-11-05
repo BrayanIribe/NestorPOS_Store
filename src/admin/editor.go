@@ -15,6 +15,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"nestorpos_store/src/editor"
+	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 	"nestorpos_store/src/storecfg"
 	"nestorpos_store/src/theme"
@@ -38,6 +39,7 @@ func (h *Handler) routesEditor(a *mux.Router) {
 	a.HandleFunc("/editor/api/discard", h.need(SecApariencia, h.edDiscard)).Methods("POST")
 	a.HandleFunc("/editor/api/restore", h.need(SecApariencia, h.edRestore)).Methods("POST")
 	a.HandleFunc("/editor/api/vista", h.need(SecApariencia, h.edVista)).Methods("POST")
+	a.HandleFunc("/editor/api/upload", h.need(SecApariencia, h.edUpload)).Methods("POST")
 }
 
 func (h *Handler) editorPage(w http.ResponseWriter, r *http.Request) {
@@ -486,4 +488,31 @@ func productTypes() []map[string]any {
 		out = append(out, map[string]any{"type": x.Type, "name": x.Name, "icon": x.Icon, "title": x.Title})
 	}
 	return out
+}
+
+// edUpload: imagen de una sección (ya recortada en el navegador con imged.js).
+func (h *Handler) edUpload(w http.ResponseWriter, r *http.Request) {
+	v := h.base(r, "", SecApariencia)
+	if h.Media == nil || r.MultipartForm == nil {
+		edErr(w, http.StatusBadRequest, "falta la imagen")
+		return
+	}
+	f, _, err := r.FormFile("file")
+	if err != nil {
+		edErr(w, http.StatusBadRequest, "falta la imagen")
+		return
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, 12<<20))
+	if err != nil || len(data) == 0 {
+		edErr(w, http.StatusBadRequest, "no se pudo leer la imagen")
+		return
+	}
+	rel, wd, ht, err := h.Media.SaveAsset(v.Tenant.UUID, "section", data, 1600)
+	if err != nil {
+		edErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	models.DB().Create(&models.Asset{TenantID: v.Tenant.ID, Kind: "section", Path: rel, ContentHash: media.Hash(data), Width: wd, Height: ht, Bytes: int64(len(data))})
+	edJSON(w, http.StatusOK, map[string]any{"ok": true, "url": "/media/" + rel})
 }

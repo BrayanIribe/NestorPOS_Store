@@ -15,3 +15,4 @@
 .is-editing .hi{min-height:36px}
 .is-editing .hdr__slot{min-width:40px;min-height:44px;border-radius:8px}
 .is-editing .hdr__slot:empty{outline:1.5px dashed rgba(99,102,241,.5);outline-offset:-2px}
+.edb-typing{outline:2px dashed #4f46e5;outline-offset:4px;border-radius:4px;cursor:text;background:rgba(238,242,255,.6);color:inherit}

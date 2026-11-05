@@ -1,6 +1,33 @@
 {{/* Secciones del inicio. Reciben (dict "S" RenderedSection "PD" PageData). */}}
 
-{{define "section"}}{{$t := .S.Type}}{{if eq $t "hero"}}{{template "sec:hero" .}}{{else if eq $t "category_grid"}}{{template "sec:categories" .}}{{else if eq $t "product_shelf"}}{{template "sec:shelf" .}}{{else if eq $t "tabbed_shelf"}}{{template "sec:tabs" .}}{{else if eq $t "promo_banners"}}{{template "sec:promos" .}}{{else if eq $t "brand_logos"}}{{template "sec:brands" .}}{{else if eq $t "trust_badges"}}{{template "sec:trust" .}}{{else if eq $t "slogan"}}{{template "sec:slogan" .}}{{else if eq $t "rich_text"}}{{template "sec:text" .}}{{else if eq $t "department_showcase"}}{{template "sec:showcase" .}}{{else if eq $t "whatsapp_cta"}}{{template "sec:wa" .}}{{else if eq $t "locations"}}{{template "sec:locations" .}}{{end}}{{end}}
+{{define "section"}}{{$t := .S.Type}}{{if eq $t "hero"}}{{template "sec:hero" .}}{{else if eq $t "category_grid"}}{{template "sec:categories" .}}{{else if eq $t "product_shelf"}}{{template "sec:shelf" .}}{{else if eq $t "tabbed_shelf"}}{{template "sec:tabs" .}}{{else if eq $t "promo_banners"}}{{template "sec:promos" .}}{{else if eq $t "brand_logos"}}{{template "sec:brands" .}}{{else if eq $t "trust_badges"}}{{template "sec:trust" .}}{{else if eq $t "slogan"}}{{template "sec:slogan" .}}{{else if eq $t "rich_text"}}{{template "sec:text" .}}{{else if eq $t "department_showcase"}}{{template "sec:showcase" .}}{{else if eq $t "whatsapp_cta"}}{{template "sec:wa" .}}{{else if eq $t "locations"}}{{template "sec:locations" .}}{{else if eq $t "image_text"}}{{template "sec:imgtext" .}}{{else if eq $t "double_banner"}}{{template "sec:double" .}}{{else if eq $t "faq"}}{{template "sec:faq" .}}{{else if eq $t "video"}}{{template "sec:video" .}}{{else if eq $t "spacer"}}{{template "sec:spacer" .}}{{end}}{{end}}
+
+{{/* Secciones del editor visual (entrega 4). */}}
+{{define "sec:imgtext"}}{{$s := .S}}{{$img := settingS $s.S "image" ""}}
+<section class="sec imgtext imgtext--{{settingS $s.S "side" "left"}}{{if not $img}} imgtext--noimg{{end}}"><div class="wrap imgtext__grid">
+{{with $img}}<div class="imgtext__media"><img src="{{.}}" alt="{{settingS $s.S "title" ""}}" loading="lazy"></div>{{end}}
+<div class="imgtext__body">{{with settingS $s.S "title" ""}}<h2 class="sec__title">{{.}}</h2>{{end}}<div class="prose">{{md (settingS $s.S "text" "")}}</div>
+{{with settingS $s.S "button" ""}}<a class="btn btn--primary" href="{{safeURL (settingS $s.S "link" "/catalogo")}}">{{.}} {{icon "arrow-right"}}</a>{{end}}</div>
+</div></section>{{end}}
+
+{{define "sec:double"}}{{$s := .S}}
+<section class="sec double"><div class="wrap double__grid">
+{{range $i := list "1" "2"}}{{with settingS $s.S (printf "image%s" $i) ""}}{{$l := settingS $s.S (printf "link%s" $i) ""}}{{if $l}}<a class="double__item" href="{{safeURL $l}}">{{else}}<div class="double__item">{{end}}<img src="{{.}}" alt="" loading="lazy">{{if $l}}</a>{{else}}</div>{{end}}{{end}}{{end}}
+</div></section>{{end}}
+
+{{define "sec:faq"}}{{$s := .S}}
+<section class="sec faq"><div class="wrap narrow">{{with settingS $s.S "title" ""}}<h2 class="sec__title">{{.}}</h2>{{end}}
+<div class="faq__list">{{range $s.FAQ}}<details class="faq__item"><summary>{{.Q}}{{icon "chevron-down"}}</summary>{{with .A}}<div class="prose">{{md .}}</div>{{end}}</details>{{end}}</div>
+</div></section>{{end}}
+
+{{define "sec:video"}}{{$s := .S}}
+<section class="sec video"><div class="wrap narrow">{{with settingS $s.S "title" ""}}<h2 class="sec__title">{{.}}</h2>{{end}}
+<div class="video__frame" data-yt="{{$s.Text}}"><button type="button" class="video__play" aria-label="Reproducir video"><img src="https://i.ytimg.com/vi/{{$s.Text}}/hqdefault.jpg" alt="" loading="lazy"><span>{{icon "play"}}</span></button></div>
+{{with settingS $s.S "text" ""}}<p class="video__text">{{.}}</p>{{end}}
+</div></section>{{end}}
+
+{{define "sec:spacer"}}{{$s := .S}}
+<div class="spacer spacer--{{settingS $s.S "size" "md"}}">{{if settingB $s.S "line" false}}<div class="wrap"><hr></div>{{end}}</div>{{end}}
 
 {{/* Una diapositiva del carrusel: imagen (con versión de celular), video o texto.
    Con liga es <a>; sin liga, <div> (no lleva a ningún lado). */}}

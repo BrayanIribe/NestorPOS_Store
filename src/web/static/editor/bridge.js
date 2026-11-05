@@ -35,7 +35,7 @@
 
   var selected = null;
   var ACTS = {
-    section: [['up', 'Subir'], ['down', 'Bajar'], ['hide', 'Ocultar'], ['settings', 'Ajustes']],
+    section: [['up', 'Subir'], ['down', 'Bajar'], ['hide', 'Ocultar'], ['title', 'Escribir título'], ['settings', 'Ajustes']],
     hitem: [['settings', 'Ajustes']],
     other: [['settings', 'Ajustes']]
   };
@@ -57,7 +57,10 @@
     var name = document.createElement('strong');
     name.textContent = selected.getAttribute('data-label') || 'Bloque';
     bar.appendChild(name);
-    (ACTS[kindOf(idOf(selected))] || []).forEach(function (a) {
+    var acts = (ACTS[kindOf(idOf(selected))] || []).slice();
+    if (kindOf(idOf(selected)) !== 'section' && titleOf(selected)) acts.unshift(['title', 'Escribir título']);
+    acts.forEach(function (a) {
+      if (a[0] === 'title' && !titleOf(selected)) return;
       var b = document.createElement('button');
       b.type = 'button';
       b.textContent = a[1];
@@ -83,12 +86,56 @@
     if (!b || !selected) return;
     e.preventDefault();
     e.stopPropagation();
+    if (b.getAttribute('data-act') === 'title') { editTitle(selected); return; }
     send({ type: 'action', act: b.getAttribute('data-act'), id: idOf(selected) });
   });
+
+  // ---- títulos escritos sobre la tienda (doble clic o «Escribir título») ----
+  function titleOf(block) {
+    if (!block) return null;
+    var id = idOf(block);
+    if (id.indexOf('s:') === 0) return block.querySelector('.sec__title');
+    if (id.indexOf('p:') === 0) return block.querySelector('h2');
+    if (id.indexOf('f:') === 0) return block.querySelector('h4');
+    return null;
+  }
+  var editing = null;
+  function editTitle(block) {
+    var t = titleOf(block);
+    if (!t || editing) return;
+    editing = { el: t, id: idOf(block), before: t.textContent };
+    t.contentEditable = 'plaintext-only';
+    if (t.contentEditable !== 'plaintext-only') t.contentEditable = 'true';
+    t.classList.add('edb-typing');
+    t.focus();
+    var r = document.createRange(); r.selectNodeContents(t);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    bar.hidden = true;
+  }
+  function endTitle(keep) {
+    if (!editing) return;
+    var e = editing; editing = null;
+    e.el.contentEditable = 'false';
+    e.el.classList.remove('edb-typing');
+    var v = e.el.textContent.replace(/\s+/g, ' ').trim();
+    if (!keep || v === e.before.trim()) { e.el.textContent = e.before; drawBar(); return; }
+    send({ type: 'text', id: e.id, value: v });
+  }
+  document.addEventListener('dblclick', function (e) {
+    var b = blockOf(e.target);
+    if (b && titleOf(b) && titleOf(b).contains(e.target)) { e.preventDefault(); select(b, true); editTitle(b); }
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (!editing) return;
+    if (e.key === 'Enter') { e.preventDefault(); endTitle(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); endTitle(false); }
+  }, true);
+  document.addEventListener('focusout', function (e) { if (editing && e.target === editing.el) endTitle(true); }, true);
 
   // ---- en el editor nada navega: pulsar = elegir ----
   document.addEventListener('click', function (e) {
     if (bar.contains(e.target)) return;
+    if (editing && editing.el.contains(e.target)) return; // escribiendo: el clic mueve el cursor
     e.preventDefault();
     e.stopPropagation();
     var b = blockOf(e.target);
@@ -135,6 +182,7 @@
   function sortables() {
     if (!window.Sortable) return;
     var common = { animation: 160, delay: 180, delayOnTouchOnly: true, ghostClass: 'edb-ghost', chosenClass: 'edb-chosen',
+      filter: '.edb-typing', preventOnFilter: false, // escribiendo un título no se arrastra
       onStart: function () { bar.hidden = selBox.hidden = hoverBox.hidden = true; } };
     var home = document.querySelector('[data-home]');
     if (home) {

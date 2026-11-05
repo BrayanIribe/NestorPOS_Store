@@ -416,4 +416,18 @@
     e.preventDefault();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
+  // ---- Video de YouTube: se carga (sin rastreo) sólo al pulsar reproducir ----
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('.video__play');
+    if (!b || document.body.classList.contains('is-editing')) return;
+    var box = b.parentNode, id = box.getAttribute('data-yt');
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id || '')) return;
+    var f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0';
+    f.title = 'Video';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    box.innerHTML = '';
+    box.appendChild(f);
+  });
 })();

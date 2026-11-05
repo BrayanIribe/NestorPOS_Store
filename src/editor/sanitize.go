@@ -445,6 +445,19 @@ func sanitizeHome(c *storecfg.Config) {
 				s.Settings[k] = clip(str, 4000)
 			}
 		}
+		// Imágenes sólo de la tienda o https; ligas sólo http(s) o rutas propias.
+		for _, f := range theme.SectionTypeByID(s.Type).Fields {
+			str, ok := s.Settings[f.Key].(string)
+			if !ok {
+				continue
+			}
+			switch f.Type {
+			case "image":
+				s.Settings[f.Key] = imageURL(str)
+			case "link":
+				s.Settings[f.Key] = linkURL(str)
+			}
+		}
 		s.ID = clip(s.ID, 40)
 		if s.Device != "desktop" && s.Device != "mobile" {
 			s.Device = ""

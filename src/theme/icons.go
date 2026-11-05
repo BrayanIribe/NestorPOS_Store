@@ -71,6 +71,7 @@ var icons = map[string]string{
 	"trash":         `<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>`,
 	"arrow-right":   `<path d="M5 12h14M13 6l6 6-6 6"/>`,
 	"arrow-up":      `<path d="M12 19V5M6 11l6-6 6 6"/>`,
+	"play":          `<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z"/>`,
 	"messenger":     `<path d="M12 3C7 3 3 6.7 3 11.3c0 2.6 1.3 4.9 3.3 6.4V21l3-1.7c.9.3 1.8.4 2.7.4 5 0 9-3.7 9-8.3S17 3 12 3z"/><path d="m7.5 13.5 3-3.2 2 2 3.5-3.3"/>`,
 	"volume-x":      `<path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>`,
 	"volume-2":      `<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>`,

@@ -23,6 +23,10 @@
     <button type="button" data-dev="desktop" class="on">Escritorio</button>
     <button type="button" data-dev="mobile">Celular</button>
   </div>
+  <div class="ev-undo" role="group" aria-label="Deshacer y rehacer">
+    <button type="button" id="ev-undo" title="Deshacer (Cmd/Ctrl + Z)" disabled>Deshacer</button>
+    <button type="button" id="ev-redo" title="Rehacer (Cmd/Ctrl + Shift + Z)" disabled>Rehacer</button>
+  </div>
   <div class="ev-acts">
     <button type="button" class="btn small" id="ev-hist">Historial</button>
     <button type="button" class="btn small" id="ev-vista" title="Liga de vista previa para compartir">Compartir</button>
@@ -43,6 +47,7 @@
 <div class="ev-wall" id="ev-wall" hidden><div class="ev-wall__box"><h2 id="ev-wall-title"></h2><p id="ev-wall-text" class="muted"></p><div class="inline"><a class="btn small" href="/admin/apariencia">Volver al gestor</a><button type="button" class="btn small primary" id="ev-take">Tomar el control</button></div></div></div>
 <div class="ev-toast" id="ev-toast" role="status" aria-live="polite" hidden></div>
 <script src="/static/vendor/sortable.min.js?v={{v}}" defer></script>
+<script src="/static/admin/imged.js?v={{v}}" defer></script>
 <script src="/static/admin/editor-visual.js?v={{v}}" defer></script>
 </body>
 </html>{{end}}

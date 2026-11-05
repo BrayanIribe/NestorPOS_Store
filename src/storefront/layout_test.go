@@ -33,3 +33,18 @@ func TestFloatsAndLayoutCSS(t *testing.T) {
 		t.Fatalf("css: %s", css)
 	}
 }
+
+func TestYouTubeAndFAQ(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3": "dQw4w9WgXcQ", "https://youtu.be/dQw4w9WgXcQ": "dQw4w9WgXcQ",
+		"https://youtube.com/shorts/dQw4w9WgXcQ": "dQw4w9WgXcQ", "https://vimeo.com/123": "", "javascript:alert(1)": "",
+	} {
+		if got := YouTubeID(in); got != want {
+			t.Fatalf("%s → %q, quería %q", in, got, want)
+		}
+	}
+	q := parseFAQ("¿Uno?\nSí.\nDe verdad.\r\n\r\n¿Dos?\n\n\n")
+	if len(q) != 2 || q[0].A != "Sí.\nDe verdad." || q[1].Q != "¿Dos?" || q[1].A != "" {
+		t.Fatalf("faq: %+v", q)
+	}
+}

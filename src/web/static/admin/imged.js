@@ -10,7 +10,6 @@
 (function () {
   'use strict';
   var inputs = document.querySelectorAll('input[type=file][data-imged]');
-  if (!inputs.length) return;
 
   var ov = document.createElement('div');
   ov.className = 'imged';
@@ -66,7 +65,10 @@
     var w = parseInt(input.dataset.imgedW, 10) || 1200, h = parseInt(input.dataset.imgedH, 10) || 630;
     st = { input: input, file: file, outW: w, outH: h };
     frame.style.aspectRatio = w + ' / ' + h;
-    frame.style.maxWidth = (w / h < 1.2 ? 'min(420px, 100%)' : '100%');
+    // Que quepa con sus botones en una laptop: el alto se topa a ~58% de la pantalla
+    // (el ancho se ajusta para conservar la proporción exacta del recorte).
+    frame.style.maxWidth = 'min(' + (w / h < 1.2 ? '420px, ' : '') + '100%, calc(58vh * ' + (w / h).toFixed(4) + '))';
+    frame.style.marginInline = 'auto';
     transpBox.hidden = !input.hasAttribute('data-imged-transparent');
     transp.checked = input.hasAttribute('data-imged-transparent');
     ov.querySelector('[data-hint]').textContent = input.dataset.imgedHint || '';
@@ -100,16 +102,20 @@
       var pv = s.input.dataset.imgedPreview && document.querySelector(s.input.dataset.imgedPreview);
       if (pv) { pv.src = URL.createObjectURL(out); pv.hidden = false; }
       close(true);
+      // Para quien sube por su cuenta (editor visual): la imagen ya recortada.
+      s.input.dispatchEvent(new CustomEvent('imged:done', { detail: out }));
     }, fmt, 0.9);
   }
 
-  inputs.forEach(function (input) {
+  function attach(input) {
     input.addEventListener('change', function () {
       var f = input.files[0];
       if (!f || !/^image\//.test(f.type) || (st && st.input === input)) return;
       open(input, f);
     });
-  });
+  }
+  inputs.forEach(attach);
+  window.ImgEd = { attach: attach }; // campos creados después (editor visual)
   var drag = null;
   frame.addEventListener('pointerdown', function (e) {
     if (!st) return;

@@ -2,7 +2,9 @@ package storefront
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
+	"strings"
 	"time"
 
 	"nestorpos_store/src/catalog"
@@ -26,6 +28,36 @@ type RenderedSection struct {
 	Pickup   []storecfg.PickupPoint
 	Text     string
 	MoreURL  string
+	FAQ      []QA
+}
+
+type QA struct{ Q, A string }
+
+var reYouTube = regexp.MustCompile(`(?:youtu\.be/|youtube(?:-nocookie)?\.com/(?:watch\?(?:.*&)?v=|embed/|shorts/|live/))([A-Za-z0-9_-]{11})`)
+
+// YouTubeID: el id de 11 caracteres de una liga de YouTube ("" si no es una).
+func YouTubeID(u string) string {
+	if m := reYouTube.FindStringSubmatch(u); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// parseFAQ: bloques separados por renglón en blanco; la primera línea es la pregunta.
+func parseFAQ(raw string) []QA {
+	out := []QA{}
+	for _, blk := range strings.Split(strings.ReplaceAll(raw, "\r\n", "\n"), "\n\n") {
+		lines := strings.SplitN(strings.TrimSpace(blk), "\n", 2)
+		if lines[0] == "" {
+			continue
+		}
+		qa := QA{Q: strings.TrimSpace(lines[0])}
+		if len(lines) > 1 {
+			qa.A = strings.TrimSpace(lines[1])
+		}
+		out = append(out, qa)
+	}
+	return out
 }
 
 type Tab struct {
@@ -164,6 +196,24 @@ func HomeSections(th *theme.Theme, cfg *storecfg.Config, cat *catalog.Catalog, d
 			if cfg.Contact.WhatsApp == "" {
 				continue
 			}
+		case "image_text":
+			if strSetting(s, "image", "") == "" && strSetting(s, "title", "") == "" {
+				continue
+			}
+		case "double_banner":
+			if strSetting(s, "image1", "") == "" && strSetting(s, "image2", "") == "" {
+				continue
+			}
+		case "faq":
+			if rs.FAQ = parseFAQ(strSetting(s, "items", "")); len(rs.FAQ) == 0 {
+				continue
+			}
+		case "video":
+			if rs.Text = YouTubeID(strSetting(s, "url", "")); rs.Text == "" {
+				continue
+			}
+		case "spacer":
+			// siempre se pinta
 		case "locations":
 			for _, p := range cfg.Pickup {
 				if p.Enabled {

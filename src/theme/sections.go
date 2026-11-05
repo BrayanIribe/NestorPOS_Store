@@ -5,10 +5,12 @@ package theme
 type Field struct {
 	Key     string   `json:"key"`
 	Label   string   `json:"label"`
-	Type    string   `json:"type"` // text | textarea | number | toggle | select | department | departments
+	Type    string   `json:"type"` // text | textarea | number | toggle | select | department | departments | image | link
 	Options []Option `json:"options,omitempty"`
 	Default any      `json:"default,omitempty"`
 	Help    string   `json:"help,omitempty"`
+	W       int      `json:"w,omitempty"` // image: medida final del recorte
+	H       int      `json:"h,omitempty"`
 }
 
 type Option struct {
@@ -100,6 +102,44 @@ var SectionTypes = []SectionType{
 	{Type: "locations", Name: "Sucursales", Icon: "map-pin", Content: "Entrega y pago › Puntos de entrega",
 		Description: "Dónde recoger, con horario y mapa.",
 		Fields:      []Field{{Key: "title", Label: "Título", Type: "text", Default: "Recoge en tienda"}}},
+	{Type: "image_text", Name: "Imagen con texto", Icon: "palette",
+		Description: "Una foto a un lado y al otro un título, texto y botón. Ideal para presentar tu negocio o una promoción.",
+		Fields: []Field{
+			{Key: "image", Label: "Imagen", Type: "image", W: 1200, H: 900},
+			{Key: "title", Label: "Título", Type: "text", Default: "Conoce nuestra tienda"},
+			{Key: "text", Label: "Texto", Type: "textarea", Default: "Cuéntales a tus clientes qué te hace diferente."},
+			{Key: "button", Label: "Botón (vacío = sin botón)", Type: "text", Default: "Ver catálogo"},
+			{Key: "link", Label: "Liga del botón", Type: "link", Default: "/catalogo"},
+			{Key: "side", Label: "Imagen", Type: "select", Default: "left", Options: []Option{{"left", "A la izquierda"}, {"right", "A la derecha"}}},
+		}},
+	{Type: "double_banner", Name: "Banner doble", Icon: "grid",
+		Description: "Dos imágenes lado a lado, cada una con su liga (en celular, una debajo de otra).",
+		Fields: []Field{
+			{Key: "image1", Label: "Imagen 1", Type: "image", W: 1200, H: 600},
+			{Key: "link1", Label: "Liga de la imagen 1", Type: "link"},
+			{Key: "image2", Label: "Imagen 2", Type: "image", W: 1200, H: 600},
+			{Key: "link2", Label: "Liga de la imagen 2", Type: "link"},
+		}},
+	{Type: "faq", Name: "Preguntas frecuentes", Icon: "info",
+		Description: "Preguntas que se abren al pulsarlas.",
+		Fields: []Field{
+			{Key: "title", Label: "Título", Type: "text", Default: "Preguntas frecuentes"},
+			{Key: "items", Label: "Preguntas y respuestas", Type: "textarea", Default: "¿Hacen envíos?\nSí, a toda la ciudad.\n\n¿Puedo pagar con tarjeta?\nSí, al recoger o en línea.",
+				Help: "La primera línea es la pregunta y las de abajo la respuesta. Deja un renglón en blanco entre una pregunta y otra."},
+		}},
+	{Type: "video", Name: "Video", Icon: "play",
+		Description: "Un video de YouTube (se carga sin rastreo hasta que lo reproducen).",
+		Fields: []Field{
+			{Key: "title", Label: "Título", Type: "text", Default: ""},
+			{Key: "url", Label: "Liga de YouTube", Type: "link", Help: "Pega la liga del video, por ejemplo https://youtu.be/…"},
+			{Key: "text", Label: "Texto debajo", Type: "text", Default: ""},
+		}},
+	{Type: "spacer", Name: "Separador", Icon: "minus",
+		Description: "Espacio en blanco o una línea entre secciones.",
+		Fields: []Field{
+			{Key: "size", Label: "Alto", Type: "select", Default: "md", Options: []Option{{"sm", "Chico"}, {"md", "Mediano"}, {"lg", "Grande"}}},
+			{Key: "line", Label: "Con línea", Type: "toggle", Default: false},
+		}},
 }
 
 func SectionTypeByID(t string) *SectionType {
