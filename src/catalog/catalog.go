@@ -84,7 +84,20 @@ func (c *Catalog) hiddenDepts() []string {
 }
 
 // base: el filtro de "publicado".
+// base: lo que se lista (catálogo, búsqueda, vitrinas, sugerencias, sitemap).
+// Con «ocultar agotados» deja fuera lo que no tiene existencia.
 func (c *Catalog) base() *gorm.DB {
+	q := c.baseAnyStock()
+	if c.Cfg.Catalog.HideOutOfStock && c.TracksStock() {
+		q = q.Where("(stock_tracked = ? OR available > 0)", false)
+	}
+	return q
+}
+
+// baseAnyStock: visible aunque esté agotado. La ficha abierta por su liga y el
+// carrito la usan: un agotado oculto de los listados sigue mostrando «Agotado
+// por ahora» en vez de «no encontrado».
+func (c *Catalog) baseAnyStock() *gorm.DB {
 	q := models.DB().Model(&models.Product{}).
 		Where("tenant_id = ? AND deleted = ? AND is_hidden = ? AND price_cents > 0",
 			c.T.ID, false, false)
@@ -93,9 +106,6 @@ func (c *Catalog) base() *gorm.DB {
 	}
 	if c.Cfg.Catalog.HideWithoutImage {
 		q = q.Where("has_image = ?", true)
-	}
-	if c.Cfg.Catalog.HideOutOfStock && c.TracksStock() {
-		q = q.Where("(stock_tracked = ? OR available > 0)", false)
 	}
 	return q
 }
@@ -239,8 +249,25 @@ func (c *Catalog) Departments() []DeptView {
 	for i, id := range c.Cfg.Catalog.DepartmentOrder {
 		order[id] = i + 1
 	}
+	// Con «ocultar agotados» el conteo es de lo que se ve (un departamento con
+	// todo agotado no aparece).
+	var visible map[string]int
+	if c.Cfg.Catalog.HideOutOfStock && c.TracksStock() {
+		var rows []struct {
+			DepartmentUUID string
+			N              int
+		}
+		c.base().Select("department_uuid, COUNT(*) AS n").Group("department_uuid").Scan(&rows)
+		visible = map[string]int{}
+		for _, r := range rows {
+			visible[r.DepartmentUUID] = r.N
+		}
+	}
 	var out []DeptView
 	for _, d := range c.depts {
+		if visible != nil {
+			d.ProductCount = visible[d.SyncUUID]
+		}
 		if d.Deleted || d.IsDisabled || d.ProductCount == 0 || c.Cfg.IsExcluded(d.SyncUUID) {
 			continue
 		}
@@ -546,7 +573,7 @@ type GalleryImage struct {
 
 func (c *Catalog) ProductBySlug(slug string) *ProductView {
 	var p models.Product
-	if err := c.base().Where("slug = ?", slug).First(&p).Error; err != nil {
+	if err := c.baseAnyStock().Where("slug = ?", slug).First(&p).Error; err != nil {
 		return nil
 	}
 	v := c.view(&p)
@@ -585,7 +612,7 @@ func (c *Catalog) ProductsByUUID(uuids []string) map[string]ProductView {
 		return out
 	}
 	var rows []models.Product
-	c.base().Where("sync_uuid IN ?", uuids).Find(&rows)
+	c.baseAnyStock().Where("sync_uuid IN ?", uuids).Find(&rows)
 	for i := range rows {
 		out[rows[i].SyncUUID] = c.view(&rows[i])
 	}

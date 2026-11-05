@@ -97,6 +97,7 @@ func (h *Handler) renderTienda(w http.ResponseWriter, v *view, tpl string) {
 			setOn(f, "anuncio", cfg.Announcement.Enabled)
 			f.Set("mensajes", strings.Join(cfg.Announcement.Messages, "\n"))
 			f.Set("leyenda", cfg.Footer.Legal)
+			setOn(f, "ocultar_agotados", cfg.Catalog.HideOutOfStock)
 		case "entrega":
 			setOn(f, "recoger", cfg.Checkout.Pickup)
 			setOn(f, "domicilio", cfg.Checkout.Delivery)
@@ -238,6 +239,7 @@ func (h *Handler) tiendaGeneralPost(w http.ResponseWriter, r *http.Request) {
 		c.Contact.Phone, c.Contact.Email = clipS(f.Get("telefono"), 30), mail
 		c.Contact.Address, c.Contact.Hours = clipS(f.Get("direccion"), 240), clipS(f.Get("horario"), 160)
 		c.Contact.MapURL, c.Contact.WhatsApp, c.Contact.FloatingWhatsApp = links["mapa"], wa, on(f, "wa_flotante") && wa != ""
+		c.Catalog.HideOutOfStock = on(f, "ocultar_agotados")
 		c.Social.Facebook, c.Social.Instagram, c.Social.TikTok, c.Social.YouTube = links["facebook"], links["instagram"], links["tiktok"], links["youtube"]
 		c.Announcement.Enabled, c.Announcement.Messages = on(f, "anuncio") && len(msgs) > 0, msgs
 		c.Footer.Legal = clipS(f.Get("leyenda"), 200)

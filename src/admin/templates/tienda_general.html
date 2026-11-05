@@ -33,6 +33,9 @@
     <label>TikTok<input name="tiktok" value="{{$f.Get "tiktok"}}"></label>
     <label>YouTube<input name="youtube" value="{{$f.Get "youtube"}}"></label>
   </div>
+  <h2>Catálogo</h2>
+  <label class="check"><input type="checkbox" name="ocultar_agotados" value="1" {{if $f.Get "ocultar_agotados"}}checked{{end}}> Ocultar en toda la tienda los productos agotados</label>
+  <p class="small muted">No aparecen en el catálogo, los departamentos, la búsqueda ni las vitrinas, y vuelven solos cuando hay existencia. Si alguien abre la liga directa de un producto agotado, ve su ficha con «Agotado por ahora». Sólo aplica si la tienda lleva existencias.</p>
   <h2>Franja de anuncios</h2>
   <label class="check"><input type="checkbox" name="anuncio" value="1" {{if $f.Get "anuncio"}}checked{{end}}> Mostrar la franja arriba del encabezado</label>
   <label>Mensajes (uno por renglón; se van alternando)<textarea name="mensajes" rows="3" maxlength="900">{{$f.Get "mensajes"}}</textarea></label>
