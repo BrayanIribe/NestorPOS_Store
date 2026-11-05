@@ -13,14 +13,20 @@
 <header class="ev-top">
   <a class="ev-back" href="/admin/apariencia" title="Volver al gestor">Gestor</a>
   <div class="ev-name"><strong>Editor visual</strong><span id="ev-status" class="ev-status">Cargando…</span></div>
+  <div class="ev-pages" role="group" aria-label="Página que editas">
+    <button type="button" data-page="home" class="on">Portada</button>
+    <button type="button" data-page="product">Producto</button>
+    <button type="button" data-page="listing">Catálogo</button>
+    <button type="button" data-page="checkout">Checkout</button>
+  </div>
   <div class="ev-dev" role="group" aria-label="Tamaño de la vista previa">
     <button type="button" data-dev="desktop" class="on">Escritorio</button>
     <button type="button" data-dev="mobile">Celular</button>
   </div>
   <div class="ev-acts">
     <button type="button" class="btn small" id="ev-hist">Historial</button>
-    <button type="button" class="btn small" id="ev-vista">Liga de vista previa</button>
-    <button type="button" class="btn small" id="ev-discard">Descartar cambios</button>
+    <button type="button" class="btn small" id="ev-vista" title="Liga de vista previa para compartir">Compartir</button>
+    <button type="button" class="btn small" id="ev-discard">Descartar</button>
     <button type="button" class="btn small primary" id="ev-publish">Publicar</button>
   </div>
 </header>

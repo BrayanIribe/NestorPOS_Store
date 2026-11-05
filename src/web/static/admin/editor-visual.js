@@ -10,7 +10,7 @@
   var API = '/admin/editor/api/';
   var CSRF = (document.querySelector('meta[name="csrf"]') || {}).content || '';
   var TAB = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-  var S = { st: null, home: [], header: null, footer: null, floating: null, slots: false, sel: null, dev: 'desktop', mine: false,
+  var S = { st: null, page: 'home', layout: null, home: [], header: null, footer: null, floating: null, slots: false, sel: null, dev: 'desktop', mine: false,
     saveTimer: 0, saving: false, again: false, scrollY: 0, unpublished: false };
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var tree = $('#ev-tree'), props = $('#ev-props'), frame = $('#ev-frame'), wrap = $('#ev-frame-wrap');
@@ -122,7 +122,7 @@
     if (S.saving) { S.again = true; return; }
     S.saving = true;
     refreshStatus();
-    api('draft', { tab: TAB, home: S.home, header: S.header, footer: S.footer, floating: S.floating }).then(function (j) {
+    api('draft', { tab: TAB, home: S.home, header: S.header, footer: S.footer, floating: S.floating, layout: S.layout }).then(function (j) {
       take(j); S.unpublished = true;
       renderTree();
       reloadFrame();
@@ -133,10 +133,22 @@
     });
   }
 
-  function take(j) { S.home = j.home; S.header = j.header; S.footer = j.footer; S.floating = j.floating; S.slots = j.slots; }
+  function take(j) { S.home = j.home; S.header = j.header; S.footer = j.footer; S.floating = j.floating; S.layout = j.layout; S.slots = j.slots; }
 
   // ---------- vista previa ----------
-  function reloadFrame() { frame.src = '/?_preview=1&_edit=1&_t=' + Date.now(); }
+  function reloadFrame() {
+    var path = (S.st && S.st.paths && S.st.paths[S.page]) || '/';
+    frame.src = path + (path.indexOf('?') < 0 ? '?' : '&') + '_preview=1&_edit=1&_t=' + Date.now();
+  }
+  document.querySelectorAll('[data-page]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var pg = b.getAttribute('data-page');
+      if (pg === 'product' && !(S.st.paths || {}).product) { toast('No hay productos publicados para mostrar una ficha.', true); return; }
+      S.page = pg; S.scrollY = 0; S.sel = null;
+      document.querySelectorAll('[data-page]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      renderTree(); renderProps(); reloadFrame();
+    });
+  });
   function toFrame(msg) { if (frame.contentWindow) frame.contentWindow.postMessage(msg, location.origin); }
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
@@ -148,11 +160,21 @@
       S.scrollY = m.y || 0;
     } else if (m.type === 'select') {
       selectBlock(m.id);
+      props.scrollIntoView({ behavior: 'smooth', block: 'start' }); // lo pulsado en la tienda: directo a sus ajustes
     } else if (m.type === 'action') {
       selectBlock(m.id);
       blockAction(m.act, m.id);
     } else if (m.type === 'order-home') {
       reorderHome(m.ids.map(function (x) { return x.slice(2); }));
+    } else if (m.type === 'order-product') {
+      editLayout(function (l) {
+        var by = {}; l.product.blocks.forEach(function (x) { by[x.id] = x; });
+        var seen = {}, out = [];
+        m.ids.forEach(function (x) { var k = by[x.slice(2)]; if (k) { out.push(k); seen[k.id] = 1; } });
+        l.product.blocks.forEach(function (x) { if (!seen[x.id]) out.push(x); });
+        l.product.blocks = out;
+      });
+      save(true);
     } else if (m.type === 'order-footer') {
       var byId = {};
       S.footer.blocks.forEach(function (b) { byId[b.id] = b; });
@@ -181,6 +203,7 @@
     if (sel.kind === 'hitem') return 'h:' + sel.id;
     if (sel.kind === 'fblock') return 'f:' + sel.id;
     if (sel.kind === 'float') return 'fl:' + sel.id;
+    if (sel.kind === 'pblock') return 'p:' + sel.id;
     return sel.kind;
   }
   function selectBlock(bid) {
@@ -189,6 +212,7 @@
     else if (bid.indexOf('h:') === 0) S.sel = { kind: 'hitem', id: bid.slice(2) };
     else if (bid.indexOf('fl:') === 0) S.sel = { kind: 'float', id: bid.slice(3) };
     else if (bid.indexOf('f:') === 0) S.sel = { kind: 'fblock', id: bid.slice(2) };
+    else if (bid.indexOf('p:') === 0) S.sel = { kind: 'pblock', id: bid.slice(2) };
     else S.sel = { kind: bid };
     renderTree();
     renderProps();
@@ -215,6 +239,8 @@
   function findFL(id) { for (var i = 0; i < S.floating.buttons.length; i++) if (S.floating.buttons[i].id === id) return i; return -1; }
   // Cambios al pie o a los flotantes: copia + personalizado (lo derivado se vuelve propio).
   function editFooter(fn) { var f = clone(S.footer); f.custom = true; fn(f); S.footer = f; }
+  function editLayout(fn) { var l = clone(S.layout); fn(l); S.layout = l; }
+  function ptype(t) { return (S.st.product_types || []).filter(function (x) { return x.type === t; })[0] || { name: t, icon: 'info', title: '' }; }
   function editFloats(fn) { var f = clone(S.floating); f.custom = true; fn(f); S.floating = f; }
   function stype(t) { return (S.st.section_types || []).filter(function (x) { return x.type === t; })[0] || { name: t, icon: 'info', fields: [] }; }
 
@@ -288,8 +314,11 @@
       hg.appendChild(el('button', { type: 'button', class: 'ev-add', onclick: addHeaderItem }, [icon('plus'), 'Agregar al encabezado']));
     }
     tree.appendChild(hg);
+    if (S.page === 'product') tree.appendChild(treeProduct());
+    if (S.page === 'listing') tree.appendChild(treeSimple('Catálogo', 'grid', 'Filtros, columnas y aviso', 'listing'));
+    if (S.page === 'checkout') tree.appendChild(treeSimple('Checkout', 'cart', 'Títulos, botón y avisos', 'checkout'));
     // Portada
-    var pg = el('section', { class: 'ev-group' }, [el('div', { class: 'ev-group__head' }, [el('h3', { text: 'Portada' })])]);
+    var pg = el('section', { class: 'ev-group' + (S.page === 'home' ? '' : ' is-hidden') }, [el('div', { class: 'ev-group__head' }, [el('h3', { text: 'Portada' })])]);
     var list = el('div', { class: 'ev-list', 'data-home': '1' });
     S.home.forEach(function (s) {
       var ty = stype(s.type);
@@ -341,6 +370,29 @@
     tree.appendChild(bg);
     sortableTree();
   }
+  function treeSimple(title, ic, sub, kind) {
+    return el('section', { class: 'ev-group' }, [el('div', { class: 'ev-group__head' }, [el('h3', { text: title })]),
+      row({ id: kind, icon: ic, name: title, sub: sub, on: S.sel && S.sel.kind === kind, click: function () { pick({ kind: kind }); } })]);
+  }
+  function treeProduct() {
+    var g = el('section', { class: 'ev-group' }, [el('div', { class: 'ev-group__head' }, [el('h3', { text: 'Ficha de producto' })])]);
+    g.appendChild(row({ id: 'pdp', icon: 'bag', name: 'Fotos e información', sub: 'Precio, botón de compra y beneficios (fijo arriba)',
+      on: S.sel && S.sel.kind === 'pdp', click: function () { pick({ kind: 'pdp' }); } }));
+    var list = el('div', { class: 'ev-list', 'data-pblocks': '1' });
+    S.layout.product.blocks.forEach(function (b) {
+      var ty = ptype(b.type);
+      var eye = el('button', { type: 'button', class: 'ev-eye', onclick: function (e) { e.stopPropagation(); editLayout(function (l) { l.product.blocks.forEach(function (x) { if (x.id === b.id) x.enabled = !x.enabled; }); }); save(true); renderTree(); } }, b.enabled ? 'Ocultar' : 'Mostrar');
+      list.appendChild(row({ id: b.id, icon: ty.icon, name: b.title || ty.name, sub: (b.title ? ty.name : '') + (b.enabled ? '' : (b.title ? ' · ' : '') + 'Oculto'),
+        on: S.sel && S.sel.kind === 'pblock' && S.sel.id === b.id, off: !b.enabled, extra: eye, click: function () { pick({ kind: 'pblock', id: b.id }); } }));
+    });
+    g.appendChild(el('span', { class: 'ev-slot__name', text: 'Debajo de la ficha' }));
+    g.appendChild(list);
+    g.appendChild(el('button', { type: 'button', class: 'ev-add', onclick: function () {
+      editLayout(function (l) { l.product.blocks.push({ id: uid('text'), type: 'text', enabled: true, title: 'Información importante', text: 'Escribe aquí lo que tus clientes deben saber.' }); });
+      S.sel = { kind: 'pblock', id: S.layout.product.blocks[S.layout.product.blocks.length - 1].id }; save(true); renderTree(); renderProps();
+    } }, [icon('plus'), 'Agregar texto']));
+    return g;
+  }
   function sortableTree() {
     if (!window.Sortable) return;
     var common = { animation: 150, handle: '.ev-row', delay: 160, delayOnTouchOnly: true, ghostClass: 'ev-ghost' };
@@ -350,6 +402,12 @@
       var byId = {};
       S.home.forEach(function (s) { byId[s.id] = s; });
       S.home = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+      save(true);
+    } }));
+    var pbl = tree.querySelector('[data-pblocks]');
+    if (pbl) window.Sortable.create(pbl, Object.assign({}, common, { onEnd: function () {
+      var ids = Array.prototype.map.call(pbl.children, function (n) { return n.getAttribute('data-id'); });
+      editLayout(function (l) { var by = {}; l.product.blocks.forEach(function (x) { by[x.id] = x; }); l.product.blocks = ids.map(function (id) { return by[id]; }).filter(Boolean); });
       save(true);
     } }));
     var foot = tree.querySelector('[data-footer]');
@@ -495,6 +553,10 @@
     if (sel.kind === 'footer') return propsFooter();
     if (sel.kind === 'fblock') return propsFBlock(sel.id);
     if (sel.kind === 'float') return propsFloat(sel.id);
+    if (sel.kind === 'pdp') return propsPdp();
+    if (sel.kind === 'pblock') return propsPBlock(sel.id);
+    if (sel.kind === 'listing') return propsListing();
+    if (sel.kind === 'checkout') return propsCheckout();
   }
   function propsSection(id) {
     var i = findSection(id);
@@ -711,6 +773,69 @@
     box.appendChild(el('div', { class: 'ev-pacts' }, [el('button', { type: 'button', class: 'btn small danger', text: 'Quitar botón', onclick: function () {
       editFloats(function (f) { f.buttons = f.buttons.filter(function (x) { return x.id !== id; }); }); S.sel = null; save(true); renderTree(); renderProps();
     } })]));
+    props.appendChild(box);
+  }
+
+  function lset(path, v, now) { editLayout(function (l) { var o = l; for (var i = 0; i < path.length - 1; i++) o = o[path[i]]; o[path[path.length - 1]] = v; }); save(now); if (now) { renderTree(); renderProps(); } }
+  function propsPdp() {
+    var p = S.layout.product;
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', {}, [icon('bag'), 'Fotos e información']),
+      el('p', { class: 'muted small', text: 'El nombre, el precio y el botón de compra siempre están. Aquí acomodas lo demás.' })]);
+    box.appendChild(field('Fotos', choiceCards('Fotos', p.gallery_right ? 'r' : 'l', [{ value: 'l', label: 'A la izquierda' }, { value: 'r', label: 'A la derecha' }],
+      function (v) { lset(['product', 'gallery_right'], v === 'r', true); })));
+    box.appendChild(field('Beneficios', choiceCards('Beneficios', p.hide_perks ? 'no' : 'si', [{ value: 'si', label: 'Mostrar', help: 'Recoge en tienda, envío, factura' }, { value: 'no', label: 'Ocultar' }],
+      function (v) { lset(['product', 'hide_perks'], v === 'no', true); })));
+    box.appendChild(field('«Pregúntanos por WhatsApp»', choiceCards('Pregúntanos', p.hide_ask ? 'no' : 'si', [{ value: 'si', label: 'Mostrar' }, { value: 'no', label: 'Ocultar' }],
+      function (v) { lset(['product', 'hide_ask'], v === 'no', true); })));
+    box.appendChild(field('Aviso bajo el precio', textInput(p.notice, function (v) { lset(['product', 'notice'], v); }, { maxlength: '160', placeholder: 'Ej.: Precio en línea; en tienda puede variar.' }), 'Vacío = sin aviso.'));
+    props.appendChild(box);
+  }
+  function propsPBlock(id) {
+    var bl = S.layout.product.blocks, i = -1;
+    bl.forEach(function (x, k) { if (x.id === id) i = k; });
+    if (i < 0) { S.sel = null; return renderProps(); }
+    var b = bl[i], ty = ptype(b.type);
+    function setB(k, v, now) { editLayout(function (l) { l.product.blocks.forEach(function (x) { if (x.id === id) x[k] = v; }); }); save(now); if (now) { renderTree(); renderProps(); } }
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', {}, [icon(ty.icon), ty.name])]);
+    box.appendChild(field('Título', textInput(b.title, function (v) { setB('title', v); }, { maxlength: '60', placeholder: ty.title })));
+    if (b.type === 'text') {
+      var ta = el('textarea', { rows: '6', maxlength: '2000' }); ta.value = b.text || '';
+      ta.addEventListener('input', function () { setB('text', ta.value); });
+      box.appendChild(field('Texto', ta, 'Sale en todas las fichas. Acepta **negritas** y ligas.'));
+    }
+    if (b.type === 'related') box.appendChild(field('Cuántos productos', choiceCards('Cuántos', String(b.limit || 10), ['4', '6', '8', '10', '12'].map(function (n) { return { value: n, label: n }; }),
+      function (v) { setB('limit', parseInt(v, 10), true); })));
+    if (b.type === 'description') box.appendChild(el('p', { class: 'small ev-hint', text: 'La descripción viene del catálogo (Catálogo › producto).' }));
+    if (b.type === 'reviews') box.appendChild(el('p', { class: 'small ev-hint', text: 'Sale sólo si el producto tiene opiniones publicadas.' }));
+    var acts = [el('button', { type: 'button', class: 'btn small', text: b.enabled ? 'Ocultar' : 'Mostrar', onclick: function () { setB('enabled', !b.enabled, true); } })];
+    if (b.type === 'text') acts.push(el('button', { type: 'button', class: 'btn small danger', text: 'Quitar', onclick: function () {
+      editLayout(function (l) { l.product.blocks = l.product.blocks.filter(function (x) { return x.id !== id; }); }); S.sel = null; save(true); renderTree(); renderProps();
+    } }));
+    box.appendChild(el('div', { class: 'ev-pacts' }, acts));
+    props.appendChild(box);
+  }
+  function propsListing() {
+    var l = S.layout.listing;
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', {}, [icon('grid'), 'Catálogo']),
+      el('p', { class: 'muted small', text: 'Aplica al catálogo, los departamentos, las ofertas y la búsqueda.' })]);
+    box.appendChild(field('Filtros', choiceCards('Filtros', l.filters_right ? 'r' : 'l', [{ value: 'l', label: 'A la izquierda' }, { value: 'r', label: 'A la derecha' }],
+      function (v) { lset(['listing', 'filters_right'], v === 'r', true); })));
+    box.appendChild(field('Productos por renglón (escritorio)', choiceCards('Columnas', String(l.columns || 4), ['3', '4', '5'].map(function (n) { return { value: n, label: n }; }),
+      function (v) { lset(['listing', 'columns'], parseInt(v, 10), true); }), 'En celular siempre son 2.'));
+    box.appendChild(field('Aviso arriba de los productos', textInput(l.notice, function (v) { lset(['listing', 'notice'], v); }, { maxlength: '200', placeholder: 'Ej.: Envío gratis desde $500' }), 'Vacío = sin aviso.'));
+    props.appendChild(box);
+  }
+  function propsCheckout() {
+    var c = S.layout.checkout;
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', {}, [icon('cart'), 'Checkout']),
+      el('p', { class: 'muted small', text: 'Sólo los textos: los pasos, las formas de pago y las reglas no cambian. Vacío = el texto de siempre.' })]);
+    [['title', 'Título de la página', 'Confirmar pedido', 60], ['step1', 'Paso 1', '¿Cómo quieres recibirlo?', 60], ['step2', 'Paso 2', 'Tus datos', 60],
+      ['step3', 'Paso 3', '¿Cómo pagas?', 60], ['button', 'Botón', 'Confirmar pedido', 40]].forEach(function (f) {
+      box.appendChild(field(f[1], textInput(c[f[0]], function (v) { lset(['checkout', f[0]], v); }, { maxlength: String(f[3]), placeholder: f[2] })));
+    });
+    box.appendChild(field('Aviso arriba', textInput(c.notice, function (v) { lset(['checkout', 'notice'], v); }, { maxlength: '300', placeholder: 'Ej.: Los pedidos después de las 6 pm se entregan al día siguiente.' })));
+    box.appendChild(field('Nota de envío a domicilio', textInput(S.layout.delivery_note, function (v) { lset(['delivery_note'], v); }, { maxlength: '300' }), 'Sale en el paso 1 al elegir envío.'));
+    box.appendChild(field('Nota al confirmar', textInput(S.layout.confirmation_note, function (v) { lset(['confirmation_note'], v); }, { maxlength: '300' }), 'Sale en la página de «¡Gracias!».'));
     props.appendChild(box);
   }
 

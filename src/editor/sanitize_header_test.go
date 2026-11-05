@@ -82,3 +82,17 @@ func TestSanitizeFooterAndFloating(t *testing.T) {
 		t.Fatalf("saneo: %+v", fl.Buttons)
 	}
 }
+
+func TestSanitizePageLayout(t *testing.T) {
+	l := storecfg.Layout{Product: storecfg.ProductLayout{Blocks: []storecfg.ProductBlock{
+		{ID: "a", Type: "related", Limit: 99, Text: "x"}, {ID: "b", Type: "related"}, {ID: "c", Type: "text", Text: "hola", Limit: 3}, {ID: "d", Type: "raro"},
+	}}, Listing: storecfg.ListingLayout{Columns: 7}}
+	sanitizePageLayout(&l)
+	b := l.Product.Blocks
+	if len(b) != 2 || b[0].Limit != 0 || b[0].Text != "" || b[1].Limit != 0 || b[1].Text != "hola" {
+		t.Fatalf("bloques: %+v", b)
+	}
+	if l.Listing.Columns != 0 {
+		t.Fatalf("columnas: %d", l.Listing.Columns)
+	}
+}

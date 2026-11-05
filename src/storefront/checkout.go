@@ -97,6 +97,15 @@ func (s *Server) CheckoutPage(w http.ResponseWriter, r *http.Request) {
 	if changed {
 		c.write(w, s.Cfg.SecretKey, s.secure())
 	}
+	if len(cv.Lines) == 0 && pd.Edit {
+		// En el editor visual el checkout se ve con un carrito de ejemplo (no se
+		// guarda: es sólo para acomodar los textos).
+		sample := &cart{}
+		for _, p := range cat.Shelf("featured", "", 2) {
+			sample.Lines = append(sample.Lines, cartLine{U: p.UUID, Q: 1000})
+		}
+		cv, _ = buildCartView(cat, pd.Cfg, sample)
+	}
 	if len(cv.Lines) == 0 {
 		http.Redirect(w, r, "/carrito", http.StatusSeeOther)
 		return

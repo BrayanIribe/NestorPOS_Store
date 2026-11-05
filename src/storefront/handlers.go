@@ -190,8 +190,14 @@ func (s *Server) Product(w http.ResponseWriter, r *http.Request) {
 		pd.Crumbs = append(pd.Crumbs, Crumb{p.DeptName, "/d/" + p.DeptSlug})
 	}
 	pd.Crumbs = append(pd.Crumbs, Crumb{p.Name, ""})
-	for _, rp := range cat.Shelf("featured", p.DeptUUID, 11) {
-		if rp.UUID != p.UUID && len(pd.Related) < 10 {
+	relMax := 10
+	for _, b := range pd.Cfg.Layout.Product.EffectiveBlocks() {
+		if b.Type == "related" && b.Limit > 0 {
+			relMax = b.Limit
+		}
+	}
+	for _, rp := range cat.Shelf("featured", p.DeptUUID, relMax+1) {
+		if rp.UUID != p.UUID && len(pd.Related) < relMax {
 			pd.Related = append(pd.Related, rp)
 		}
 	}

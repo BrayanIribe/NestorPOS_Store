@@ -82,6 +82,15 @@ type edBody struct {
 	Header   *storecfg.Header   `json:"header"`
 	Footer   *edFooter          `json:"footer"`
 	Floating *storecfg.Floating `json:"floating"`
+	Layout   *edPages           `json:"layout"`
+}
+
+// edPages: ficha, catálogo y checkout, más las dos notas del checkout que ya
+// existían (Checkout.DeliveryNote / ConfirmationNote).
+type edPages struct {
+	storecfg.Layout
+	DeliveryNote     string `json:"delivery_note"`
+	ConfirmationNote string `json:"confirmation_note"`
 }
 
 // edFooter: lo del pie que toca el editor (las columnas viejas se derivan).
@@ -107,6 +116,7 @@ func (h *Handler) edLayout(cfg *storecfg.Config) map[string]any {
 		"home": home, "header": header,
 		"footer":   edFooter{Custom: f.Custom, Blocks: nonNilBlocks(cfg.EffectiveFooter()), Bg: f.Bg, Fg: f.Fg, Link: f.Link, ShowPayments: f.ShowPayments, Legal: f.Legal},
 		"floating": map[string]any{"custom": cfg.Floating.Custom, "buttons": fl}, // buttons siempre lista
+		"layout":   edPages{Layout: withBlocks(cfg.Layout), DeliveryNote: cfg.Checkout.DeliveryNote, ConfirmationNote: cfg.Checkout.ConfirmationNote},
 		"slots":    cfg.Header.Custom || (h.Themes != nil && h.Themes.Get(cfg.Theme).Header == "mega"),
 	}
 }
@@ -273,7 +283,8 @@ func (h *Handler) edState(w http.ResponseWriter, r *http.Request) {
 		"theme":   map[string]any{"id": thID, "name": thName, "header": thHeader, "slots": out["slots"]},
 		"version": t.ConfigVersion, "has_unpublished": hasUnpub,
 		"section_types": theme.SectionTypes, "header_types": types, "footer_types": ftypes, "float_types": fltypes,
-		"float_max": storecfg.FloatingMax, "departments": ds, "icons": icons,
+		"float_max": storecfg.FloatingMax, "paths": samplePaths(t),
+		"product_types": productTypes(), "departments": ds, "icons": icons,
 		"contact": map[string]string{"whatsapp": c.WhatsApp, "phone": c.Phone, "email": c.Email, "map_url": c.MapURL,
 			"facebook": draft.Social.Facebook, "instagram": draft.Social.Instagram},
 		"lock": lock, "versions": h.edVersions(t.ID), "user": firstNonEmpty(v.User.Name, v.User.Email),
@@ -338,6 +349,11 @@ func (h *Handler) edDraft(w http.ResponseWriter, r *http.Request) {
 	}
 	if b.Floating != nil {
 		draft.Floating = *b.Floating
+	}
+	if b.Layout != nil {
+		draft.Layout = b.Layout.Layout
+		draft.Checkout.DeliveryNote = clipS(b.Layout.DeliveryNote, 300)
+		draft.Checkout.ConfirmationNote = clipS(b.Layout.ConfirmationNote, 300)
 	}
 	editor.SanitizeLayout(draft)
 	if err := models.DB().Model(&models.Tenant{}).Where("id = ?", t.ID).Update("config_draft", draft.JSON()).Error; err != nil {
@@ -445,4 +461,29 @@ func nonNilBlocks(b []storecfg.FooterBlock) []storecfg.FooterBlock {
 		return []storecfg.FooterBlock{}
 	}
 	return b
+}
+
+// withBlocks: la ficha con sus bloques efectivos (para que el editor los liste).
+func withBlocks(l storecfg.Layout) storecfg.Layout {
+	l.Product.Blocks = l.Product.EffectiveBlocks()
+	return l
+}
+
+// samplePaths: a qué páginas va el selector del editor (un producto con foto).
+func samplePaths(t *models.Tenant) map[string]string {
+	out := map[string]string{"home": "/", "listing": "/catalogo", "checkout": "/checkout"}
+	var p models.Product
+	if models.DB().Where("tenant_id = ? AND deleted = ? AND is_hidden = ? AND price_cents > 0", t.ID, false, false).
+		Order("has_image DESC, id").First(&p).Error == nil && p.Slug != "" {
+		out["product"] = "/p/" + p.Slug
+	}
+	return out
+}
+
+func productTypes() []map[string]any {
+	out := []map[string]any{}
+	for _, x := range storecfg.ProductBlockTypes {
+		out = append(out, map[string]any{"type": x.Type, "name": x.Name, "icon": x.Icon, "title": x.Title})
+	}
+	return out
 }

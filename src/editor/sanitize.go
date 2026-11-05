@@ -84,6 +84,7 @@ func sanitize(c *storecfg.Config, themes *theme.Registry) {
 	sanitizeFooter(&c.Footer)
 	c.SyncFooterColumns()
 	sanitizeFloating(&c.Floating)
+	sanitizePageLayout(&c.Layout)
 	if len(c.Footer.Columns) > 4 {
 		c.Footer.Columns = c.Footer.Columns[:4]
 	}
@@ -293,6 +294,45 @@ func SanitizeLayout(c *storecfg.Config) {
 	sanitizeFooter(&c.Footer)
 	c.SyncFooterColumns()
 	sanitizeFloating(&c.Floating)
+	sanitizePageLayout(&c.Layout)
+}
+
+// sanitizePageLayout: ficha, catálogo y checkout (textos acotados, bloques conocidos).
+func sanitizePageLayout(l *storecfg.Layout) {
+	p := &l.Product
+	p.Notice = clip(strings.TrimSpace(p.Notice), 160)
+	seen, ids := map[string]bool{}, map[string]bool{}
+	out := []storecfg.ProductBlock{}
+	for _, bl := range p.Blocks {
+		if _, _, _, ok := storecfg.ProductBlockType(bl.Type); !ok || len(out) >= 8 || (bl.Type != "text" && seen[bl.Type]) {
+			continue
+		}
+		seen[bl.Type] = true
+		bl.Title = clip(strings.TrimSpace(bl.Title), 60)
+		if bl.Type == "text" {
+			bl.Text = clip(strings.TrimSpace(bl.Text), 2000)
+		} else {
+			bl.Text = ""
+		}
+		if bl.Type == "related" {
+			if bl.Limit < 0 || bl.Limit > 20 {
+				bl.Limit = 0
+			}
+		} else {
+			bl.Limit = 0
+		}
+		bl.ID = uniqueID(bl.ID, bl.Type, len(out), ids)
+		out = append(out, bl)
+	}
+	p.Blocks = out
+	li := &l.Listing
+	if li.Columns != 3 && li.Columns != 4 && li.Columns != 5 {
+		li.Columns = 0
+	}
+	li.Notice = clip(strings.TrimSpace(li.Notice), 200)
+	co := &l.Checkout
+	co.Title, co.Step1, co.Step2, co.Step3 = clip(strings.TrimSpace(co.Title), 60), clip(strings.TrimSpace(co.Step1), 60), clip(strings.TrimSpace(co.Step2), 60), clip(strings.TrimSpace(co.Step3), 60)
+	co.Button, co.Notice = clip(strings.TrimSpace(co.Button), 40), clip(strings.TrimSpace(co.Notice), 300)
 }
 
 func uniqueID(id, typ string, n int, ids map[string]bool) string {

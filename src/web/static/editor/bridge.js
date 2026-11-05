@@ -143,6 +143,13 @@
         onEnd: function () { send({ type: 'order-home', ids: ids(home, '.sec-wrap') }); }
       }));
     }
+    var pbl = document.querySelector('[data-pblocks]');
+    if (pbl) {
+      window.Sortable.create(pbl, Object.assign({}, common, {
+        draggable: '[data-block^="p:"]',
+        onEnd: function () { send({ type: 'order-product', ids: ids(pbl, '[data-block^="p:"]') }); }
+      }));
+    }
     var fgrid = document.querySelector('[data-fgrid]');
     if (fgrid) {
       window.Sortable.create(fgrid, Object.assign({}, common, {

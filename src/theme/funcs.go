@@ -32,6 +32,8 @@ func Funcs() template.FuncMap {
 		"cssid":            func(s string) string { return cssIDRe.ReplaceAllString(s, "") },
 		"list":             func(v ...string) []string { return v },
 		"fblockName":       func(t string) string { n, _, _, _ := storecfg.FooterBlockType(t); return n },
+		"txt":              storecfg.Txt,
+		"pblockName":       func(t string) string { n, _, _, _ := storecfg.ProductBlockType(t); return n },
 		"hitemName":        func(t string) string { n, _, _, _, _ := storecfg.HeaderItemType(t); return n },
 		"sectionName": func(t string) string {
 			if st := SectionTypeByID(t); st != nil {

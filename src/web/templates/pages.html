@@ -1,9 +1,9 @@
 {{define "page:home"}}{{template "head" .}}{{$pd := .}}<div class="home" data-home>{{range .Sections}}<div class="sec-wrap sw-{{cssid .ID}}{{with .S.Device}} show-{{.}}{{end}}"{{if $pd.Edit}} data-block="s:{{.ID}}" data-label="{{sectionName .Type}}"{{end}}>{{template "section" (dict "S" . "PD" $pd)}}</div>{{end}}</div>{{template "foot" .}}{{end}}
 
-{{define "page:listing"}}{{template "head" .}}{{$pd := .}}
+{{define "page:listing"}}{{template "head" .}}{{$pd := .}}{{$ll := .Cfg.Layout.Listing}}
 <div class="wrap page">
 {{template "crumbs" .}}
-<div class="listing">
+<div class="listing{{if $ll.FiltersRight}} listing--right{{end}}"{{if .Edit}} data-block="listing" data-label="Catálogo"{{end}}>
 <aside class="filters" id="filters">
 <div class="filters__head"><strong>Filtrar</strong><button class="icon-btn only-mobile" type="button" data-filters-close aria-label="Cerrar filtros">{{icon "x"}}</button></div>
 <form method="get" action="{{.Path}}" class="filters__form">
@@ -39,17 +39,18 @@
 </select></label></form>
 </div>
 </header>
-{{if .Result.Items}}<div class="grid">{{range .Result.Items}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div>{{template "pagination" .}}
+{{with $ll.Notice}}<p class="notice notice--info listing__notice">{{icon "info"}}<span>{{.}}</span></p>{{end}}
+{{if .Result.Items}}<div class="grid{{with $ll.Columns}} grid--c{{.}}{{end}}">{{range .Result.Items}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div>{{template "pagination" .}}
 {{else}}<div class="empty">{{icon "search"}}<h2>No encontramos productos</h2><p>Prueba con otra palabra, quita filtros o revisa los departamentos.</p><a class="btn btn--primary" href="/">Ir al inicio</a></div>{{end}}
 </section>
 </div>
 </div>
 {{template "foot" .}}{{end}}
 
-{{define "page:product"}}{{template "head" .}}{{$pd := .}}{{$p := .Product}}
+{{define "page:product"}}{{template "head" .}}{{$pd := .}}{{$p := .Product}}{{$pl := .Cfg.Layout.Product}}
 <div class="wrap page">
 {{template "crumbs" .}}
-<div class="pdp">
+<div class="pdp{{if $pl.GalleryRight}} pdp--right{{end}}"{{if .Edit}} data-block="pdp" data-label="Fotos e información"{{end}}>
 <div class="pdp__gallery"><div class="pdp__media">{{if $p.HasImage}}<img data-gallery-main src="{{$p.ImageLg}}" srcset="{{$p.Image}} 720w, {{$p.ImageLg}} 1200w" sizes="(max-width: 900px) 100vw, 560px" alt="{{$p.Name}}">{{else}}<span class="ph ph--lg" aria-hidden="true">{{icon "package"}}</span>{{end}}{{if $p.DiscountPct}}<span class="card__flag card__flag--lg">{{pct $p.DiscountPct}}</span>{{end}}</div>{{if gt (len $p.Gallery) 1}}<div class="pdp__thumbs">{{range $i, $g := $p.Gallery}}<a href="{{$g.Lg}}" class="pdp__thumb{{if eq $i 0}} is-on{{end}}" data-gallery-md="{{$g.Md}}" data-gallery-lg="{{$g.Lg}}"><img src="{{$g.Sm}}" alt="{{$p.Name}}, foto {{add $i 1}}" loading="lazy"></a>{{end}}</div>{{end}}</div>
 <div class="pdp__info">
 {{with $p.DeptName}}<a class="pdp__dept" href="/d/{{$p.DeptSlug}}">{{.}}</a>{{end}}
@@ -57,6 +58,7 @@
 {{if $p.ShowRating}}<p class="rating rating--lg">{{template "stars" (dict "Pct" $p.RatingPct "Label" (printf "%.1f de 5 estrellas" $p.RatingAvg))}}<span>{{printf "%.1f" $p.RatingAvg}} · {{$p.RatingCount}} {{if eq $p.RatingCount 1}}reseña{{else}}reseñas{{end}}</span></p>{{end}}
 {{with $p.Brand}}<p class="pdp__sku">Marca: <span>{{.}}</span></p>{{end}}{{if $pd.Cfg.Catalog.ShowSKU}}<p class="pdp__sku">{{with $p.SKU}}{{$pd.Cfg.Catalog.SKULabel}}: <span>{{.}}</span>{{end}}{{if and $p.Barcode (ne $p.Barcode $p.SKU)}} · EAN {{$p.Barcode}}{{end}}</p>{{end}}
 <div class="pdp__price">{{template "price" $p}}<p class="muted small">Precio con impuestos incluidos{{if $p.IsBulk}} · se vende por {{$p.UnitLabel}}{{end}}</p></div>
+{{with $pl.Notice}}<p class="pdp__notice">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 {{with $p.OfferName}}<p class="pdp__offer">{{icon "tag"}}<span>{{.}}</span></p>{{end}}
 {{if $pd.TracksStock}}<p class="stock {{if $p.InStock}}{{if $p.LowStock}}stock--low{{else}}stock--ok{{end}}{{else}}stock--out{{end}}">{{if $p.InStock}}{{if $p.LowStock}}¡Últimas piezas!{{else}}{{icon "check"}}Disponible{{end}}{{else}}Agotado por ahora{{end}}</p>{{end}}
 {{if $p.InStock}}<form class="pdp__buy" action="/carrito/agregar" method="post" data-add>
@@ -64,20 +66,23 @@
 {{template "qty" $p}}
 <button class="btn btn--primary btn--lg" type="submit">{{icon "cart"}}<span>Agregar al carrito</span></button>
 </form>{{end}}
-<ul class="perks">
-{{if $pd.Cfg.Checkout.Pickup}}<li>{{icon "store"}}<span><strong>Recoge en tienda</strong> sin costo de envío</span></li>{{end}}
+{{if or (not $pl.HidePerks) (and (not $pl.HideAsk) $pd.S.Contact.WhatsApp)}}<ul class="perks">
+{{if not $pl.HidePerks}}{{if $pd.Cfg.Checkout.Pickup}}<li>{{icon "store"}}<span><strong>Recoge en tienda</strong> sin costo de envío</span></li>{{end}}
 {{if $pd.Cfg.Checkout.Delivery}}<li>{{icon "truck"}}<span><strong>Envío a domicilio</strong>{{if $pd.Cfg.Checkout.FreeDeliveryOverCents}} — gratis desde {{money $pd.Cfg.Checkout.FreeDeliveryOverCents}}{{end}}</span></li>{{end}}
-{{if $pd.Cfg.Nav.ShowInvoice}}<li>{{icon "file-text"}}<span><strong>Factura en línea</strong> con tu ticket de compra</span></li>{{end}}
-{{with $pd.S.Contact.WhatsApp}}<li>{{icon "whatsapp"}}<a href="{{waLink . (printf "Hola, tengo una pregunta sobre: %s" $p.Name)}}">Pregúntanos por WhatsApp</a></li>{{end}}
-</ul>
+{{if $pd.Cfg.Nav.ShowInvoice}}<li>{{icon "file-text"}}<span><strong>Factura en línea</strong> con tu ticket de compra</span></li>{{end}}{{end}}
+{{if not $pl.HideAsk}}{{with $pd.S.Contact.WhatsApp}}<li>{{icon "whatsapp"}}<a href="{{waLink . (printf "Hola, tengo una pregunta sobre: %s" $p.Name)}}">Pregúntanos por WhatsApp</a></li>{{end}}{{end}}
+</ul>{{end}}
 </div>
 </div>
-{{with $p.Description}}<section class="pdp__desc"><h2>Descripción</h2><div class="prose">{{md .}}</div></section>{{end}}
-{{if $p.ShowRating}}<section class="pdp__reviews" id="resenas"><h2>Opiniones de compradores</h2>
+<div class="pdp__blocks" data-pblocks>{{range $b := $pl.EffectiveBlocks}}{{if $b.Enabled}}<div class="pb pb--{{$b.Type}}"{{if $pd.Edit}} data-block="p:{{$b.ID}}" data-label="{{pblockName $b.Type}}"{{end}}>
+{{- if eq $b.Type "description"}}{{with $p.Description}}<section class="pdp__desc"><h2>{{txt $b.Title "Descripción"}}</h2><div class="prose">{{md .}}</div></section>{{end}}
+{{- else if eq $b.Type "reviews"}}{{if $p.ShowRating}}<section class="pdp__reviews" id="resenas"><h2>{{txt $b.Title "Opiniones de compradores"}}</h2>
 <p class="rating rating--lg">{{template "stars" (dict "Pct" $p.RatingPct "Label" (printf "%.1f de 5 estrellas" $p.RatingAvg))}}<span>{{printf "%.1f" $p.RatingAvg}} de 5 · {{$p.RatingCount}} {{if eq $p.RatingCount 1}}reseña{{else}}reseñas{{end}}</span></p>
 <ul class="reviews">{{range $p.Reviews}}<li><div class="reviews__head">{{template "stars" (dict "Pct" .RatingPct "Label" (printf "%d de 5 estrellas" .Rating))}}<strong>{{.Author}}</strong><span class="muted small">{{.Date}}</span><span class="tag tag--ok">{{icon "check"}}Compra verificada</span></div>{{with .Body}}<p>{{.}}</p>{{end}}</li>{{end}}</ul>
 </section>{{end}}
-{{if .Related}}<section class="sec shelf shelf--related"><div class="sec__head"><h2 class="sec__title">También te puede interesar</h2></div><div class="rail" data-rail>{{range .Related}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div></section>{{end}}
+{{- else if eq $b.Type "related"}}{{if $pd.Related}}<section class="sec shelf shelf--related"><div class="sec__head"><h2 class="sec__title">{{txt $b.Title "También te puede interesar"}}</h2></div><div class="rail" data-rail>{{range $pd.Related}}{{template "card" (dict "P" . "PD" $pd)}}{{end}}</div></section>{{end}}
+{{- else if eq $b.Type "text"}}<section class="pdp__desc">{{with $b.Title}}<h2>{{.}}</h2>{{end}}<div class="prose">{{md $b.Text}}</div></section>
+{{- end}}</div>{{end}}{{end}}</div>
 </div>
 {{template "foot" .}}{{end}}
 
@@ -137,15 +142,16 @@
 </div>
 {{template "foot" .}}{{end}}
 
-{{define "page:checkout"}}{{template "head" .}}{{$co := .Checkout}}{{$f := $co.Form}}{{$e := $co.Errors}}
-<div class="wrap page page--narrow">
-<h1 class="page__title">Confirmar pedido</h1>
+{{define "page:checkout"}}{{template "head" .}}{{$co := .Checkout}}{{$f := $co.Form}}{{$e := $co.Errors}}{{$cl := .Cfg.Layout.Checkout}}
+<div class="wrap page page--narrow"{{if .Edit}} data-block="checkout" data-label="Checkout"{{end}}>
+<h1 class="page__title">{{txt $cl.Title "Confirmar pedido"}}</h1>
+{{with $cl.Notice}}<p class="notice notice--info">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 {{if .Customer}}<p class="notice notice--info">{{icon "user"}}<span>Compras como <strong>{{.Customer.Name}}</strong>; usamos los datos de tu cuenta. <a href="/cuenta">Mi cuenta</a></span></p>
 {{else}}<p class="notice notice--info">{{icon "user"}}<span>¿Tienes cuenta? <a href="/cuenta/entrar?volver=/checkout">Entra</a> para usar tus datos y direcciones guardadas, o compra como invitado.</span></p>{{end}}
 {{with $e.form}}<p class="notice notice--warn">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 <form class="checkout" action="/checkout" method="post" data-checkout novalidate>
 <div class="checkout__main">
-<fieldset class="box"><legend><span class="step">1</span>¿Cómo quieres recibirlo?</legend>
+<fieldset class="box"><legend><span class="step">1</span>{{txt $cl.Step1 "¿Cómo quieres recibirlo?"}}</legend>
 {{$solaEntrega := not (and $co.PickupOn $co.DeliveryOn)}}<div class="choice-row">
 {{if $co.PickupOn}}<label class="choice{{if $solaEntrega}} choice--only{{end}}"><input type="radio" name="delivery" value="pickup"{{if or (eq $f.delivery "pickup") $solaEntrega}} checked{{end}}><span>{{icon "store"}}<strong>Recoger en tienda</strong><small>Sin costo</small>{{if $solaEntrega}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{end}}
 {{if $co.DeliveryOn}}<label class="choice{{if $solaEntrega}} choice--only{{end}}"><input type="radio" name="delivery" value="delivery"{{if or (eq $f.delivery "delivery") $solaEntrega}} checked{{end}}><span>{{icon "truck"}}<strong>Envío a domicilio</strong><small>{{if $co.ShippingCents}}{{money $co.ShippingCents}}{{else}}Gratis{{end}}</small>{{if $solaEntrega}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{end}}
@@ -163,7 +169,7 @@
 {{with .Cfg.Checkout.DeliveryNote}}<p class="muted small field--wide">{{.}}</p>{{end}}
 </div>
 </fieldset>
-<fieldset class="box"><legend><span class="step">2</span>Tus datos</legend>
+<fieldset class="box"><legend><span class="step">2</span>{{txt $cl.Step2 "Tus datos"}}</legend>
 <div class="fields">
 <label class="field field--wide"><span>Nombre completo</span><input name="name" value="{{$f.name}}" autocomplete="name" required>{{with $e.name}}<em class="field__err">{{.}}</em>{{end}}</label>
 <label class="field"><span>Teléfono (WhatsApp)</span><input name="phone" value="{{$f.phone}}" inputmode="tel" autocomplete="tel" required>{{with $e.phone}}<em class="field__err">{{.}}</em>{{end}}</label>
@@ -173,7 +179,7 @@
 <label class="field" data-rfc{{if not $f.invoice}} hidden{{end}}><span>RFC</span><input name="rfc" value="{{$f.rfc}}" maxlength="13" autocapitalize="characters">{{with $e.rfc}}<em class="field__err">{{.}}</em>{{end}}</label>{{end}}
 </div>
 </fieldset>
-<fieldset class="box"><legend><span class="step">3</span>¿Cómo pagas?</legend>
+<fieldset class="box"><legend><span class="step">3</span>{{txt $cl.Step3 "¿Cómo pagas?"}}</legend>
 <div class="pay-list" data-for="pickup">{{$solaPago := eq (len $co.PickupMethods) 1}}{{range $co.PickupMethods}}<label class="choice choice--wide{{if $solaPago}} choice--only{{end}}"><input type="radio" name="payment" value="{{.ID}}"{{if or (eq $f.payment .ID) $solaPago}} checked{{end}}><span>{{icon .Icon}}<strong>{{.Label}}</strong><small>{{.Description}}</small>{{if $solaPago}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{else}}<p class="muted">Este negocio aún no configura formas de pago para recoger.</p>{{end}}</div>
 <div class="pay-list" data-for="delivery">{{$solaPago := eq (len $co.DeliveryMethods) 1}}{{range $co.DeliveryMethods}}<label class="choice choice--wide{{if $solaPago}} choice--only{{end}}"><input type="radio" name="payment" value="{{.ID}}"{{if or (eq $f.payment .ID) $solaPago}} checked{{end}}><span>{{icon .Icon}}<strong>{{.Label}}</strong><small>{{.Description}}</small>{{if $solaPago}}<em class="choice__only">{{icon "check"}}Única opción</em>{{end}}</span></label>{{else}}<p class="muted">Este negocio aún no configura formas de pago para envío.</p>{{end}}</div>
 {{with $e.payment}}<p class="field__err">{{.}}</p>{{end}}
@@ -185,7 +191,7 @@
 <div class="summary__row"><span>Subtotal</span><strong>{{money $co.Cart.SubtotalCents}}</strong></div>
 <div class="summary__row" data-for="delivery"><span>Envío</span><strong>{{if $co.ShippingCents}}{{money $co.ShippingCents}}{{else}}Gratis{{end}}</strong></div>
 <div class="summary__row summary__total"><span>Total</span><strong data-for="pickup">{{money $co.TotalPickup}}</strong><strong data-for="delivery">{{money $co.TotalDelivery}}</strong></div>
-<button class="btn btn--primary btn--block btn--lg" type="submit">{{icon "lock"}}<span>Confirmar pedido</span></button>
+<button class="btn btn--primary btn--block btn--lg" type="submit">{{icon "lock"}}<span>{{txt $cl.Button "Confirmar pedido"}}</span></button>
 <p class="muted small">Al confirmar aceptas los <a href="/pagina/terminos">términos</a> y el <a href="/pagina/aviso-de-privacidad">aviso de privacidad</a>.</p>
 </aside>
 </form>

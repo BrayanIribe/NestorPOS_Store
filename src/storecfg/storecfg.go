@@ -30,6 +30,7 @@ type Config struct {
 	Nav          Nav           `json:"nav"`
 	Header       Header        `json:"header"`   // acomodo del encabezado (editor visual)
 	Floating     Floating      `json:"floating"` // botones flotantes (editor visual)
+	Layout       Layout        `json:"layout"`   // ficha, catálogo y checkout (editor visual)
 	Footer       Footer        `json:"footer"`
 	Catalog      Catalog       `json:"catalog"`
 	Checkout     Checkout      `json:"checkout"`
@@ -656,4 +657,78 @@ func (c *Config) PageBySlug(slug string) *Page {
 // AnyOnlinePayment: hay al menos un método de pago habilitado.
 func (p Payments) Any() bool {
 	return p.Transfer.Enabled || p.CashOnPickup || p.CashOnDelivery || p.CardOnDelivery || p.WhatsApp || p.MercadoPago.Enabled
+}
+
+// Layout: lo que el editor visual acomoda en la ficha de producto, el catálogo y el
+// checkout. Vacío = como siempre.
+type Layout struct {
+	Product  ProductLayout  `json:"product"`
+	Listing  ListingLayout  `json:"listing"`
+	Checkout CheckoutLayout `json:"checkout"`
+}
+
+type ProductLayout struct {
+	GalleryRight bool   `json:"gallery_right,omitempty"` // fotos a la derecha
+	HidePerks    bool   `json:"hide_perks,omitempty"`    // recoge en tienda, envío, factura…
+	HideAsk      bool   `json:"hide_ask,omitempty"`      // «Pregúntanos por WhatsApp»
+	Notice       string `json:"notice,omitempty"`        // aviso bajo el precio
+	// Bloques bajo la ficha. Vacío = descripción, opiniones y relacionados.
+	Blocks []ProductBlock `json:"blocks,omitempty"`
+}
+
+type ProductBlock struct {
+	ID      string `json:"id"`
+	Type    string `json:"type"` // description | reviews | related | text
+	Enabled bool   `json:"enabled"`
+	Title   string `json:"title,omitempty"`
+	Text    string `json:"text,omitempty"`  // sólo «text»
+	Limit   int    `json:"limit,omitempty"` // sólo «related» (0 = 10)
+}
+
+var ProductBlockTypes = []struct{ Type, Name, Icon, Title string }{
+	{"description", "Descripción", "file-text", "Descripción"},
+	{"reviews", "Opiniones", "star", "Opiniones de compradores"},
+	{"related", "Productos relacionados", "bag", "También te puede interesar"},
+	{"text", "Texto libre", "info", "Información importante"},
+}
+
+func ProductBlockType(t string) (name, icon, title string, ok bool) {
+	for _, x := range ProductBlockTypes {
+		if x.Type == t {
+			return x.Name, x.Icon, x.Title, true
+		}
+	}
+	return "", "", "", false
+}
+
+func (p ProductLayout) EffectiveBlocks() []ProductBlock {
+	if len(p.Blocks) > 0 {
+		return p.Blocks
+	}
+	return []ProductBlock{{ID: "description", Type: "description", Enabled: true}, {ID: "reviews", Type: "reviews", Enabled: true},
+		{ID: "related", Type: "related", Enabled: true}}
+}
+
+type ListingLayout struct {
+	FiltersRight bool   `json:"filters_right,omitempty"`
+	Columns      int    `json:"columns,omitempty"` // 3 | 4 | 5 en escritorio (0 = 4)
+	Notice       string `json:"notice,omitempty"`  // aviso arriba de los productos
+}
+
+// CheckoutLayout: textos del checkout (el flujo y las reglas de pago no cambian).
+type CheckoutLayout struct {
+	Title  string `json:"title,omitempty"`
+	Step1  string `json:"step1,omitempty"`
+	Step2  string `json:"step2,omitempty"`
+	Step3  string `json:"step3,omitempty"`
+	Button string `json:"button,omitempty"`
+	Notice string `json:"notice,omitempty"` // aviso arriba
+}
+
+// Txt: el texto del comercio o el de siempre.
+func Txt(v, def string) string {
+	if strings.TrimSpace(v) == "" {
+		return def
+	}
+	return v
 }

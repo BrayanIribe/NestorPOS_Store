@@ -654,3 +654,11 @@ body.cart-open{overflow:hidden}
 @media (min-width:1024px){.dev-mobile{display:none!important}}
 .ftr__text{font-size:14px;opacity:.9;line-height:1.55}
 .ftr__text p{margin:0 0 8px}
+
+/* Ficha, catálogo y checkout (editor visual) */
+@media (min-width:900px){.pdp--right .pdp__gallery{order:2}}
+.pdp__notice{display:flex;align-items:flex-start;gap:8px;background:var(--c-primary-soft);color:var(--c-text);border-radius:calc(var(--radius) - 4px);padding:9px 12px;font-size:14px;margin:4px 0 10px}
+.pdp__notice .ic{color:var(--c-primary);flex:none;margin-top:1px}
+@media (min-width:1024px){.listing--right{grid-template-columns:1fr 250px}.listing--right .filters{order:2}}
+@media (min-width:1100px){.grid.grid--c3{grid-template-columns:repeat(3,minmax(0,1fr))}.grid.grid--c5{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.listing__notice{margin-bottom:14px}
