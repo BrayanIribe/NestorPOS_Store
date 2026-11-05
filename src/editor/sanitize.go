@@ -81,6 +81,9 @@ func sanitize(c *storecfg.Config, themes *theme.Registry) {
 	c.Nav.Links = links(c.Nav.Links, 6)
 	sanitizeHeader(&c.Header)
 	c.SyncNavFromHeader()
+	sanitizeFooter(&c.Footer)
+	c.SyncFooterColumns()
+	sanitizeFloating(&c.Floating)
 	if len(c.Footer.Columns) > 4 {
 		c.Footer.Columns = c.Footer.Columns[:4]
 	}
@@ -287,6 +290,105 @@ func SanitizeLayout(c *storecfg.Config) {
 	sanitizeHome(c)
 	sanitizeHeader(&c.Header)
 	c.SyncNavFromHeader()
+	sanitizeFooter(&c.Footer)
+	c.SyncFooterColumns()
+	sanitizeFloating(&c.Floating)
+}
+
+func uniqueID(id, typ string, n int, ids map[string]bool) string {
+	id = clip(textutil.Slugify(id, 40), 40)
+	if id == "" || ids[id] {
+		id = fmt.Sprintf("%s-%d", typ, n+1)
+	}
+	ids[id] = true
+	return id
+}
+
+// sanitizeFooter: bloques conocidos (los de un solo uso, una vez), hasta 8; ligas
+// válidas; colores #RRGGBB.
+func sanitizeFooter(f *storecfg.Footer) {
+	for _, p := range []*string{&f.Bg, &f.Fg, &f.Link} {
+		if !theme.ValidColor(*p) {
+			*p = ""
+		}
+	}
+	f.Legal = clip(f.Legal, 200)
+	if !f.Custom {
+		f.Blocks = nil
+		return
+	}
+	seen, ids := map[string]bool{}, map[string]bool{}
+	out := []storecfg.FooterBlock{}
+	for _, b := range f.Blocks {
+		if _, _, _, ok := storecfg.FooterBlockType(b.Type); !ok || len(out) >= 8 {
+			continue
+		}
+		if b.Type != "links" && b.Type != "text" && seen[b.Type] {
+			continue
+		}
+		seen[b.Type] = true
+		b.Title = clip(strings.TrimSpace(b.Title), 40)
+		if b.Type == "links" {
+			b.Links = links(b.Links, 8)
+		} else {
+			b.Links = nil
+		}
+		if b.Type == "text" {
+			b.Text = clip(strings.TrimSpace(b.Text), 600)
+		} else {
+			b.Text = ""
+		}
+		b.ID = uniqueID(b.ID, b.Type, len(out), ids)
+		out = append(out, b)
+	}
+	f.Blocks = out
+}
+
+// sanitizeFloating: hasta 3 botones de tipos conocidos, con sus datos acotados.
+func sanitizeFloating(fl *storecfg.Floating) {
+	if !fl.Custom {
+		fl.Buttons = nil
+		return
+	}
+	ids := map[string]bool{}
+	out := []storecfg.FloatButton{}
+	for _, b := range fl.Buttons {
+		if _, _, _, _, ok := storecfg.FloatType(b.Type); !ok || len(out) >= storecfg.FloatingMax {
+			continue
+		}
+		b.Label = clip(strings.TrimSpace(b.Label), 30)
+		b.Message = clip(strings.TrimSpace(b.Message), 200)
+		switch b.Type {
+		case "whatsapp", "phone":
+			b.Value = digitsOnly(b.Value, 15)
+		case "email":
+			if b.Value = clip(strings.TrimSpace(b.Value), 120); !strings.Contains(b.Value, "@") {
+				b.Value = ""
+			}
+		case "top":
+			b.Value = ""
+		default:
+			b.Value = linkURL(b.Value)
+		}
+		if b.Type != "whatsapp" {
+			b.Message = ""
+		}
+		if !theme.ValidColor(b.Color) {
+			b.Color = ""
+		}
+		if b.Side != "left" {
+			b.Side = "right"
+		}
+		if b.Pages != "home" && b.Pages != "no_checkout" {
+			b.Pages = ""
+		}
+		if b.Device != "desktop" && b.Device != "mobile" {
+			b.Device = ""
+		}
+		b.ID = uniqueID(b.ID, b.Type, len(out), ids)
+		out = append(out, b)
+	}
+	fl.Buttons = out
 }
 
 func sanitizeHome(c *storecfg.Config) {
@@ -306,6 +408,12 @@ func sanitizeHome(c *storecfg.Config) {
 		s.ID = clip(s.ID, 40)
 		if s.Device != "desktop" && s.Device != "mobile" {
 			s.Device = ""
+		}
+		if !theme.ValidColor(s.Bg) {
+			s.Bg = ""
+		}
+		if !theme.ValidColor(s.Fg) {
+			s.Fg = ""
 		}
 		home = append(home, s)
 	}

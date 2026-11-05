@@ -366,3 +366,6 @@ func mix(a, b string, t float64) string {
 	br, bg, bb := parseHex(b)
 	return fmt.Sprintf("#%02x%02x%02x", int(ar+(br-ar)*t), int(ag+(bg-ag)*t), int(ab+(bb-ab)*t))
 }
+
+// InkFor: texto legible (blanco u oscuro) sobre ese fondo.
+func InkFor(bg string) string { return inkFor(bg) }

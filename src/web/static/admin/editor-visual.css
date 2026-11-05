@@ -89,3 +89,16 @@ html,body.ev{height:100%;overflow:hidden}
 .ev-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111827;color:#fff;padding:11px 18px;border-radius:12px;font-size:13.5px;z-index:130;box-shadow:0 12px 30px -12px rgba(0,0,0,.5)}
 .ev-toast.is-bad{background:#991b1b}
 @media (max-width:900px){.ev-side{width:300px}.ev-acts .btn:not(.primary){display:none}}
+/* Pie, ligas y flotantes */
+.ev-fb{display:flex;flex-direction:column;gap:4px}
+.ev-links{display:flex;flex-direction:column;gap:3px;margin:0 0 4px 22px;min-height:14px;border-left:2px solid #e4e7f0;padding-left:8px}
+.ev-link{display:flex;align-items:center;gap:6px;font-size:12.5px;padding:4px 6px;border-radius:7px;background:#f8f9fc;cursor:grab;user-select:none}
+.ev-link span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-linked{display:flex;flex-direction:column;gap:6px}
+.ev-linkrow{display:grid;grid-template-columns:1fr 1.3fr auto;gap:6px;align-items:center}
+.ev-linkrow input{padding:7px 9px;font-size:13px;font-weight:400}
+.ev-x{border:0;background:transparent;color:var(--err);font:600 12px system-ui,sans-serif;cursor:pointer;padding:4px}
+.ev-cpair{display:flex;flex-direction:column;gap:8px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.ev-cpair__t{font-size:13px;font-weight:600}
+.ev-pad{padding:4px 6px;margin:0}
+.ev-group__head small{font-size:11.5px}

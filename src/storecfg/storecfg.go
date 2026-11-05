@@ -28,7 +28,8 @@ type Config struct {
 	Contact      Contact       `json:"contact"`
 	Social       Social        `json:"social"`
 	Nav          Nav           `json:"nav"`
-	Header       Header        `json:"header"` // acomodo del encabezado (editor visual)
+	Header       Header        `json:"header"`   // acomodo del encabezado (editor visual)
+	Floating     Floating      `json:"floating"` // botones flotantes (editor visual)
 	Footer       Footer        `json:"footer"`
 	Catalog      Catalog       `json:"catalog"`
 	Checkout     Checkout      `json:"checkout"`
@@ -155,6 +156,8 @@ type Section struct {
 	Enabled  bool           `json:"enabled"`
 	Settings map[string]any `json:"settings"`
 	Device   string         `json:"device,omitempty"` // "" ambos | desktop | mobile
+	Bg       string         `json:"bg,omitempty"`     // fondo y texto de la sección ("" = los de la tienda)
+	Fg       string         `json:"fg,omitempty"`
 }
 
 // Header: el encabezado armado en el editor visual, con tres huecos (izquierda,
@@ -292,6 +295,120 @@ type Footer struct {
 	Columns      []FooterColumn `json:"columns"`
 	ShowPayments bool           `json:"show_payments"`
 	Legal        string         `json:"legal"`
+	// Editor visual: el pie como bloques reacomodables. Custom=false: se deriva de
+	// lo de siempre (EffectiveFooter) y se ve igual que antes.
+	Custom bool          `json:"custom,omitempty"`
+	Blocks []FooterBlock `json:"blocks,omitempty"`
+	Bg     string        `json:"bg,omitempty"`
+	Fg     string        `json:"fg,omitempty"`
+	Link   string        `json:"link,omitempty"` // color de las ligas
+}
+
+// FooterBlock: un bloque del pie. Links sólo en «links»; Text sólo en «text».
+type FooterBlock struct {
+	ID    string `json:"id"`
+	Type  string `json:"type"` // ver FooterBlockTypes
+	Title string `json:"title,omitempty"`
+	Links []Link `json:"links,omitempty"`
+	Text  string `json:"text,omitempty"`
+}
+
+var FooterBlockTypes = []struct{ Type, Name, Icon, Title string }{
+	{"brand", "Logo y dirección", "home", ""},
+	{"links", "Columna de ligas", "file-text", "Ayuda"},
+	{"pages", "Páginas de la tienda", "file-text", "Más información"},
+	{"contact", "Contacto", "phone", "Contacto"},
+	{"social", "Redes sociales", "instagram", "Síguenos"},
+	{"text", "Texto libre", "info", "Sobre nosotros"},
+}
+
+func FooterBlockType(t string) (name, icon, title string, ok bool) {
+	for _, x := range FooterBlockTypes {
+		if x.Type == t {
+			return x.Name, x.Icon, x.Title, true
+		}
+	}
+	return "", "", "", false
+}
+
+// EffectiveFooter: los bloques con que se pinta el pie.
+func (c *Config) EffectiveFooter() []FooterBlock {
+	if c.Footer.Custom {
+		return c.Footer.Blocks
+	}
+	out := []FooterBlock{{ID: "brand", Type: "brand"}}
+	for i, col := range c.Footer.Columns {
+		out = append(out, FooterBlock{ID: fmt.Sprintf("col-%d", i+1), Type: "links", Title: col.Title, Links: col.Links})
+	}
+	out = append(out, FooterBlock{ID: "pages", Type: "pages", Title: "Más información"}, FooterBlock{ID: "contact", Type: "contact", Title: "Contacto"})
+	return out
+}
+
+// SyncFooterColumns: con el pie personalizado, Columns (que leen otras plantillas)
+// se deriva de los bloques de ligas.
+func (c *Config) SyncFooterColumns() {
+	if !c.Footer.Custom {
+		return
+	}
+	cols := []FooterColumn{}
+	for _, b := range c.Footer.Blocks {
+		if b.Type == "links" {
+			cols = append(cols, FooterColumn{Title: b.Title, Links: b.Links})
+		}
+	}
+	c.Footer.Columns = cols
+}
+
+// Floating: botones flotantes (máximo FloatingMax a la vez). Custom=false: se
+// deriva de Contact.FloatingWhatsApp (el botón de WhatsApp de siempre).
+type Floating struct {
+	Custom  bool          `json:"custom,omitempty"`
+	Buttons []FloatButton `json:"buttons,omitempty"`
+}
+
+type FloatButton struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`              // ver FloatTypes
+	Label    string `json:"label,omitempty"`   // texto junto al ícono
+	Value    string `json:"value,omitempty"`   // teléfono, correo o liga (vacío = el de Contacto/Redes)
+	Message  string `json:"message,omitempty"` // WhatsApp: mensaje inicial
+	Color    string `json:"color,omitempty"`   // fondo ("" = el del tipo)
+	Side     string `json:"side,omitempty"`    // right | left
+	Pages    string `json:"pages,omitempty"`   // "" todas | home | no_checkout
+	Device   string `json:"device,omitempty"`  // "" ambos | desktop | mobile
+	IconOnly bool   `json:"icon_only,omitempty"`
+}
+
+const FloatingMax = 3
+
+var FloatTypes = []struct{ Type, Name, Icon, Label, Color string }{
+	{"whatsapp", "WhatsApp", "whatsapp", "WhatsApp", "#25d366"},
+	{"phone", "Llamar", "phone", "Llámanos", "#2563eb"},
+	{"email", "Correo", "mail", "Escríbenos", "#475569"},
+	{"location", "Ubicación", "map-pin", "Cómo llegar", "#dc2626"},
+	{"top", "Subir", "arrow-up", "Subir", "#111827"},
+	{"link", "Liga propia", "arrow-right", "Ver más", "#111827"},
+	{"messenger", "Messenger", "messenger", "Messenger", "#0084ff"},
+	{"instagram", "Instagram", "instagram", "Instagram", "#c13584"},
+}
+
+func FloatType(t string) (name, icon, label, color string, ok bool) {
+	for _, x := range FloatTypes {
+		if x.Type == t {
+			return x.Name, x.Icon, x.Label, x.Color, true
+		}
+	}
+	return "", "", "", "", false
+}
+
+func (c *Config) EffectiveFloating() []FloatButton {
+	if c.Floating.Custom {
+		return c.Floating.Buttons
+	}
+	if c.Contact.FloatingWhatsApp && c.Contact.WhatsApp != "" {
+		return []FloatButton{{ID: "whatsapp", Type: "whatsapp", Label: "WhatsApp", Side: "right"}}
+	}
+	return []FloatButton{}
 }
 
 type Catalog struct {

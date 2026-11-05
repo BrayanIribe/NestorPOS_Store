@@ -184,6 +184,7 @@ func (s *Server) Product(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pd.Product, pd.Title = p, p.Name
+	pd.Floats = floats(pd.Cfg, pd.S, r.URL.Path, p.Name) // el WhatsApp menciona el producto
 	pd.Crumbs = []Crumb{{"Inicio", "/"}}
 	if p.DeptName != "" {
 		pd.Crumbs = append(pd.Crumbs, Crumb{p.DeptName, "/d/" + p.DeptSlug})

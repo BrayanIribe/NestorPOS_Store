@@ -96,6 +96,9 @@ type PageData struct {
 	Edit         bool            // dentro del editor visual: marcas data-block y script puente
 	Vista        bool            // liga de vista previa del borrador (sólo lectura)
 	Header       storecfg.Header // encabezado efectivo (por huecos)
+	Footer       []FooterView    // pie por bloques (sin los vacíos)
+	Floats       []FloatView     // botones flotantes de esta página
+	LayoutCSS    template.CSS    // colores del editor visual (generados y validados)
 	Path         string
 	RawQuery     string
 	TracksStock  bool
@@ -208,6 +211,9 @@ func (s *Server) base(w http.ResponseWriter, r *http.Request) (*PageData, *catal
 		Path: r.URL.Path, RawQuery: r.URL.RawQuery, TracksStock: cat.TracksStock(),
 	}
 	pd.Customer = s.currentCustomer(r, t)
+	pd.Footer = footerViews(cfg, pd.S)
+	pd.Floats = floats(cfg, pd.S, r.URL.Path, "")
+	pd.LayoutCSS = layoutCSS(cfg, len(pd.Footer), pd.Floats)
 	pd.Meta = Meta{Title: firstNonEmpty(cfg.SEO.Title, name), Description: firstNonEmpty(cfg.SEO.Description, "Compra en línea en "+name+". Recoge en tienda o recibe a domicilio."),
 		Canonical: pd.S.URL + r.URL.Path, Image: absURL(pd.S.URL, cfg.SEO.ShareImage), OGType: "website"}
 	if preview || vista {

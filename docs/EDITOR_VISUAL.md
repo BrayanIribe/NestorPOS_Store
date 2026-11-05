@@ -2,7 +2,7 @@
 
 - Proyecto: Nestor Store (nstore)
 - Fecha: 4 de noviembre de 2026
-- Estado: dudas contestadas el 4-nov-2026 (sección 8). **Entrega 1 hecha** el 4-nov-2026: `/admin/editor` (admin/editor.go, static/admin/editor-visual.*, static/editor/bridge.*)
+- Estado: dudas contestadas el 4-nov-2026 (sección 8). **Entregas 1 y 2 hechas** el 4-nov-2026: `/admin/editor` (admin/editor.go, static/admin/editor-visual.*, static/editor/bridge.*, storefront/layout.go)
 - Pedido original: «un editor de arrastrar y soltar, fácil de editar, que se vea la página completa, la tienda como tal (WYSIWYG): reacomodar la tienda, arrastrar los botones del navbar, agregar botones flotantes como WhatsApp, modificar el footer, colores de cada uno, etc.»
 
 ## 1. Resumen

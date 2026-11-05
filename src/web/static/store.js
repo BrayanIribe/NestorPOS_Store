@@ -409,4 +409,11 @@
     document.querySelectorAll('.pdp__thumb.is-on').forEach(function (x) { x.classList.remove('is-on') })
     a.classList.add('is-on')
   })
+  // ---- Botón flotante «Subir» ----
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-top]');
+    if (!t) return;
+    e.preventDefault();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
 })();

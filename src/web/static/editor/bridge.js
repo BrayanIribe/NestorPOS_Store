@@ -13,6 +13,8 @@
     if (b) return b;
     var h = el.closest('header.hdr'); // encabezados de plantilla sin huecos
     if (h) { h.setAttribute('data-block', 'header'); h.setAttribute('data-label', 'Encabezado'); return h; }
+    var f = el.closest('footer.ftr'); // pie mínimo de plantilla
+    if (f) { f.setAttribute('data-block', 'footer'); f.setAttribute('data-label', 'Pie de página'); return f; }
     return null;
   }
   function idOf(b) { return b ? b.getAttribute('data-block') : ''; }
@@ -37,7 +39,7 @@
     hitem: [['settings', 'Ajustes']],
     other: [['settings', 'Ajustes']]
   };
-  function kindOf(id) { return id.indexOf('s:') === 0 ? 'section' : id.indexOf('h:') === 0 ? 'hitem' : 'other'; }
+  function kindOf(id) { return id.indexOf('s:') === 0 ? 'section' : id.indexOf('h:') === 0 ? 'hitem' : 'other'; } // f:, fl:, header, footer → Ajustes
 
   function place(box, el) {
     var r = el.getBoundingClientRect();
@@ -139,6 +141,13 @@
       window.Sortable.create(home, Object.assign({}, common, {
         draggable: '.sec-wrap',
         onEnd: function () { send({ type: 'order-home', ids: ids(home, '.sec-wrap') }); }
+      }));
+    }
+    var fgrid = document.querySelector('[data-fgrid]');
+    if (fgrid) {
+      window.Sortable.create(fgrid, Object.assign({}, common, {
+        draggable: '[data-block^="f:"]',
+        onEnd: function () { send({ type: 'order-footer', ids: ids(fgrid, '[data-block^="f:"]') }); }
       }));
     }
     var slots = document.querySelectorAll('[data-slot]');

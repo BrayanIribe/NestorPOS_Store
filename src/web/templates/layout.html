@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="/static/store.css?v={{v}}">
 <link rel="stylesheet" href="/static/themes/{{.Theme.ID}}.css?v={{v}}">
 <style>{{.CSS}}</style>
+{{with .LayoutCSS}}<style>{{.}}</style>{{end}}
 {{range .Meta.JSONLD}}<script type="application/ld+json">{{jsonld .}}</script>
 {{end}}</head>
 <body class="th-{{.Theme.ID}} hd-{{.Theme.Header}} cd-{{.Theme.Card}}{{if .Preview}} is-preview{{end}}{{if .Edit}} is-editing{{end}}">
@@ -146,7 +147,31 @@
 </div>
 </div>{{end}}
 
-{{define "footer"}}{{if eq .Theme.Footer "minimal"}}{{template "footer:minimal" .}}{{else}}{{template "footer:columns" .}}{{end}}{{end}}
+{{define "footer"}}{{if and (eq .Theme.Footer "minimal") (not .Cfg.Footer.Custom)}}{{template "footer:minimal" .}}{{else}}{{template "footer:blocks" .}}{{end}}{{end}}
+
+{{/* Pie por bloques (editor visual). Sin personalizar reproduce el de columnas:
+   logo y dirección, las columnas de ligas, «Más información» y Contacto. */}}
+{{define "footer:blocks"}}{{$pd := .}}<footer class="ftr"{{if .Edit}} data-block="footer" data-label="Pie de página"{{end}}>
+<div class="wrap ftr__grid ftr__grid--blocks" data-fgrid>
+{{- range .Footer}}<div class="{{if eq .Type "brand"}}ftr__brand{{else}}ftr__col{{end}} {{.Class}}"{{if $pd.Edit}} data-block="f:{{.ID}}" data-label="{{fblockName .Type}}"{{end}}>
+{{- if eq .Type "brand"}}{{template "logo" $pd}}
+{{with $pd.S.Contact.Address}}<p>{{icon "map-pin"}}<span>{{.}}</span></p>{{end}}
+{{with $pd.S.Contact.Hours}}<p>{{icon "clock"}}<span>{{.}}</span></p>{{end}}
+{{template "social" $pd}}
+{{- else if eq .Type "links"}}{{with .Title}}<h4>{{.}}</h4>{{end}}{{range .Links}}<a href="{{safeURL .URL}}">{{.Label}}</a>{{end}}
+{{- else if eq .Type "pages"}}<h4>{{or .Title "Más información"}}</h4>{{range .Pages}}<a href="/pagina/{{.Slug}}">{{.Title}}</a>{{end}}
+{{- else if eq .Type "contact"}}<h4>{{or .Title "Contacto"}}</h4>
+{{with $pd.S.Contact.Phone}}<a href="{{telLink .}}">{{icon "phone"}}{{.}}</a>{{end}}
+{{with $pd.S.Contact.WhatsApp}}<a href="{{waLink . ""}}">{{icon "whatsapp"}}WhatsApp</a>{{end}}
+{{with $pd.S.Contact.Email}}<a href="mailto:{{.}}">{{icon "mail"}}{{.}}</a>{{end}}
+{{if $pd.Cfg.Nav.ShowInvoice}}<a href="{{$pd.S.InvoiceURL}}" target="_blank" rel="noopener">{{icon "file-text"}}Facturación en línea</a>{{end}}
+{{- else if eq .Type "social"}}{{with .Title}}<h4>{{.}}</h4>{{end}}{{template "social" $pd}}
+{{- else if eq .Type "text"}}{{with .Title}}<h4>{{.}}</h4>{{end}}<div class="ftr__text">{{md .Text}}</div>
+{{- end}}</div>{{end}}
+</div>
+{{if .Cfg.Footer.ShowPayments}}<div class="wrap ftr__pay">{{template "pay-chips" .}}</div>{{end}}
+<div class="wrap ftr__legal"><span>© {{year}} {{.S.Name}}.{{with .Cfg.Footer.Legal}} {{.}}{{end}}</span><span class="ftr__by">Tienda en línea por <strong>Nestor POS</strong></span></div>
+</footer>{{end}}
 
 {{define "footer:columns"}}<footer class="ftr">
 <div class="wrap ftr__grid">
@@ -190,7 +215,8 @@
 {{if $p.CardOnDelivery}}<span class="paychip">{{icon "card"}}Tarjeta al recibir</span>{{end}}
 {{if $p.WhatsApp}}<span class="paychip">{{icon "whatsapp"}}Pedido por WhatsApp</span>{{end}}{{end}}
 
-{{define "floating"}}{{if and .S.Contact.WhatsApp .S.Contact.FloatingWhatsApp}}<a class="wa-float" href="{{waLink .S.Contact.WhatsApp (printf "Hola %s, tengo una pregunta" .S.Name)}}" aria-label="Escríbenos por WhatsApp">{{icon "whatsapp"}}<span>WhatsApp</span></a>{{end}}{{end}}
+{{/* Botones flotantes (hasta 3), apilados por lado. */}}
+{{define "floating"}}{{$pd := .}}{{if .Floats}}{{range $side := list "right" "left"}}<div class="flt flt--{{$side}}">{{range $pd.Floats}}{{if eq .Side $side}}<a class="flb {{.Class}}{{with .Device}} dev-{{.}}{{end}}{{if .IconOnly}} flb--icon{{end}}" href="{{.Href}}"{{if .External}} target="_blank" rel="noopener"{{end}}{{if .Top}} data-top{{end}} aria-label="{{.Label}}"{{if $pd.Edit}} data-block="fl:{{.ID}}" data-label="Botón: {{.Label}}"{{end}}>{{icon .Icon}}{{if not .IconOnly}}<span>{{.Label}}</span>{{end}}</a>{{end}}{{end}}</div>{{end}}{{end}}{{end}}
 
 {{define "crumbs"}}{{if .Crumbs}}<nav class="crumbs" aria-label="Ruta">{{range $i, $c := .Crumbs}}{{if $i}}<span class="crumbs__sep">{{icon "chevron-right"}}</span>{{end}}{{if $c.URL}}<a href="{{$c.URL}}">{{if eq $i 0}}{{icon "home"}}{{end}}{{$c.Name}}</a>{{else}}<span aria-current="page">{{$c.Name}}</span>{{end}}{{end}}</nav>{{end}}{{end}}
 

@@ -75,11 +75,40 @@ func edErr(w http.ResponseWriter, status int, msg string) {
 }
 
 type edBody struct {
-	Tab    string             `json:"tab"`
-	Take   bool               `json:"take"`
-	ID     uint               `json:"id"`
-	Home   []storecfg.Section `json:"home"`
-	Header *storecfg.Header   `json:"header"`
+	Tab      string             `json:"tab"`
+	Take     bool               `json:"take"`
+	ID       uint               `json:"id"`
+	Home     []storecfg.Section `json:"home"`
+	Header   *storecfg.Header   `json:"header"`
+	Footer   *edFooter          `json:"footer"`
+	Floating *storecfg.Floating `json:"floating"`
+}
+
+// edFooter: lo del pie que toca el editor (las columnas viejas se derivan).
+type edFooter struct {
+	Custom       bool                   `json:"custom"`
+	Blocks       []storecfg.FooterBlock `json:"blocks"`
+	Bg           string                 `json:"bg"`
+	Fg           string                 `json:"fg"`
+	Link         string                 `json:"link"`
+	ShowPayments bool                   `json:"show_payments"`
+	Legal        string                 `json:"legal"`
+}
+
+// edLayout: todo lo que acomoda el editor, tal como se pinta.
+func (h *Handler) edLayout(cfg *storecfg.Config) map[string]any {
+	home, header := h.layoutOf(cfg)
+	f := cfg.Footer
+	fl := cfg.EffectiveFloating()
+	if fl == nil {
+		fl = []storecfg.FloatButton{}
+	}
+	return map[string]any{
+		"home": home, "header": header,
+		"footer":   edFooter{Custom: f.Custom, Blocks: nonNilBlocks(cfg.EffectiveFooter()), Bg: f.Bg, Fg: f.Fg, Link: f.Link, ShowPayments: f.ShowPayments, Legal: f.Legal},
+		"floating": map[string]any{"custom": cfg.Floating.Custom, "buttons": fl}, // buttons siempre lista
+		"slots":    cfg.Header.Custom || (h.Themes != nil && h.Themes.Get(cfg.Theme).Header == "mega"),
+	}
 }
 
 func readEdBody(r *http.Request) (edBody, error) {
@@ -195,7 +224,6 @@ func (h *Handler) edState(w http.ResponseWriter, r *http.Request) {
 		t = &fresh
 	}
 	draft := storecfg.ForTenant(t, true)
-	home, header := h.layoutOf(draft)
 	thID, thName, thHeader := draft.Theme, draft.Theme, ""
 	if h.Themes != nil {
 		th := h.Themes.Get(draft.Theme)
@@ -226,15 +254,33 @@ func (h *Handler) edState(w http.ResponseWriter, r *http.Request) {
 		lock = lockInfo{Mine: l.Owner == owner, Holder: l.UserName, Since: l.HeartbeatAt, Self: l.UserID == edUserID(r)}
 	}
 	hasUnpub := strings.TrimSpace(t.ConfigDraft) != "" && t.ConfigDraft != t.ConfigPublished
-	edJSON(w, http.StatusOK, map[string]any{
+	ftypes := []map[string]any{}
+	for _, x := range storecfg.FooterBlockTypes {
+		ftypes = append(ftypes, map[string]any{"type": x.Type, "name": x.Name, "icon": x.Icon, "title": x.Title, "single": x.Type != "links" && x.Type != "text"})
+	}
+	fltypes := []map[string]any{}
+	for _, x := range storecfg.FloatTypes {
+		fltypes = append(fltypes, map[string]any{"type": x.Type, "name": x.Name, "icon": x.Icon, "label": x.Label, "color": x.Color})
+		icons[x.Icon] = theme.Icon(x.Icon)
+	}
+	for _, x := range storecfg.FooterBlockTypes {
+		icons[x.Icon] = theme.Icon(x.Icon)
+	}
+	c := draft.Contact
+	out := h.edLayout(draft)
+	for k, val := range map[string]any{
 		"ok": true, "store_url": v.StoreURL, "store_name": firstNonEmpty(draft.Brand.Name, t.Name, t.POSName),
-		"theme":   map[string]any{"id": thID, "name": thName, "header": thHeader, "slots": draft.Header.Custom || thHeader == "mega"},
-		"home":    home,
-		"header":  header,
+		"theme":   map[string]any{"id": thID, "name": thName, "header": thHeader, "slots": out["slots"]},
 		"version": t.ConfigVersion, "has_unpublished": hasUnpub,
-		"section_types": theme.SectionTypes, "header_types": types, "departments": ds, "icons": icons,
+		"section_types": theme.SectionTypes, "header_types": types, "footer_types": ftypes, "float_types": fltypes,
+		"float_max": storecfg.FloatingMax, "departments": ds, "icons": icons,
+		"contact": map[string]string{"whatsapp": c.WhatsApp, "phone": c.Phone, "email": c.Email, "map_url": c.MapURL,
+			"facebook": draft.Social.Facebook, "instagram": draft.Social.Instagram},
 		"lock": lock, "versions": h.edVersions(t.ID), "user": firstNonEmpty(v.User.Name, v.User.Email),
-	})
+	} {
+		out[k] = val
+	}
+	edJSON(w, http.StatusOK, out)
 }
 
 func (h *Handler) edLock(w http.ResponseWriter, r *http.Request) {
@@ -286,6 +332,13 @@ func (h *Handler) edDraft(w http.ResponseWriter, r *http.Request) {
 	if b.Header != nil {
 		draft.Header = *b.Header
 	}
+	if f := b.Footer; f != nil {
+		draft.Footer.Custom, draft.Footer.Blocks, draft.Footer.Bg, draft.Footer.Fg, draft.Footer.Link = f.Custom, f.Blocks, f.Bg, f.Fg, f.Link
+		draft.Footer.ShowPayments, draft.Footer.Legal = f.ShowPayments, f.Legal
+	}
+	if b.Floating != nil {
+		draft.Floating = *b.Floating
+	}
 	editor.SanitizeLayout(draft)
 	if err := models.DB().Model(&models.Tenant{}).Where("id = ?", t.ID).Update("config_draft", draft.JSON()).Error; err != nil {
 		edErr(w, http.StatusInternalServerError, "no se pudo guardar")
@@ -294,9 +347,9 @@ func (h *Handler) edDraft(w http.ResponseWriter, r *http.Request) {
 	if h.Invalidate != nil {
 		h.Invalidate()
 	}
-	home, header := h.layoutOf(draft)
-	edJSON(w, http.StatusOK, map[string]any{"ok": true, "home": home, "header": header, "has_unpublished": true,
-		"slots": draft.Header.Custom || (h.Themes != nil && h.Themes.Get(draft.Theme).Header == "mega")})
+	out := h.edLayout(draft)
+	out["ok"], out["has_unpublished"] = true, true
+	edJSON(w, http.StatusOK, out)
 }
 
 func (h *Handler) edPublish(w http.ResponseWriter, r *http.Request) {
@@ -385,4 +438,11 @@ func (h *Handler) edVista(w http.ResponseWriter, r *http.Request) {
 	}
 	base := strings.TrimRight(v.StoreURL, "/")
 	edJSON(w, http.StatusOK, map[string]any{"ok": true, "url": base + "/?_vista=" + tok, "expires": exp.In(h.loc()).Format("02/01/2006 15:04")})
+}
+
+func nonNilBlocks(b []storecfg.FooterBlock) []storecfg.FooterBlock {
+	if b == nil {
+		return []storecfg.FooterBlock{}
+	}
+	return b
 }

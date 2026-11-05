@@ -57,3 +57,28 @@ func TestSanitizeHeader(t *testing.T) {
 		t.Fatal("sin Custom los huecos se descartan")
 	}
 }
+
+func TestSanitizeFooterAndFloating(t *testing.T) {
+	f := storecfg.Footer{Custom: true, Bg: "#000000", Link: "nope", Blocks: []storecfg.FooterBlock{
+		{ID: "a", Type: "brand"}, {ID: "b", Type: "brand"}, {ID: "c", Type: "links", Title: "Ayuda", Links: []storecfg.Link{{Label: "x", URL: "javascript:1"}, {Label: "FAQ", URL: "/pagina/faq"}}},
+		{ID: "d", Type: "text", Text: "hola", Links: []storecfg.Link{{Label: "z", URL: "/z"}}}, {ID: "e", Type: "raro"},
+	}}
+	sanitizeFooter(&f)
+	if len(f.Blocks) != 3 || f.Link != "" || f.Bg != "#000000" {
+		t.Fatalf("pie: %+v", f)
+	}
+	if len(f.Blocks[1].Links) != 1 || f.Blocks[2].Links != nil {
+		t.Fatalf("ligas: %+v", f.Blocks)
+	}
+	fl := storecfg.Floating{Custom: true, Buttons: []storecfg.FloatButton{
+		{ID: "a", Type: "whatsapp", Value: "(81) 1234-5678", Side: "arriba"}, {ID: "a", Type: "email", Value: "sin-arroba"},
+		{ID: "c", Type: "link", Value: "javascript:alert(1)", Message: "x"}, {ID: "d", Type: "top"},
+	}}
+	sanitizeFloating(&fl)
+	if len(fl.Buttons) != 3 || fl.Buttons[0].Value != "8112345678" || fl.Buttons[0].Side != "right" {
+		t.Fatalf("botones: %+v", fl.Buttons)
+	}
+	if fl.Buttons[1].ID == "a" || fl.Buttons[1].Value != "" || fl.Buttons[2].Value != "" || fl.Buttons[2].Message != "" {
+		t.Fatalf("saneo: %+v", fl.Buttons)
+	}
+}

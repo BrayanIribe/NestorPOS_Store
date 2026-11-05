@@ -10,7 +10,7 @@
   var API = '/admin/editor/api/';
   var CSRF = (document.querySelector('meta[name="csrf"]') || {}).content || '';
   var TAB = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-  var S = { st: null, home: [], header: null, slots: false, sel: null, dev: 'desktop', mine: false,
+  var S = { st: null, home: [], header: null, footer: null, floating: null, slots: false, sel: null, dev: 'desktop', mine: false,
     saveTimer: 0, saving: false, again: false, scrollY: 0, unpublished: false };
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var tree = $('#ev-tree'), props = $('#ev-props'), frame = $('#ev-frame'), wrap = $('#ev-frame-wrap');
@@ -122,8 +122,8 @@
     if (S.saving) { S.again = true; return; }
     S.saving = true;
     refreshStatus();
-    api('draft', { tab: TAB, home: S.home, header: S.header }).then(function (j) {
-      S.home = j.home; S.header = j.header; S.slots = j.slots; S.unpublished = true;
+    api('draft', { tab: TAB, home: S.home, header: S.header, footer: S.footer, floating: S.floating }).then(function (j) {
+      take(j); S.unpublished = true;
       renderTree();
       reloadFrame();
     }).catch(function (e) { toast(e.message, true); }).then(function () {
@@ -132,6 +132,8 @@
       refreshStatus();
     });
   }
+
+  function take(j) { S.home = j.home; S.header = j.header; S.footer = j.footer; S.floating = j.floating; S.slots = j.slots; }
 
   // ---------- vista previa ----------
   function reloadFrame() { frame.src = '/?_preview=1&_edit=1&_t=' + Date.now(); }
@@ -151,6 +153,14 @@
       blockAction(m.act, m.id);
     } else if (m.type === 'order-home') {
       reorderHome(m.ids.map(function (x) { return x.slice(2); }));
+    } else if (m.type === 'order-footer') {
+      var byId = {};
+      S.footer.blocks.forEach(function (b) { byId[b.id] = b; });
+      var seen = {}, out = [];
+      m.ids.forEach(function (x) { var b = byId[x.slice(2)]; if (b) { out.push(b); seen[b.id] = 1; } });
+      S.footer.blocks.forEach(function (b) { if (!seen[b.id]) out.push(b); }); // los vacíos (no pintados) al final
+      S.footer = Object.assign({}, S.footer, { custom: true, blocks: out });
+      save(true);
     } else if (m.type === 'order-header') {
       reorderHeader({ left: strip(m.left), center: strip(m.center), right: strip(m.right) });
     }
@@ -169,12 +179,16 @@
     if (!sel) return '';
     if (sel.kind === 'section') return 's:' + sel.id;
     if (sel.kind === 'hitem') return 'h:' + sel.id;
+    if (sel.kind === 'fblock') return 'f:' + sel.id;
+    if (sel.kind === 'float') return 'fl:' + sel.id;
     return sel.kind;
   }
   function selectBlock(bid) {
     if (!bid) return;
     if (bid.indexOf('s:') === 0) S.sel = { kind: 'section', id: bid.slice(2) };
     else if (bid.indexOf('h:') === 0) S.sel = { kind: 'hitem', id: bid.slice(2) };
+    else if (bid.indexOf('fl:') === 0) S.sel = { kind: 'float', id: bid.slice(3) };
+    else if (bid.indexOf('f:') === 0) S.sel = { kind: 'fblock', id: bid.slice(2) };
     else S.sel = { kind: bid };
     renderTree();
     renderProps();
@@ -195,6 +209,13 @@
     return null;
   }
   function htype(t) { return (S.st.header_types || []).filter(function (x) { return x.type === t; })[0] || { name: t, icon: 'info' }; }
+  function ftype(t) { return (S.st.footer_types || []).filter(function (x) { return x.type === t; })[0] || { name: t, icon: 'info' }; }
+  function fltype(t) { return (S.st.float_types || []).filter(function (x) { return x.type === t; })[0] || { name: t, icon: 'info', color: '#111827' }; }
+  function findFB(id) { for (var i = 0; i < S.footer.blocks.length; i++) if (S.footer.blocks[i].id === id) return i; return -1; }
+  function findFL(id) { for (var i = 0; i < S.floating.buttons.length; i++) if (S.floating.buttons[i].id === id) return i; return -1; }
+  // Cambios al pie o a los flotantes: copia + personalizado (lo derivado se vuelve propio).
+  function editFooter(fn) { var f = clone(S.footer); f.custom = true; fn(f); S.footer = f; }
+  function editFloats(fn) { var f = clone(S.floating); f.custom = true; fn(f); S.floating = f; }
   function stype(t) { return (S.st.section_types || []).filter(function (x) { return x.type === t; })[0] || { name: t, icon: 'info', fields: [] }; }
 
   // ---------- acciones sobre bloques ----------
@@ -283,6 +304,41 @@
     pg.appendChild(list);
     pg.appendChild(el('button', { type: 'button', class: 'ev-add', onclick: addSection }, [icon('plus'), 'Agregar sección']));
     tree.appendChild(pg);
+    // Pie de página
+    var fg = el('section', { class: 'ev-group' }, [el('div', { class: 'ev-group__head' }, [el('h3', { text: 'Pie de página' }),
+      el('button', { type: 'button', class: 'linkbtn', text: 'Colores y leyenda', onclick: function () { pick({ kind: 'footer' }); } })])]);
+    var flist = el('div', { class: 'ev-list', 'data-footer': '1' });
+    S.footer.blocks.forEach(function (b) {
+      var ty = ftype(b.type);
+      var r = row({ id: b.id, icon: ty.icon, name: b.title || ty.name, sub: b.title ? ty.name : '',
+        on: S.sel && S.sel.kind === 'fblock' && S.sel.id === b.id, click: function () { pick({ kind: 'fblock', id: b.id }); } });
+      var wrapB = el('div', { class: 'ev-fb', 'data-id': b.id }, [r]);
+      if (b.type === 'links') {
+        var ll = el('div', { class: 'ev-links', 'data-links': b.id });
+        (b.links || []).forEach(function (l, i) {
+          ll.appendChild(el('div', { class: 'ev-link', 'data-key': b.id + '|' + i }, [el('span', { class: 'ev-handle' }), el('span', { text: l.label || l.url })]));
+        });
+        wrapB.appendChild(ll);
+      }
+      flist.appendChild(wrapB);
+    });
+    fg.appendChild(flist);
+    fg.appendChild(el('button', { type: 'button', class: 'ev-add', onclick: addFooterBlock }, [icon('plus'), 'Agregar al pie']));
+    tree.appendChild(fg);
+    // Botones flotantes
+    var max = S.st.float_max || 3;
+    var bg = el('section', { class: 'ev-group' }, [el('div', { class: 'ev-group__head' }, [el('h3', { text: 'Botones flotantes' }),
+      el('small', { class: 'muted', text: S.floating.buttons.length + ' de ' + max })])]);
+    var bl = el('div', { class: 'ev-list', 'data-floats': '1' });
+    S.floating.buttons.forEach(function (b) {
+      var ty = fltype(b.type);
+      bl.appendChild(row({ id: b.id, icon: ty.icon, name: b.label || ty.label, sub: ty.name + ' · ' + (b.side === 'left' ? 'izquierda' : 'derecha'),
+        on: S.sel && S.sel.kind === 'float' && S.sel.id === b.id, click: function () { pick({ kind: 'float', id: b.id }); } }));
+    });
+    if (!S.floating.buttons.length) bl.appendChild(el('p', { class: 'muted small ev-pad', text: 'Sin botones flotantes.' }));
+    bg.appendChild(bl);
+    if (S.floating.buttons.length < max) bg.appendChild(el('button', { type: 'button', class: 'ev-add', onclick: addFloat }, [icon('plus'), 'Agregar botón']));
+    tree.appendChild(bg);
     sortableTree();
   }
   function sortableTree() {
@@ -294,6 +350,32 @@
       var byId = {};
       S.home.forEach(function (s) { byId[s.id] = s; });
       S.home = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+      save(true);
+    } }));
+    var foot = tree.querySelector('[data-footer]');
+    if (foot) window.Sortable.create(foot, Object.assign({}, common, { handle: '.ev-row', draggable: '.ev-fb', onEnd: function () {
+      var ids = Array.prototype.map.call(foot.children, function (n) { return n.getAttribute('data-id'); });
+      editFooter(function (f) { var by = {}; f.blocks.forEach(function (b) { by[b.id] = b; }); f.blocks = ids.map(function (id) { return by[id]; }).filter(Boolean); });
+      save(true);
+    } }));
+    var lls = tree.querySelectorAll('[data-links]');
+    Array.prototype.forEach.call(lls, function (ll) {
+      window.Sortable.create(ll, Object.assign({}, common, { handle: '.ev-link', group: 'flinks', onEnd: function () {
+        var old = {};
+        S.footer.blocks.forEach(function (b) { (b.links || []).forEach(function (l, i) { old[b.id + '|' + i] = l; }); });
+        editFooter(function (f) {
+          Array.prototype.forEach.call(lls, function (x) {
+            var bi = f.blocks.map(function (b) { return b.id; }).indexOf(x.getAttribute('data-links'));
+            if (bi >= 0) f.blocks[bi].links = Array.prototype.map.call(x.children, function (n) { return old[n.getAttribute('data-key')]; }).filter(Boolean);
+          });
+        });
+        save(true);
+      } }));
+    });
+    var fls = tree.querySelector('[data-floats]');
+    if (fls) window.Sortable.create(fls, Object.assign({}, common, { draggable: '.ev-row', onEnd: function () {
+      var ids = Array.prototype.map.call(fls.querySelectorAll('.ev-row'), function (n) { return n.getAttribute('data-id'); });
+      editFloats(function (f) { var by = {}; f.buttons.forEach(function (b) { by[b.id] = b; }); f.buttons = ids.map(function (id) { return by[id]; }).filter(Boolean); });
       save(true);
     } }));
     var slots = tree.querySelectorAll('[data-slot]');
@@ -351,6 +433,38 @@
     modal('Agregar al encabezado', [el('p', { class: 'muted', text: 'Se agrega a la derecha; luego lo arrastras a donde quieras.' }), grid], [{ label: 'Cancelar' }]);
   }
 
+  function addFooterBlock() {
+    var used = {};
+    S.footer.blocks.forEach(function (b) { used[b.type] = true; });
+    var grid = el('div', { class: 'ev-cards' });
+    (S.st.footer_types || []).forEach(function (t) {
+      if (t.single && used[t.type]) return;
+      grid.appendChild(el('button', { type: 'button', class: 'ev-card', onclick: function () {
+        closeModal();
+        var b = { id: uid(t.type), type: t.type, title: t.title || '' };
+        if (t.type === 'links') b.links = [{ label: 'Preguntas frecuentes', url: '/pagina/preguntas-frecuentes' }];
+        if (t.type === 'text') b.text = 'Cuéntales a tus clientes quién eres.';
+        editFooter(function (f) { f.blocks.push(b); });
+        S.sel = { kind: 'fblock', id: b.id };
+        save(true); renderTree(); renderProps();
+      } }, [icon(t.icon), el('b', { text: t.name })]));
+    });
+    modal('Agregar al pie de página', [grid], [{ label: 'Cancelar' }]);
+  }
+  function addFloat() {
+    var grid = el('div', { class: 'ev-cards' });
+    (S.st.float_types || []).forEach(function (t) {
+      grid.appendChild(el('button', { type: 'button', class: 'ev-card', onclick: function () {
+        closeModal();
+        var b = { id: uid(t.type), type: t.type, label: t.label, side: 'right' };
+        editFloats(function (f) { f.buttons.push(b); });
+        S.sel = { kind: 'float', id: b.id };
+        save(true); renderTree(); renderProps();
+      } }, [icon(t.icon), el('b', { text: t.name })]));
+    });
+    modal('Agregar botón flotante', [el('p', { class: 'muted', text: 'Hasta ' + (S.st.float_max || 3) + ' a la vez. Usan los datos de Tienda › General si no escribes otros.' }), grid], [{ label: 'Cancelar' }]);
+  }
+
   // ---------- ajustes de lo elegido ----------
   function field(label, input, help) {
     return el('label', { class: 'ev-field' }, [el('span', { text: label }), input, help ? el('small', { text: help }) : null]);
@@ -378,6 +492,9 @@
     if (sel.kind === 'section') return propsSection(sel.id);
     if (sel.kind === 'hitem') return propsHItem(sel.id);
     if (sel.kind === 'header' || sel.kind === 'announce') return propsHeaderColors(sel.kind);
+    if (sel.kind === 'footer') return propsFooter();
+    if (sel.kind === 'fblock') return propsFBlock(sel.id);
+    if (sel.kind === 'float') return propsFloat(sel.id);
   }
   function propsSection(id) {
     var i = findSection(id);
@@ -419,6 +536,7 @@
       }
       box.appendChild(field(f.label, input, f.help));
     });
+    box.appendChild(colorPair('Colores de la sección', s.bg, s.fg, '#ffffff', '#1b2230', function (k, v) { s[k] = v; save(true); renderProps(); }));
     box.appendChild(field('Mostrar en', choiceCards('Mostrar en', s.device || '', [
       { value: '', label: 'Ambos' }, { value: 'desktop', label: 'Sólo escritorio' }, { value: 'mobile', label: 'Sólo celular' }],
     function (v) { s.device = v; save(true); renderProps(); renderTree(); })));
@@ -502,6 +620,100 @@
     props.appendChild(box);
   }
 
+  // Fondo + texto con aviso de contraste. onset(k, v): k = 'bg' | 'fg'.
+  function colorPair(title, bg, fg, defBg, defFg, onset) {
+    var box = el('div', { class: 'ev-cpair' }, [el('span', { class: 'ev-cpair__t', text: title })]);
+    box.appendChild(colorRow('Fondo', bg, defBg, function (v) { onset('bg', v); }));
+    var auto = bg ? (contrast(bg, '#ffffff') >= contrast(bg, '#111827') ? '#ffffff' : '#111827') : defFg;
+    box.appendChild(colorRow('Texto', fg, auto, function (v) { onset('fg', v); }));
+    var c = bg && fg ? contrast(bg, fg) : null;
+    if (c !== null && c < 4.5) {
+      var better = contrast(bg, '#ffffff') >= contrast(bg, '#111827') ? '#ffffff' : '#111827';
+      box.appendChild(el('div', { class: 'ev-warn' }, [el('p', { text: 'El texto casi no se lee sobre ese fondo (contraste ' + c.toFixed(1) + ':1; lo mínimo recomendado es 4.5:1).' }),
+        el('button', { type: 'button', class: 'btn small', text: 'Usar texto ' + (better === '#ffffff' ? 'blanco' : 'oscuro'), onclick: function () { onset('fg', better); } })]));
+    } else if (bg && !fg) {
+      box.appendChild(el('p', { class: 'small muted', text: 'El texto se pone solo en blanco u oscuro, el que se lea mejor.' }));
+    }
+    return box;
+  }
+  function propsFooter() {
+    var f = S.footer;
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', { text: 'Pie de página' }), el('p', { class: 'muted small', text: 'Vacío = los colores de tu plantilla (el color secundario).' })]);
+    function set(k, v) { var x = clone(S.footer); x[k] = v; S.footer = x; save(true); renderProps(); }
+    box.appendChild(colorPair('Colores', f.bg, f.fg, '#1f2937', '#ffffff', function (k, v) { set(k, v); }));
+    box.appendChild(colorRow('Ligas', f.link, '#ffffff', function (v) { set('link', v); }));
+    box.appendChild(field('Formas de pago al final', choiceCards('Formas de pago', f.show_payments ? 'si' : 'no',
+      [{ value: 'si', label: 'Mostrar' }, { value: 'no', label: 'Ocultar' }], function (v) { set('show_payments', v === 'si'); })));
+    box.appendChild(field('Leyenda legal', textInput(f.legal, function (v) { S.footer = Object.assign({}, S.footer, { legal: v }); }, { maxlength: '200', placeholder: 'Precios sujetos a cambio sin previo aviso.' }),
+      'Va después de «© ' + new Date().getFullYear() + ' ' + (S.st.store_name || '') + '».'));
+    props.appendChild(box);
+  }
+  function propsFBlock(id) {
+    var i = findFB(id);
+    if (i < 0) { S.sel = null; return renderProps(); }
+    var b = S.footer.blocks[i], ty = ftype(b.type);
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', {}, [icon(ty.icon), ty.name])]);
+    function mut(fn) { editFooter(function (f) { fn(f.blocks[findFBIn(f, id)]); }); }
+    if (b.type !== 'brand') box.appendChild(field('Título', textInput(b.title, function (v) { mut(function (x) { x.title = v; }); }, { maxlength: '40' })));
+    if (b.type === 'brand') box.appendChild(el('p', { class: 'small ev-hint', text: 'Logo, dirección, horario y redes salen de Tienda › General.' }));
+    if (b.type === 'pages') box.appendChild(el('p', { class: 'small ev-hint', text: 'Lista las páginas marcadas «en el pie» de Tienda › Páginas.' }));
+    if (b.type === 'contact') box.appendChild(el('p', { class: 'small ev-hint', text: 'Teléfono, WhatsApp y correo de Tienda › General.' }));
+    if (b.type === 'social') box.appendChild(el('p', { class: 'small ev-hint', text: 'Las redes de Tienda › General.' }));
+    if (b.type === 'text') {
+      var ta = el('textarea', { rows: '5', maxlength: '600' });
+      ta.value = b.text || '';
+      ta.addEventListener('input', function () { mut(function (x) { x.text = ta.value; }); save(); });
+      box.appendChild(field('Texto', ta, 'Acepta **negritas** y ligas.'));
+    }
+    if (b.type === 'links') {
+      var list = el('div', { class: 'ev-linked' });
+      (b.links || []).forEach(function (l, li) {
+        list.appendChild(el('div', { class: 'ev-linkrow' }, [
+          textInput(l.label, function (v) { mut(function (x) { x.links[li].label = v; }); }, { placeholder: 'Texto', maxlength: '40' }),
+          textInput(l.url, function (v) { mut(function (x) { x.links[li].url = v; }); }, { placeholder: '/pagina/… o https://…' }),
+          el('button', { type: 'button', class: 'ev-x', title: 'Quitar liga', onclick: function () { mut(function (x) { x.links.splice(li, 1); }); save(true); renderTree(); renderProps(); } }, 'Quitar')
+        ]));
+      });
+      box.appendChild(field('Ligas', list, 'Arrástralas en la lista de la izquierda, también a otra columna.'));
+      if ((b.links || []).length < 8) box.appendChild(el('button', { type: 'button', class: 'btn small', text: 'Agregar liga', onclick: function () {
+        mut(function (x) { x.links = (x.links || []).concat([{ label: 'Nueva liga', url: '/catalogo' }]); }); save(true); renderTree(); renderProps();
+      } }));
+    }
+    box.appendChild(el('div', { class: 'ev-pacts' }, [el('button', { type: 'button', class: 'btn small danger', text: 'Quitar del pie', onclick: function () {
+      editFooter(function (f) { f.blocks.splice(findFBIn(f, id), 1); }); S.sel = null; save(true); renderTree(); renderProps();
+    } })]));
+    props.appendChild(box);
+  }
+  function findFBIn(f, id) { for (var i = 0; i < f.blocks.length; i++) if (f.blocks[i].id === id) return i; return -1; }
+  function propsFloat(id) {
+    var i = findFL(id);
+    if (i < 0) { S.sel = null; return renderProps(); }
+    var b = S.floating.buttons[i], ty = fltype(b.type), c = S.st.contact || {};
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', {}, [icon(ty.icon), 'Botón: ' + ty.name])]);
+    function mut(fn, now) { editFloats(function (f) { var j = -1; f.buttons.forEach(function (x, k) { if (x.id === id) j = k; }); fn(f.buttons[j]); }); save(now); if (now) { renderTree(); renderProps(); } }
+    box.appendChild(field('Texto del botón', textInput(b.label, function (v) { mut(function (x) { x.label = v; }); }, { maxlength: '30' })));
+    var val = { whatsapp: ['Número de WhatsApp', c.whatsapp, 'Vacío = el de Contacto'], phone: ['Teléfono', c.phone || c.whatsapp, 'Vacío = el de Contacto'],
+      email: ['Correo', c.email, 'Vacío = el de Contacto'], location: ['Liga del mapa', c.map_url || '/sucursales', 'Vacío = tu mapa o la página de sucursales'],
+      link: ['Liga', '', 'Una página de tu tienda o una dirección completa'], messenger: ['Liga de Messenger', 'https://m.me/tu.pagina', 'Vacío = se arma con tu Facebook'],
+      instagram: ['Liga de Instagram', c.instagram, 'Vacío = la de Redes'] }[b.type];
+    if (val) box.appendChild(field(val[0], textInput(b.value, function (v) { mut(function (x) { x.value = v; }); }, { placeholder: val[1] || '' }), val[2]));
+    if (b.type === 'whatsapp') box.appendChild(field('Mensaje inicial', textInput(b.message, function (v) { mut(function (x) { x.message = v; }); }, { maxlength: '200', placeholder: 'Hola, tengo una pregunta' }),
+      'En la ficha de un producto se agrega su nombre.'));
+    box.appendChild(field('Cómo se ve', choiceCards('Cómo se ve', b.icon_only ? 'icono' : 'texto', [{ value: 'texto', label: 'Ícono y texto' }, { value: 'icono', label: 'Sólo ícono' }],
+      function (v) { mut(function (x) { x.icon_only = v === 'icono'; }, true); })));
+    box.appendChild(field('Lado', choiceCards('Lado', b.side === 'left' ? 'left' : 'right', [{ value: 'left', label: 'Izquierda' }, { value: 'right', label: 'Derecha' }],
+      function (v) { mut(function (x) { x.side = v; }, true); })));
+    box.appendChild(field('En qué páginas', choiceCards('Páginas', b.pages || '', [{ value: '', label: 'Todas' }, { value: 'home', label: 'Sólo la portada' }, { value: 'no_checkout', label: 'Todas menos carrito y pago' }],
+      function (v) { mut(function (x) { x.pages = v; }, true); })));
+    box.appendChild(field('Mostrar en', choiceCards('Mostrar en', b.device || '', [{ value: '', label: 'Ambos' }, { value: 'desktop', label: 'Sólo escritorio' }, { value: 'mobile', label: 'Sólo celular' }],
+      function (v) { mut(function (x) { x.device = v; }, true); })));
+    box.appendChild(colorRow('Color', b.color, ty.color, function (v) { mut(function (x) { x.color = v; }, true); }));
+    box.appendChild(el('div', { class: 'ev-pacts' }, [el('button', { type: 'button', class: 'btn small danger', text: 'Quitar botón', onclick: function () {
+      editFloats(function (f) { f.buttons = f.buttons.filter(function (x) { return x.id !== id; }); }); S.sel = null; save(true); renderTree(); renderProps();
+    } })]));
+    props.appendChild(box);
+  }
+
   // ---------- barra superior ----------
   $('#ev-publish').addEventListener('click', function () {
     api('publish', { tab: TAB }).then(function (j) {
@@ -539,7 +751,7 @@
   // ---------- arranque ----------
   function load() {
     return api('state?tab=' + TAB).then(function (st) {
-      S.st = st; S.home = st.home; S.header = st.header; S.slots = st.theme.slots; S.unpublished = st.has_unpublished;
+      S.st = st; take(st); S.unpublished = st.has_unpublished;
       if (S.sel && S.sel.kind === 'section' && findSection(S.sel.id) < 0) S.sel = null;
       renderTree(); renderProps(); refreshStatus(); reloadFrame();
     }).catch(function (e) { status('No se pudo cargar'); toast(e.message, true); });

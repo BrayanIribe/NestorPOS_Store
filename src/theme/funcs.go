@@ -18,6 +18,8 @@ import (
 // Funcs: funciones disponibles en las plantillas. Lo que produce HTML/URL pasa por
 // validación aquí: el comercio escribe textos y ligas en el editor y nada de eso
 // debe poder salir como script.
+var cssIDRe = regexp.MustCompile(`[^A-Za-z0-9_-]`)
+
 func Funcs() template.FuncMap {
 	return template.FuncMap{
 		"money":            money.Format,
@@ -27,6 +29,9 @@ func Funcs() template.FuncMap {
 		"slideIcon":        SlideIcon,
 		"slideFonts":       SlideFontHrefs,
 		"footerExtraPages": FooterExtraPages,
+		"cssid":            func(s string) string { return cssIDRe.ReplaceAllString(s, "") },
+		"list":             func(v ...string) []string { return v },
+		"fblockName":       func(t string) string { n, _, _, _ := storecfg.FooterBlockType(t); return n },
 		"hitemName":        func(t string) string { n, _, _, _, _ := storecfg.HeaderItemType(t); return n },
 		"sectionName": func(t string) string {
 			if st := SectionTypeByID(t); st != nil {
