@@ -26,7 +26,20 @@ type Server struct {
 	Resolver *Resolver
 	Media    *media.Store
 	Preview  PreviewChecker
-	limiter  *rateLimiter
+	// Vista: ¿la liga de vista previa (token de la cookie nc_vista) vale para esta
+	// tienda? Quien la abre ve el BORRADOR en toda la tienda, sin poder editar.
+	Vista   func(token string, t *models.Tenant) bool
+	limiter *rateLimiter
+}
+
+const vistaCookie = "nc_vista"
+
+func (s *Server) vistaOn(r *http.Request, t *models.Tenant) bool {
+	if s.Vista == nil {
+		return false
+	}
+	c, err := r.Cookie(vistaCookie)
+	return err == nil && len(c.Value) >= 32 && s.Vista(c.Value, t)
 }
 
 func NewServer(cfg *config.Config, themes *theme.Registry, res *Resolver, m *media.Store, prev PreviewChecker) *Server {
@@ -80,6 +93,9 @@ type PageData struct {
 	Depts        []catalog.DeptView
 	Cart         CartSummary
 	Preview      bool
+	Edit         bool            // dentro del editor visual: marcas data-block y script puente
+	Vista        bool            // liga de vista previa del borrador (sólo lectura)
+	Header       storecfg.Header // encabezado efectivo (por huecos)
 	Path         string
 	RawQuery     string
 	TracksStock  bool
@@ -142,6 +158,25 @@ func (s *Server) withTenant(next http.HandlerFunc) http.HandlerFunc {
 		if q := r.URL.Query().Get("tienda"); q != "" && s.Cfg.BaseDomain == "localhost" {
 			http.SetCookie(w, &http.Cookie{Name: "nc_dev_tienda", Value: q, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
 		}
+		// Liga de vista previa: ?_vista=<token> deja la cookie y limpia la URL;
+		// ?_vista=salir la quita.
+		if v := r.URL.Query().Get("_vista"); v != "" && s.Vista != nil {
+			q := r.URL.Query()
+			q.Del("_vista")
+			back := r.URL.Path
+			if enc := q.Encode(); enc != "" {
+				back += "?" + enc
+			}
+			if v == "salir" {
+				http.SetCookie(w, &http.Cookie{Name: vistaCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+			} else if s.Vista(v, t) {
+				http.SetCookie(w, &http.Cookie{Name: vistaCookie, Value: v, Path: "/", MaxAge: 7 * 24 * 3600, HttpOnly: true,
+					SameSite: http.SameSiteLaxMode, Secure: s.Cfg.PublicScheme == "https"})
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			http.Redirect(w, r, back, http.StatusSeeOther)
+			return
+		}
 		ctx := context.WithValue(r.Context(), tenantKey, t)
 		next(w, r.WithContext(ctx))
 	}
@@ -151,7 +186,9 @@ func (s *Server) withTenant(next http.HandlerFunc) http.HandlerFunc {
 func (s *Server) base(w http.ResponseWriter, r *http.Request) (*PageData, *catalog.Catalog, *models.Tenant) {
 	t := tenantFrom(r)
 	preview := s.Preview != nil && r.URL.Query().Get("_preview") == "1" && s.Preview(r, t)
-	cfg := storecfg.ForTenant(t, preview)
+	edit := preview && r.URL.Query().Get("_edit") == "1"
+	vista := !preview && s.vistaOn(r, t)
+	cfg := storecfg.ForTenant(t, preview || vista)
 	th := s.Themes.Get(cfg.Theme)
 	tk := theme.Effective(th, cfg, t.BrandPrimary, t.BrandSecondary)
 	cat := catalog.New(t, cfg, s.Cfg.Location)
@@ -167,13 +204,13 @@ func (s *Server) base(w http.ResponseWriter, r *http.Request) (*PageData, *catal
 		S: &StoreInfo{Name: name, Slug: t.Slug, URL: s.storeURL(t), LogoURL: logo, Contact: cfg.Contact, Social: cfg.Social,
 			InvoiceURL: s.Cfg.InvoicePortalBase, Initials: initials(name), LogoWide: logoWide},
 		Cfg: cfg, Theme: th, CSS: theme.CSSVars(tk), FontHref: theme.FontHref(tk),
-		Depts: cat.Departments(), Cart: readCart(r, s.Cfg.SecretKey).summary(), Preview: preview,
+		Depts: cat.Departments(), Cart: readCart(r, s.Cfg.SecretKey).summary(), Preview: preview || vista, Edit: edit, Vista: vista, Header: cfg.EffectiveHeader(),
 		Path: r.URL.Path, RawQuery: r.URL.RawQuery, TracksStock: cat.TracksStock(),
 	}
 	pd.Customer = s.currentCustomer(r, t)
 	pd.Meta = Meta{Title: firstNonEmpty(cfg.SEO.Title, name), Description: firstNonEmpty(cfg.SEO.Description, "Compra en línea en "+name+". Recoge en tienda o recibe a domicilio."),
 		Canonical: pd.S.URL + r.URL.Path, Image: absURL(pd.S.URL, cfg.SEO.ShareImage), OGType: "website"}
-	if preview {
+	if preview || vista {
 		pd.Meta.Robots = "noindex, nofollow"
 	}
 	return pd, cat, t

@@ -33,7 +33,8 @@
 <style>{{.CSS}}</style>
 {{range .Meta.JSONLD}}<script type="application/ld+json">{{jsonld .}}</script>
 {{end}}</head>
-<body class="th-{{.Theme.ID}} hd-{{.Theme.Header}} cd-{{.Theme.Card}}{{if .Preview}} is-preview{{end}}">
+<body class="th-{{.Theme.ID}} hd-{{.Theme.Header}} cd-{{.Theme.Card}}{{if .Preview}} is-preview{{end}}{{if .Edit}} is-editing{{end}}">
+{{if .Vista}}<div class="vista-bar">{{icon "info"}}<span>Vista previa: así se verá tu tienda al publicar. Todavía no la ve nadie más.</span><a href="?_vista=salir">Salir</a></div>{{end}}
 <a class="skip" href="#main">Saltar al contenido</a>
 {{template "announcement" .}}
 {{template "header" .}}
@@ -47,12 +48,13 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <div class="cartdrawer" id="cartdrawer" hidden><div class="cartdrawer__scrim" data-cart-close></div><aside class="cartdrawer__panel" role="dialog" aria-modal="true" aria-label="Carrito" tabindex="-1" data-cart-panel></aside></div>
 <script src="/static/store.js?v={{v}}" defer></script>
+{{if .Edit}}<link rel="stylesheet" href="/static/editor/bridge.css?v={{v}}"><script src="/static/vendor/sortable.min.js?v={{v}}" defer></script><script src="/static/editor/bridge.js?v={{v}}" defer></script>{{end}}
 </body>
 </html>
 {{end}}
 
 {{define "announcement"}}{{if and .Cfg.Announcement.Enabled .Cfg.Announcement.Messages}}
-<div class="announce" data-rotate>{{range $i, $m := .Cfg.Announcement.Messages}}<span{{if $i}} hidden{{end}}>{{$m}}</span>{{end}}</div>
+<div class="announce" data-rotate{{if .Edit}} data-block="announce" data-label="Franja de anuncios"{{end}}>{{range $i, $m := .Cfg.Announcement.Messages}}<span{{if $i}} hidden{{end}}>{{$m}}</span>{{end}}</div>
 {{end}}{{end}}
 
 {{define "logo"}}<a class="logo" href="/" aria-label="{{.S.Name}} — inicio">{{if .S.LogoURL}}<img src="{{.S.LogoURL}}" alt="{{.S.Name}}">{{if not .S.LogoWide}}<span class="logo__name">{{.S.Name}}</span>{{end}}{{else}}<span class="logo__mark">{{.S.Initials}}</span><span class="logo__name">{{.S.Name}}</span>{{end}}</a>{{end}}
@@ -65,28 +67,37 @@
 
 {{define "cart-link"}}<a class="icon-btn acct-link" href="/cuenta" aria-label="{{if .Customer}}Mi cuenta{{else}}Entrar o crear cuenta{{end}}" title="{{if .Customer}}Mi cuenta{{else}}Entrar{{end}}">{{icon "user"}}</a><a class="icon-btn cart-link" href="/carrito" aria-label="Carrito">{{icon "cart"}}<span class="badge" data-cart-count{{if not .Cart.Count}} hidden{{end}}>{{.Cart.Count}}</span></a>{{end}}
 
-{{define "header"}}{{if eq .Theme.Header "mega"}}{{template "header:mega" .}}{{else if eq .Theme.Header "centered"}}{{template "header:centered" .}}{{else if eq .Theme.Header "compact"}}{{template "header:compact" .}}{{else}}{{template "header:simple" .}}{{end}}{{template "drawer" .}}{{end}}
+{{define "header"}}{{if or .Cfg.Header.Custom (eq .Theme.Header "mega")}}{{template "header:slots" .}}{{else if eq .Theme.Header "centered"}}{{template "header:centered" .}}{{else if eq .Theme.Header "compact"}}{{template "header:compact" .}}{{else}}{{template "header:simple" .}}{{end}}{{template "drawer" .}}{{end}}
 
-{{define "header:mega"}}<header class="hdr hdr--mega">
+{{/* Encabezado por huecos (editor visual). Escritorio: izquierda · centro · derecha
+   en una fila. Celular: acomodo fijo (menú, logo, cuenta, carrito y el buscador
+   abajo); lo demás vive en el menú lateral. En modo edición cada elemento lleva
+   data-block para seleccionarlo y arrastrarlo. */}}
+{{define "header:slots"}}{{$pd := .}}<header class="hdr hdr--mega hdr--slots"{{if .Edit}} data-block="header" data-label="Encabezado"{{end}}>
 <div class="hdr__top"><div class="wrap hdr__row">
-<button class="icon-btn only-mobile" data-drawer-open aria-label="Abrir menú">{{icon "menu"}}</button>
-{{template "logo" .}}
-<button class="dept-btn only-desktop" type="button" data-mega aria-expanded="false" aria-controls="mega">{{icon "grid"}}<span>Departamentos</span></button>
-{{if .Cfg.Nav.ShowOffers}}<a class="offers-link only-desktop" href="/ofertas">{{icon "tag"}}<span>Ofertas</span></a>{{end}}
-{{template "searchbar" .}}
-<nav class="hdr__links only-desktop" aria-label="Accesos">
-{{if .Cfg.Nav.ShowLocations}}<a href="/sucursales" title="Sucursales">{{icon "map-pin"}}<span>Sucursales</span></a>{{end}}
-{{range .Cfg.Nav.Links}}<a class="hdr__link--text" href="{{safeURL .URL}}">{{.Label}}</a>{{end}}
-{{with .S.Contact.WhatsApp}}<a href="{{waLink . ""}}" title="Pedidos por WhatsApp">{{icon "whatsapp"}}<span>Pedidos por WhatsApp</span></a>{{end}}
-{{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener" title="Facturación">{{icon "file-text"}}<span>Facturación</span></a>{{end}}
-</nav>
-<div class="hdr__icons">{{template "cart-link" .}}</div>
+<button class="icon-btn only-mobile hi-menu" data-drawer-open aria-label="Abrir menú">{{icon "menu"}}</button>
+<div class="hdr__slot hdr__slot--l" data-slot="left">{{range .Header.Left}}{{template "hitem" (dict "I" . "PD" $pd)}}{{end}}</div>
+<div class="hdr__slot hdr__slot--c" data-slot="center">{{range .Header.Center}}{{template "hitem" (dict "I" . "PD" $pd)}}{{end}}</div>
+<div class="hdr__slot hdr__slot--r" data-slot="right">{{range .Header.Right}}{{template "hitem" (dict "I" . "PD" $pd)}}{{end}}</div>
 </div>
 <div class="mega" id="mega" hidden><div class="wrap mega__grid">
 {{range .Depts}}<a class="mega__item" href="{{.URL}}"><span class="mega__ic">{{icon .Icon}}</span><span><strong>{{.Name}}</strong><small>{{.Count}} productos</small></span></a>{{end}}
 </div></div>
 </div>
 </header>{{end}}
+
+{{define "hitem"}}{{$i := .I}}{{$pd := .PD}}{{$t := $i.Type}}<div class="hi hi--{{$t}}"{{if $pd.Edit}} data-block="h:{{$i.ID}}" data-label="{{hitemName $t}}"{{end}}>
+{{- if eq $t "logo"}}{{template "logo" $pd}}
+{{- else if eq $t "departments"}}<button class="dept-btn" type="button" data-mega aria-expanded="false" aria-controls="mega">{{icon "grid"}}<span>Departamentos</span></button>
+{{- else if eq $t "offers"}}<a class="offers-link" href="/ofertas">{{icon "tag"}}<span>Ofertas</span></a>
+{{- else if eq $t "search"}}{{template "searchbar" $pd}}
+{{- else if eq $t "locations"}}<a class="hlink" href="/sucursales" title="Sucursales">{{icon "map-pin"}}<span>Sucursales</span></a>
+{{- else if eq $t "invoice"}}<a class="hlink" href="{{$pd.S.InvoiceURL}}" target="_blank" rel="noopener" title="Facturación">{{icon "file-text"}}<span>Facturación</span></a>
+{{- else if eq $t "whatsapp"}}{{with $pd.S.Contact.WhatsApp}}<a class="hlink" href="{{waLink . ""}}" title="Pedidos por WhatsApp">{{icon "whatsapp"}}<span>WhatsApp</span></a>{{end}}
+{{- else if eq $t "link"}}<a class="hlink hlink--text" href="{{safeURL $i.URL}}">{{$i.Label}}</a>
+{{- else if eq $t "account"}}<a class="icon-btn acct-link" href="/cuenta" aria-label="{{if $pd.Customer}}Mi cuenta{{else}}Entrar o crear cuenta{{end}}" title="{{if $pd.Customer}}Mi cuenta{{else}}Entrar{{end}}">{{icon "user"}}</a>
+{{- else if eq $t "cart"}}<a class="icon-btn cart-link" href="/carrito" aria-label="Carrito">{{icon "cart"}}<span class="badge" data-cart-count{{if not $pd.Cart.Count}} hidden{{end}}>{{$pd.Cart.Count}}</span></a>
+{{- end}}</div>{{end}}
 
 {{define "header:centered"}}<header class="hdr hdr--centered">
 <div class="wrap hdr__row">

@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
@@ -17,6 +18,9 @@ func iconFor(name string) string { return catalog.IconFor(name) }
 // sanitize acota y limpia lo que manda el editor. El render ya escapa todo; esto
 // evita basura persistida (colores inválidos, ligas javascript:, listas enormes) y
 // mantiene el JSON de configuración chico.
+// Sanitize: la misma limpieza, para el editor visual del gestor.
+func Sanitize(c *storecfg.Config, themes *theme.Registry) { sanitize(c, themes) }
+
 func sanitize(c *storecfg.Config, themes *theme.Registry) {
 	c.Version = storecfg.CurrentVersion
 	if themes.Get(c.Theme).ID != c.Theme {
@@ -65,23 +69,7 @@ func sanitize(c *storecfg.Config, themes *theme.Registry) {
 	}
 	c.Slogan = clip(c.Slogan, 120)
 
-	home := []storecfg.Section{}
-	for _, s := range c.Home {
-		if theme.SectionTypeByID(s.Type) == nil || len(home) >= 30 {
-			continue
-		}
-		if s.Settings == nil {
-			s.Settings = map[string]any{}
-		}
-		for k, v := range s.Settings {
-			if str, ok := v.(string); ok {
-				s.Settings[k] = clip(str, 4000)
-			}
-		}
-		s.ID = clip(s.ID, 40)
-		home = append(home, s)
-	}
-	c.Home = home
+	sanitizeHome(c)
 
 	c.Contact.WhatsApp = digitsOnly(c.Contact.WhatsApp, 15)
 	c.Contact.Phone = clip(c.Contact.Phone, 30)
@@ -91,6 +79,8 @@ func sanitize(c *storecfg.Config, themes *theme.Registry) {
 	c.Social.Facebook, c.Social.Instagram = linkURL(c.Social.Facebook), linkURL(c.Social.Instagram)
 	c.Social.TikTok, c.Social.YouTube = linkURL(c.Social.TikTok), linkURL(c.Social.YouTube)
 	c.Nav.Links = links(c.Nav.Links, 6)
+	sanitizeHeader(&c.Header)
+	c.SyncNavFromHeader()
 	if len(c.Footer.Columns) > 4 {
 		c.Footer.Columns = c.Footer.Columns[:4]
 	}
@@ -231,4 +221,93 @@ func firstNonEmpty(a, b string) string {
 		return a
 	}
 	return b
+}
+
+// sanitizeHeader: tipos conocidos, sin repetir los que van una sola vez, ligas
+// válidas, colores #RRGGBB y — si está personalizado — los obligatorios presentes
+// (logo, Departamentos, buscador y carrito se mueven, no se quitan).
+func sanitizeHeader(h *storecfg.Header) {
+	for _, p := range []*string{&h.Bg, &h.Fg, &h.BarBg, &h.BarFg} {
+		if !theme.ValidColor(*p) {
+			*p = ""
+		}
+	}
+	if !h.Custom {
+		h.Left, h.Center, h.Right = nil, nil, nil
+		return
+	}
+	seen := map[string]bool{}
+	ids := map[string]bool{}
+	n := 0
+	clean := func(in []storecfg.HeaderItem) []storecfg.HeaderItem {
+		out := []storecfg.HeaderItem{}
+		for _, it := range in {
+			_, _, _, single, ok := storecfg.HeaderItemType(it.Type)
+			if !ok || (single && seen[it.Type]) || n >= 24 {
+				continue
+			}
+			if it.Type == "link" {
+				it.Label, it.URL = clip(strings.TrimSpace(it.Label), 40), linkURL(it.URL)
+				if it.Label == "" || it.URL == "" {
+					continue
+				}
+			} else {
+				it.Label, it.URL = "", ""
+			}
+			it.ID = clip(textutil.Slugify(it.ID, 40), 40)
+			if it.ID == "" || ids[it.ID] {
+				it.ID = fmt.Sprintf("%s-%d", it.Type, n+1)
+			}
+			seen[it.Type], ids[it.ID] = true, true
+			n++
+			out = append(out, it)
+		}
+		return out
+	}
+	h.Left, h.Center, h.Right = clean(h.Left), clean(h.Center), clean(h.Right)
+	for _, t := range storecfg.HeaderItemTypes {
+		if t.Required && !seen[t.Type] {
+			it := storecfg.HeaderItem{ID: t.Type, Type: t.Type}
+			switch t.Type {
+			case "logo":
+				h.Left = append([]storecfg.HeaderItem{it}, h.Left...)
+			case "departments":
+				h.Left = append(h.Left, it)
+			case "search":
+				h.Center = append(h.Center, it)
+			default:
+				h.Right = append(h.Right, it)
+			}
+		}
+	}
+}
+
+// SanitizeLayout: sólo lo que toca el editor visual (portada y encabezado).
+func SanitizeLayout(c *storecfg.Config) {
+	sanitizeHome(c)
+	sanitizeHeader(&c.Header)
+	c.SyncNavFromHeader()
+}
+
+func sanitizeHome(c *storecfg.Config) {
+	home := []storecfg.Section{}
+	for _, s := range c.Home {
+		if theme.SectionTypeByID(s.Type) == nil || len(home) >= 30 {
+			continue
+		}
+		if s.Settings == nil {
+			s.Settings = map[string]any{}
+		}
+		for k, v := range s.Settings {
+			if str, ok := v.(string); ok {
+				s.Settings[k] = clip(str, 4000)
+			}
+		}
+		s.ID = clip(s.ID, 40)
+		if s.Device != "desktop" && s.Device != "mobile" {
+			s.Device = ""
+		}
+		home = append(home, s)
+	}
+	c.Home = home
 }

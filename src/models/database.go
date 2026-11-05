@@ -121,7 +121,7 @@ func autoMigrate(g *gorm.DB) error {
 		&Offer{}, &OfferProductDiscount{},
 		&InboxMessage{},
 		&Order{}, &OrderItem{}, &OrderEvent{},
-		&EditorSession{}, &Asset{},
+		&EditorSession{}, &EditorLock{}, &ConfigVersion{}, &Asset{},
 		&AdminUser{}, &AdminSession{},
 		&Review{}, &SearchUsage{}, &Notification{},
 		&Customer{}, &CustomerAddress{}, &CustomerSession{}, &CustomerCode{},

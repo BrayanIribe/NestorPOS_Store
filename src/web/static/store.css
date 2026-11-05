@@ -148,6 +148,19 @@ p{margin:0}
 .hero__side-item img{width:100%;height:100%;object-fit:cover;aspect-ratio:16/9}
 @media (min-width:1024px){.hero--split .hero__grid{grid-template-columns:1.62fr 1fr}.hero--split .hero__side{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.hero--split .hero__side-item img{aspect-ratio:auto}}
 .hero--full .wrap{max-width:none;padding:0}.hero--full .slider{border-radius:0}.hero--full{padding-top:0}
+/* El carrusel se adapta al ALTO de la pantalla: en laptops (1366×768) un 16:6 a todo
+   lo ancho tapaba los departamentos. Su alto se topa para que asome la sección
+   siguiente; se encoge a lo ancho (centrado) en vez de recortar el banner, que suele
+   llevar texto. En pantallas altas no cambia nada. */
+:root{--hero-max-h:max(220px,calc(100vh - 300px))}
+@supports (height:100svh){:root{--hero-max-h:max(220px,calc(100svh - 300px))}}
+@media (min-width:1024px){
+  .hero--sm:not(.hero--split) .slider{max-width:calc(var(--hero-max-h) * 16 / 5)}
+  .hero--md:not(.hero--split) .slider{max-width:calc(var(--hero-max-h) * 16 / 6)}
+  .hero--lg:not(.hero--split) .slider{max-width:calc(var(--hero-max-h) * 16 / 7)}
+  .hero:not(.hero--split) .slider{width:100%;margin-inline:auto}
+  .hero--split .slide{max-height:var(--hero-max-h)}
+}
 
 /* Departamentos */
 .cats__list{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -586,3 +599,45 @@ body.cart-open{overflow:hidden}
 .acct__addr{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--c-border)}
 .acct__addr-acts{display:flex;gap:10px;align-items:flex-start;font-size:14px}
 .acct details summary{cursor:pointer;font-weight:600;margin-bottom:8px}.acct__danger{color:#b91c1c}
+
+/* Encabezado por huecos (editor visual): escritorio en una fila izquierda · centro ·
+   derecha; celular con acomodo fijo (menú, logo, cuenta, carrito; buscador abajo). */
+.hdr--slots .hdr__top{position:relative;background:var(--c-header-bg);color:var(--c-header-fg)}
+.hdr--slots .hdr__top .hdr__row{min-height:72px;gap:14px}
+.hdr__slot{display:flex;align-items:center;gap:10px;min-width:0}
+.hdr__slot--l,.hdr__slot--r{flex:none}
+.hdr__slot--c{flex:1;justify-content:center}
+.hdr__slot--r{gap:4px}
+.hi{display:flex;align-items:center;min-width:0}
+.hi--search{flex:1;min-width:260px;max-width:720px}
+.hdr__slot--c .hi--search{margin:0 auto}
+.hdr--slots .search{border-color:color-mix(in srgb,var(--c-header-fg) 16%,transparent)}
+.hdr--slots .logo{margin-right:6px}
+.hdr--slots .logo__mark{background:#fff;color:var(--c-primary)}
+.hdr--slots .logo__name{color:var(--c-header-fg)}
+.hdr--slots .logo img{max-height:50px}
+.hdr--slots .dept-btn{color:var(--c-header-fg);white-space:nowrap}
+.hdr--slots .offers-link{white-space:nowrap}
+.hlink{display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border-radius:10px;font-size:14.5px;white-space:nowrap;color:inherit}
+.hlink:hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+.hlink{position:relative}
+.hi:has(>.hlink)+.hi:has(>.hlink) .hlink::before{content:"";position:absolute;left:-2px;top:25%;bottom:25%;width:1px;background:currentColor;opacity:.35}
+.hdr--slots .icon-btn{color:var(--c-header-fg)}
+@media (min-width:1024px) and (max-width:1359px){.hlink:not(.hlink--text) span{display:none}.hlink{padding:8px}}
+@media (max-width:1023px){
+  .hdr--slots .hdr__top .hdr__row{flex-wrap:wrap;min-height:58px;row-gap:0;gap:4px}
+  .hdr__slot{display:contents}
+  .hi{display:none}
+  .hi-menu{order:0}
+  .hi--logo{display:flex;order:1;margin:0 auto}
+  .hi--account{display:flex;order:2}
+  .hi--cart{display:flex;order:3}
+  .hi--search{display:flex;order:10;flex:1 0 100%;max-width:none;margin:2px 0 12px}
+}
+/* Secciones sólo en escritorio o sólo en celular */
+@media (max-width:1023px){.sec-wrap.show-desktop{display:none}}
+@media (min-width:1024px){.sec-wrap.show-mobile{display:none}}
+/* Liga de vista previa del borrador */
+.vista-bar{position:sticky;top:0;z-index:90;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 16px;background:#1f2937;color:#fff;font-size:13.5px}
+.vista-bar .ic{width:16px;height:16px}
+.vista-bar a{color:#fff;font-weight:600;text-decoration:underline;margin-left:8px}

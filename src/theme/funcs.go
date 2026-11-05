@@ -27,8 +27,15 @@ func Funcs() template.FuncMap {
 		"slideIcon":        SlideIcon,
 		"slideFonts":       SlideFontHrefs,
 		"footerExtraPages": FooterExtraPages,
-		"md":               textutil.MiniMarkdown,
-		"excerpt":          textutil.Excerpt,
+		"hitemName":        func(t string) string { n, _, _, _, _ := storecfg.HeaderItemType(t); return n },
+		"sectionName": func(t string) string {
+			if st := SectionTypeByID(t); st != nil {
+				return st.Name
+			}
+			return t
+		},
+		"md":      textutil.MiniMarkdown,
+		"excerpt": textutil.Excerpt,
 		"jsonld": func(v any) template.JS {
 			b, _ := json.Marshal(v) // json.Marshal escapa <, > y & dentro de strings
 			return template.JS(b)   // #nosec

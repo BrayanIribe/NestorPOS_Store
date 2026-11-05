@@ -264,6 +264,22 @@ func Effective(t *Theme, cfg *storecfg.Config, posPrimary, posSecondary string) 
 	case "primary":
 		tk.HeaderBg, tk.HeaderFg, tk.NavBg, tk.NavFg = tk.Primary, "", mix(tk.Primary, "#ffffff", 0.9), tk.Primary
 	}
+	// Colores puestos en el editor visual: ganan sobre el estilo.
+	if h := cfg.Header; ValidColor(h.Bg) {
+		tk.HeaderBg, tk.NavBg = h.Bg, h.Bg
+		tk.HeaderFg, tk.NavFg = "", ""
+		if ValidColor(h.Fg) {
+			tk.HeaderFg, tk.NavFg = h.Fg, h.Fg
+		}
+	} else if ValidColor(h.Fg) {
+		tk.HeaderFg, tk.NavFg = h.Fg, h.Fg
+	}
+	if ValidColor(cfg.Header.BarBg) {
+		tk.BarBg, tk.BarFg = cfg.Header.BarBg, ""
+	}
+	if ValidColor(cfg.Header.BarFg) {
+		tk.BarFg = cfg.Header.BarFg
+	}
 	return tk
 }
 

@@ -1,4 +1,4 @@
-{{define "page:home"}}{{template "head" .}}{{$pd := .}}{{range .Sections}}{{template "section" (dict "S" . "PD" $pd)}}{{end}}{{template "foot" .}}{{end}}
+{{define "page:home"}}{{template "head" .}}{{$pd := .}}<div class="home" data-home>{{range .Sections}}<div class="sec-wrap{{with .S.Device}} show-{{.}}{{end}}"{{if $pd.Edit}} data-block="s:{{.ID}}" data-label="{{sectionName .Type}}"{{end}}>{{template "section" (dict "S" . "PD" $pd)}}</div>{{end}}</div>{{template "foot" .}}{{end}}
 
 {{define "page:listing"}}{{template "head" .}}{{$pd := .}}
 <div class="wrap page">

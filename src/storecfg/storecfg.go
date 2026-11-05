@@ -28,6 +28,7 @@ type Config struct {
 	Contact      Contact       `json:"contact"`
 	Social       Social        `json:"social"`
 	Nav          Nav           `json:"nav"`
+	Header       Header        `json:"header"` // acomodo del encabezado (editor visual)
 	Footer       Footer        `json:"footer"`
 	Catalog      Catalog       `json:"catalog"`
 	Checkout     Checkout      `json:"checkout"`
@@ -153,6 +154,103 @@ type Section struct {
 	Type     string         `json:"type"`
 	Enabled  bool           `json:"enabled"`
 	Settings map[string]any `json:"settings"`
+	Device   string         `json:"device,omitempty"` // "" ambos | desktop | mobile
+}
+
+// Header: el encabezado armado en el editor visual, con tres huecos (izquierda,
+// centro, derecha) para escritorio. En celular el acomodo es fijo (menú, logo,
+// cuenta, carrito y el buscador abajo); lo demás vive en el menú lateral.
+// Custom=false: el de la plantilla (DefaultHeader lo reproduce en huecos).
+type Header struct {
+	Custom bool         `json:"custom,omitempty"`
+	Left   []HeaderItem `json:"left,omitempty"`
+	Center []HeaderItem `json:"center,omitempty"`
+	Right  []HeaderItem `json:"right,omitempty"`
+	Bg     string       `json:"bg,omitempty"` // fondo y texto del encabezado ("" = los del estilo elegido)
+	Fg     string       `json:"fg,omitempty"`
+	BarBg  string       `json:"bar_bg,omitempty"` // franja de anuncios
+	BarFg  string       `json:"bar_fg,omitempty"`
+}
+
+type HeaderItem struct {
+	ID    string `json:"id"`
+	Type  string `json:"type"`            // ver HeaderItemTypes
+	Label string `json:"label,omitempty"` // sólo «link»
+	URL   string `json:"url,omitempty"`   // sólo «link»
+}
+
+// HeaderItemTypes: lo que se puede poner en el encabezado. Required = se mueve,
+// no se quita (decisión 6 del editor visual).
+var HeaderItemTypes = []struct {
+	Type, Name, Icon string
+	Required, Single bool
+}{
+	{"logo", "Logo", "home", true, true},
+	{"departments", "Departamentos", "grid", true, true},
+	{"search", "Buscador", "search", true, true},
+	{"cart", "Carrito", "cart", true, true},
+	{"account", "Mi cuenta", "user", false, true},
+	{"offers", "Ofertas", "tag", false, true},
+	{"locations", "Sucursales", "map-pin", false, true},
+	{"invoice", "Facturación", "file-text", false, true},
+	{"whatsapp", "WhatsApp", "whatsapp", false, true},
+	{"link", "Liga propia", "arrow-right", false, false},
+}
+
+func HeaderItemType(t string) (name, icon string, required, single, ok bool) {
+	for _, h := range HeaderItemTypes {
+		if h.Type == t {
+			return h.Name, h.Icon, h.Required, h.Single, true
+		}
+	}
+	return "", "", false, false, false
+}
+
+// EffectiveHeader: el acomodo con el que se pinta. Sin personalizar, se deriva de
+// los ajustes de siempre (Nav), así la tienda se ve igual hasta que alguien lo mueva.
+func (c *Config) EffectiveHeader() Header {
+	if c.Header.Custom {
+		return c.Header
+	}
+	h := Header{Bg: c.Header.Bg, Fg: c.Header.Fg, BarBg: c.Header.BarBg, BarFg: c.Header.BarFg}
+	h.Left = []HeaderItem{{ID: "logo", Type: "logo"}, {ID: "departments", Type: "departments"}}
+	if c.Nav.ShowOffers {
+		h.Left = append(h.Left, HeaderItem{ID: "offers", Type: "offers"})
+	}
+	h.Center = []HeaderItem{{ID: "search", Type: "search"}}
+	if c.Nav.ShowLocations {
+		h.Right = append(h.Right, HeaderItem{ID: "locations", Type: "locations"})
+	}
+	for i, l := range c.Nav.Links {
+		h.Right = append(h.Right, HeaderItem{ID: fmt.Sprintf("link-%d", i+1), Type: "link", Label: l.Label, URL: l.URL})
+	}
+	if c.Contact.WhatsApp != "" {
+		h.Right = append(h.Right, HeaderItem{ID: "whatsapp", Type: "whatsapp"})
+	}
+	if c.Nav.ShowInvoice {
+		h.Right = append(h.Right, HeaderItem{ID: "invoice", Type: "invoice"})
+	}
+	h.Right = append(h.Right, HeaderItem{ID: "account", Type: "account"}, HeaderItem{ID: "cart", Type: "cart"})
+	return h
+}
+
+// SyncNavFromHeader: con el encabezado personalizado, los ajustes de siempre (que
+// usan el menú lateral y otras plantillas) se derivan de lo que está en él.
+func (c *Config) SyncNavFromHeader() {
+	if !c.Header.Custom {
+		return
+	}
+	has := map[string]bool{}
+	var links []Link
+	for _, slot := range [][]HeaderItem{c.Header.Left, c.Header.Center, c.Header.Right} {
+		for _, it := range slot {
+			has[it.Type] = true
+			if it.Type == "link" {
+				links = append(links, Link{Label: it.Label, URL: it.URL})
+			}
+		}
+	}
+	c.Nav.ShowOffers, c.Nav.ShowLocations, c.Nav.ShowInvoice, c.Nav.Links = has["offers"], has["locations"], has["invoice"], links
 }
 
 type Contact struct {

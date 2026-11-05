@@ -1,0 +1,17 @@
+/* Marcas del editor visual dentro de la vista previa (sólo en modo edición). */
+.is-editing [data-block]{cursor:pointer}
+.is-editing .sec-wrap{position:relative}
+.is-editing .hdr{position:relative;top:auto}
+.edb-hover,.edb-sel{position:absolute;z-index:2147483000;pointer-events:none;border-radius:6px}
+.edb-hover{outline:2px dashed #6366f1;outline-offset:-2px}
+.edb-hover::after{content:attr(data-label);position:absolute;left:0;top:0;transform:translateY(-100%);background:#6366f1;color:#fff;font:600 11px/1 system-ui,sans-serif;padding:4px 6px;border-radius:4px 4px 0 0;white-space:nowrap}
+.edb-sel{outline:2.5px solid #4f46e5;outline-offset:-2px;box-shadow:0 0 0 4px rgba(79,70,229,.15)}
+.edb-bar{position:absolute;z-index:2147483001;display:flex;align-items:center;gap:2px;background:#111827;color:#fff;border-radius:10px;padding:4px;box-shadow:0 10px 30px -10px rgba(0,0,0,.5);font:500 12.5px/1 system-ui,sans-serif}
+.edb-bar strong{padding:0 8px;font-weight:600;white-space:nowrap}
+.edb-bar button{border:0;background:transparent;color:#e5e7eb;font:inherit;padding:7px 9px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.edb-bar button:hover{background:#374151;color:#fff}
+.edb-ghost{opacity:.35}
+.edb-chosen{outline:2.5px solid #4f46e5;outline-offset:-2px}
+.is-editing .hi{min-height:36px}
+.is-editing .hdr__slot{min-width:40px;min-height:44px;border-radius:8px}
+.is-editing .hdr__slot:empty{outline:1.5px dashed rgba(99,102,241,.5);outline-offset:-2px}

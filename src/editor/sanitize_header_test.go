@@ -1,0 +1,59 @@
+package editor
+
+import (
+	"testing"
+
+	"nestorpos_store/src/storecfg"
+)
+
+func types(items []storecfg.HeaderItem) []string {
+	out := []string{}
+	for _, it := range items {
+		out = append(out, it.Type)
+	}
+	return out
+}
+
+// El encabezado personalizado nunca pierde los obligatorios, no repite los únicos,
+// descarta ligas peligrosas y colores inválidos.
+func TestSanitizeHeader(t *testing.T) {
+	h := storecfg.Header{Custom: true, Bg: "#ffeeaa", Fg: "red;}", Left: []storecfg.HeaderItem{
+		{ID: "a", Type: "offers"}, {ID: "b", Type: "link", Label: "Malo", URL: "javascript:alert(1)"},
+		{ID: "c", Type: "link", Label: "Mayoreo", URL: "/catalogo"}, {ID: "c", Type: "link", Label: "Otra", URL: "https://x.mx"},
+	}, Center: []storecfg.HeaderItem{{ID: "s", Type: "search"}, {ID: "s2", Type: "search"}, {ID: "z", Type: "nope"}}}
+	sanitizeHeader(&h)
+	if h.Bg != "#ffeeaa" || h.Fg != "" {
+		t.Fatalf("colores: %q %q", h.Bg, h.Fg)
+	}
+	all := append(append(types(h.Left), types(h.Center)...), types(h.Right)...)
+	count := map[string]int{}
+	for _, x := range all {
+		count[x]++
+	}
+	for _, req := range []string{"logo", "departments", "search", "cart"} {
+		if count[req] != 1 {
+			t.Fatalf("obligatorio %s aparece %d veces: %v", req, count[req], all)
+		}
+	}
+	if count["link"] != 2 || count["nope"] != 0 {
+		t.Fatalf("ligas/tipos: %v", all)
+	}
+	if h.Left[0].Type != "logo" {
+		t.Fatalf("el logo repuesto va primero: %v", types(h.Left))
+	}
+	ids := map[string]bool{}
+	for _, l := range [][]storecfg.HeaderItem{h.Left, h.Center, h.Right} {
+		for _, it := range l {
+			if ids[it.ID] {
+				t.Fatalf("id repetido %q", it.ID)
+			}
+			ids[it.ID] = true
+		}
+	}
+	// Sin personalizar no se guardan huecos (se derivan de Nav).
+	h2 := storecfg.Header{Left: []storecfg.HeaderItem{{ID: "x", Type: "logo"}}}
+	sanitizeHeader(&h2)
+	if h2.Left != nil {
+		t.Fatal("sin Custom los huecos se descartan")
+	}
+}

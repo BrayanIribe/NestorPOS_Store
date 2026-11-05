@@ -51,10 +51,9 @@ func NewRouter(d Deps) http.Handler {
 		httpx.WriteJSON(w, http.StatusOK, out)
 	}).Methods("GET")
 
-	// El editor visual de la instancia queda DESMONTADO: la apariencia se edita en
-	// nfact (ncfdi › Tienda › Apariencia) y llega por la réplica; un cambio hecho
-	// aquí se perdería en la siguiente sincronización. Su código se conserva para
-	// la decisión pendiente sobre el editor (duda 4 del plan).
+	// El editor visual vive en el gestor (/admin/editor, admin/editor.go). La
+	// instancia es dueña de su configuración: nfact sólo la siembra al crear la
+	// tienda. El /_editor viejo (liga desde Nestor POS) sigue desmontado.
 
 	// Canal de sucursal: el conector de Nestor POS (sistema conectado) empuja el
 	// catálogo y jala los pedidos con su X-Branch-Key (se genera en el gestor,
@@ -87,6 +86,7 @@ func NewRouter(d Deps) http.Handler {
 	r.PathPrefix("/media/").Handler(mediaHandler(d.Media.Dir))
 
 	sf := storefront.NewServer(d.Cfg, d.Themes, d.Resolver, d.Media, editor.Check)
+	sf.Vista = editor.ValidVista
 	sf.Routes(r)
 	r.NotFoundHandler = http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if t := d.Resolver.ForRequest(req); t != nil {

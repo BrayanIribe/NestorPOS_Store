@@ -217,6 +217,7 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/apariencia/carrusel/ajustes", h.need(SecApariencia, h.carruselPost)).Methods("POST")
 
 	h.routesTienda(a)
+	h.routesEditor(a)
 }
 
 // need — exige sesión (y la sección, si se indica). Los POST además exigen CSRF.

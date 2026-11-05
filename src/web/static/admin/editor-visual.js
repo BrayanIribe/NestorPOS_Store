@@ -1,0 +1,548 @@
+/* Editor visual de la tienda (gestor › /admin/editor). Ver docs/EDITOR_VISUAL.md.
+   - A la derecha la tienda real (iframe, mismo origen, ?_preview=1&_edit=1). El
+     puente (static/editor/bridge.js) avisa qué se pulsó o arrastró.
+   - A la izquierda el árbol (encabezado y portada, arrastrable también con el dedo)
+     y los ajustes de lo elegido.
+   - Cada cambio va al BORRADOR (POST /admin/editor/api/draft); «Publicar» lo copia
+     a lo que ve el público. Sin diálogos nativos del navegador. */
+(function () {
+  'use strict';
+  var API = '/admin/editor/api/';
+  var CSRF = (document.querySelector('meta[name="csrf"]') || {}).content || '';
+  var TAB = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+  var S = { st: null, home: [], header: null, slots: false, sel: null, dev: 'desktop', mine: false,
+    saveTimer: 0, saving: false, again: false, scrollY: 0, unpublished: false };
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var tree = $('#ev-tree'), props = $('#ev-props'), frame = $('#ev-frame'), wrap = $('#ev-frame-wrap');
+
+  // ---------- utilidades ----------
+  function api(path, body) {
+    var opt = { method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin',
+      headers: { 'X-CSRF': CSRF, Accept: 'application/json' } };
+    if (body !== undefined) { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body); }
+    return fetch(API + path, opt).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (r.status === 409 && j.lock) { lostLock(j.lock); }
+        if (!r.ok || j.ok === false) { var e = new Error(j.error || ('Error ' + r.status)); e.status = r.status; throw e; }
+        return j;
+      });
+    });
+  }
+  function el(tag, a, kids) {
+    var n = document.createElement(tag);
+    Object.keys(a || {}).forEach(function (k) {
+      var v = a[k];
+      if (v == null || v === false) return;
+      if (k === 'class') n.className = v;
+      else if (k === 'text') n.textContent = v;
+      else if (k === 'html') n.innerHTML = v;
+      else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), v);
+      else if (v === true) n.setAttribute(k, '');
+      else n.setAttribute(k, v);
+    });
+    [].concat(kids || []).forEach(function (c) {
+      if (c == null || c === false) return;
+      n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+  function icon(name) { return el('span', { class: 'ev-ic', html: (S.st && S.st.icons && S.st.icons[name]) || '' }); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function uid(p) { return p + '-' + Math.random().toString(36).slice(2, 6); }
+  var toastT = 0;
+  function toast(msg, bad) {
+    var t = $('#ev-toast');
+    t.textContent = msg;
+    t.className = 'ev-toast' + (bad ? ' is-bad' : '');
+    t.hidden = false;
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { t.hidden = true; }, 3200);
+  }
+  function status(msg) { $('#ev-status').textContent = msg; }
+  function refreshStatus() {
+    if (S.saving) return status('Guardando…');
+    status(S.unpublished ? 'Hay cambios sin publicar' : 'Todo publicado');
+    $('#ev-publish').disabled = !S.unpublished;
+    $('#ev-discard').disabled = !S.unpublished;
+  }
+
+  // ---------- modal propio ----------
+  function modal(title, body, actions) {
+    var box = $('#ev-modal-body');
+    box.innerHTML = '';
+    box.appendChild(el('h2', { text: title }));
+    [].concat(body || []).forEach(function (b) { box.appendChild(typeof b === 'string' ? el('p', { class: 'muted', text: b }) : b); });
+    var row = el('div', { class: 'ev-modal__acts' });
+    (actions || [{ label: 'Cerrar' }]).forEach(function (a) {
+      row.appendChild(el('button', { type: 'button', class: 'btn small' + (a.primary ? ' primary' : '') + (a.danger ? ' danger' : ''), text: a.label,
+        onclick: function () { if (!a.keep) closeModal(); if (a.run) a.run(); } }));
+    });
+    box.appendChild(row);
+    $('#ev-modal').hidden = false;
+  }
+  function closeModal() { $('#ev-modal').hidden = true; }
+  $('#ev-modal').addEventListener('click', function (e) { if (e.target.hasAttribute('data-close')) closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+
+  // ---------- candado ----------
+  function lostLock(l) {
+    S.mine = false;
+    if (l && l.self) {
+      $('#ev-wall-title').textContent = 'Tienes el editor abierto en otro lado';
+      $('#ev-wall-text').textContent = 'Lo abriste en otra pestaña o en otro equipo. Para no pisar los cambios sólo uno guarda a la vez. Si tomas el control aquí, el otro deja de guardar.';
+    } else {
+      $('#ev-wall-title').textContent = 'Otra persona está editando';
+      $('#ev-wall-text').textContent = (l && l.holder ? l.holder : 'Alguien') + ' tiene abierto el editor. Para no pisarse los cambios, sólo una persona edita a la vez. Puedes tomar el control: su editor dejará de guardar.';
+    }
+    $('#ev-wall').hidden = false;
+  }
+  function lock(take) {
+    return api('lock', { tab: TAB, take: !!take }).then(function (j) {
+      if (j.lock.mine) { S.mine = true; $('#ev-wall').hidden = true; } else lostLock(j.lock);
+      return j.lock.mine;
+    });
+  }
+  $('#ev-take').addEventListener('click', function () { lock(true).then(function (ok) { if (ok) { toast('Ahora tú tienes el editor.'); load(); } }); });
+  setInterval(function () { if (S.mine && !document.hidden) lock(false).catch(function () {}); }, 20000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && S.mine) lock(false).catch(function () {}); });
+  window.addEventListener('pagehide', function () {
+    try {
+      fetch(API + 'unlock', { method: 'POST', keepalive: true, credentials: 'same-origin',
+        headers: { 'X-CSRF': CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify({ tab: TAB }) });
+    } catch (e) { /* sin red: el candado vence solo en 60 s */ }
+  });
+
+  // ---------- guardar el borrador ----------
+  function save(now) {
+    clearTimeout(S.saveTimer);
+    S.saveTimer = setTimeout(doSave, now ? 0 : 450);
+  }
+  function doSave() {
+    if (!S.mine) return;
+    if (S.saving) { S.again = true; return; }
+    S.saving = true;
+    refreshStatus();
+    api('draft', { tab: TAB, home: S.home, header: S.header }).then(function (j) {
+      S.home = j.home; S.header = j.header; S.slots = j.slots; S.unpublished = true;
+      renderTree();
+      reloadFrame();
+    }).catch(function (e) { toast(e.message, true); }).then(function () {
+      S.saving = false;
+      if (S.again) { S.again = false; doSave(); }
+      refreshStatus();
+    });
+  }
+
+  // ---------- vista previa ----------
+  function reloadFrame() { frame.src = '/?_preview=1&_edit=1&_t=' + Date.now(); }
+  function toFrame(msg) { if (frame.contentWindow) frame.contentWindow.postMessage(msg, location.origin); }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+    var m = e.data || {};
+    if (m.type === 'ready') {
+      if (S.scrollY) toFrame({ type: 'scroll', y: S.scrollY });
+      if (S.sel) toFrame({ type: 'select', id: blockId(S.sel) });
+    } else if (m.type === 'scroll') {
+      S.scrollY = m.y || 0;
+    } else if (m.type === 'select') {
+      selectBlock(m.id);
+    } else if (m.type === 'action') {
+      selectBlock(m.id);
+      blockAction(m.act, m.id);
+    } else if (m.type === 'order-home') {
+      reorderHome(m.ids.map(function (x) { return x.slice(2); }));
+    } else if (m.type === 'order-header') {
+      reorderHeader({ left: strip(m.left), center: strip(m.center), right: strip(m.right) });
+    }
+  });
+  function strip(a) { return (a || []).map(function (x) { return x.slice(2); }); }
+  document.querySelectorAll('[data-dev]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      S.dev = b.getAttribute('data-dev');
+      document.querySelectorAll('[data-dev]').forEach(function (x) { x.classList.toggle('on', x === b); });
+      wrap.classList.toggle('is-mobile', S.dev === 'mobile');
+    });
+  });
+
+  // ---------- selección ----------
+  function blockId(sel) {
+    if (!sel) return '';
+    if (sel.kind === 'section') return 's:' + sel.id;
+    if (sel.kind === 'hitem') return 'h:' + sel.id;
+    return sel.kind;
+  }
+  function selectBlock(bid) {
+    if (!bid) return;
+    if (bid.indexOf('s:') === 0) S.sel = { kind: 'section', id: bid.slice(2) };
+    else if (bid.indexOf('h:') === 0) S.sel = { kind: 'hitem', id: bid.slice(2) };
+    else S.sel = { kind: bid };
+    renderTree();
+    renderProps();
+  }
+  function pick(sel, reveal) {
+    S.sel = sel;
+    renderTree();
+    renderProps();
+    toFrame({ type: 'select', id: blockId(sel), reveal: reveal !== false });
+  }
+  function findSection(id) { for (var i = 0; i < S.home.length; i++) if (S.home[i].id === id) return i; return -1; }
+  function findHItem(id) {
+    var slots = ['left', 'center', 'right'];
+    for (var s = 0; s < 3; s++) {
+      var list = S.header[slots[s]] || [];
+      for (var i = 0; i < list.length; i++) if (list[i].id === id) return { slot: slots[s], i: i, item: list[i] };
+    }
+    return null;
+  }
+  function htype(t) { return (S.st.header_types || []).filter(function (x) { return x.type === t; })[0] || { name: t, icon: 'info' }; }
+  function stype(t) { return (S.st.section_types || []).filter(function (x) { return x.type === t; })[0] || { name: t, icon: 'info', fields: [] }; }
+
+  // ---------- acciones sobre bloques ----------
+  function blockAction(act, bid) {
+    if (bid.indexOf('s:') === 0) {
+      var i = findSection(bid.slice(2));
+      if (i < 0) return;
+      if (act === 'up' && i > 0) { var a = S.home.splice(i, 1)[0]; S.home.splice(i - 1, 0, a); save(true); }
+      else if (act === 'down' && i < S.home.length - 1) { var b = S.home.splice(i, 1)[0]; S.home.splice(i + 1, 0, b); save(true); }
+      else if (act === 'hide') { S.home[i].enabled = false; save(true); toast('Sección oculta. La puedes volver a mostrar desde la lista.'); }
+    }
+    renderProps();
+    var p = $('#ev-props');
+    if (act === 'settings' && p) p.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  // Reordenar desde la vista previa: las secciones ocultas no están en la página;
+  // conservan su lugar y las visibles se acomodan en los huecos restantes.
+  function reorderHome(ids) {
+    var visible = {};
+    ids.forEach(function (id) { visible[id] = true; });
+    var byId = {};
+    S.home.forEach(function (s) { byId[s.id] = s; });
+    var q = ids.slice();
+    S.home = S.home.map(function (s) { return visible[s.id] ? byId[q.shift()] : s; });
+    save(true);
+  }
+  function reorderHeader(o) {
+    var all = {};
+    ['left', 'center', 'right'].forEach(function (k) { (S.header[k] || []).forEach(function (it) { all[it.id] = it; }); });
+    var h = clone(S.header);
+    h.custom = true;
+    ['left', 'center', 'right'].forEach(function (k) { h[k] = (o[k] || []).map(function (id) { return all[id]; }).filter(Boolean); });
+    S.header = h;
+    save(true);
+  }
+
+  // ---------- árbol ----------
+  function row(opts) {
+    var r = el('div', { class: 'ev-row' + (opts.on ? ' is-on' : '') + (opts.off ? ' is-off' : ''), 'data-id': opts.id,
+      tabindex: '0', role: 'button', onclick: opts.click,
+      onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); opts.click(); } } }, [
+      el('span', { class: 'ev-handle', title: 'Arrastrar', 'aria-hidden': 'true' }),
+      icon(opts.icon),
+      el('span', { class: 'ev-row__txt' }, [el('b', { text: opts.name }), opts.sub ? el('small', { text: opts.sub }) : null]),
+      opts.extra || null
+    ]);
+    return r;
+  }
+  function renderTree() {
+    tree.innerHTML = '';
+    // Encabezado
+    var hg = el('section', { class: 'ev-group' }, [el('div', { class: 'ev-group__head' }, [el('h3', { text: 'Encabezado' }),
+      el('button', { type: 'button', class: 'linkbtn', text: 'Colores', onclick: function () { pick({ kind: 'header' }); } })])]);
+    if (!S.slots) {
+      hg.appendChild(el('div', { class: 'ev-note' }, [
+        el('p', { text: 'Tu plantilla «' + S.st.theme.name + '» trae su propio encabezado. Para acomodarlo arrastrando (izquierda, centro y derecha), personalízalo.' }),
+        el('button', { type: 'button', class: 'btn small primary', text: 'Personalizar encabezado', onclick: function () { S.header.custom = true; save(true); } })
+      ]));
+    } else {
+      [['left', 'Izquierda'], ['center', 'Centro'], ['right', 'Derecha']].forEach(function (sl) {
+        var list = el('div', { class: 'ev-list ev-list--hdr', 'data-slot': sl[0] });
+        (S.header[sl[0]] || []).forEach(function (it) {
+          var ty = htype(it.type);
+          list.appendChild(row({ id: it.id, icon: ty.icon, name: it.type === 'link' ? (it.label || 'Liga propia') : ty.name,
+            sub: ty.required ? 'Obligatorio: se mueve, no se quita' : '', on: S.sel && S.sel.kind === 'hitem' && S.sel.id === it.id,
+            click: function () { pick({ kind: 'hitem', id: it.id }); } }));
+        });
+        hg.appendChild(el('div', { class: 'ev-slot' }, [el('span', { class: 'ev-slot__name', text: sl[1] }), list]));
+      });
+      hg.appendChild(el('button', { type: 'button', class: 'ev-add', onclick: addHeaderItem }, [icon('plus'), 'Agregar al encabezado']));
+    }
+    tree.appendChild(hg);
+    // Portada
+    var pg = el('section', { class: 'ev-group' }, [el('div', { class: 'ev-group__head' }, [el('h3', { text: 'Portada' })])]);
+    var list = el('div', { class: 'ev-list', 'data-home': '1' });
+    S.home.forEach(function (s) {
+      var ty = stype(s.type);
+      var title = s.settings && typeof s.settings.title === 'string' && s.settings.title ? s.settings.title : '';
+      var dev = s.device === 'desktop' ? 'Sólo escritorio' : s.device === 'mobile' ? 'Sólo celular' : '';
+      var eye = el('button', { type: 'button', class: 'ev-eye', title: s.enabled ? 'Ocultar' : 'Mostrar',
+        onclick: function (e) { e.stopPropagation(); s.enabled = !s.enabled; save(true); } }, s.enabled ? 'Ocultar' : 'Mostrar');
+      list.appendChild(row({ id: s.id, icon: ty.icon, name: ty.name, sub: [title, dev, s.enabled ? '' : 'Oculta'].filter(Boolean).join(' · '),
+        on: S.sel && S.sel.kind === 'section' && S.sel.id === s.id, off: !s.enabled, extra: eye,
+        click: function () { pick({ kind: 'section', id: s.id }); } }));
+    });
+    pg.appendChild(list);
+    pg.appendChild(el('button', { type: 'button', class: 'ev-add', onclick: addSection }, [icon('plus'), 'Agregar sección']));
+    tree.appendChild(pg);
+    sortableTree();
+  }
+  function sortableTree() {
+    if (!window.Sortable) return;
+    var common = { animation: 150, handle: '.ev-row', delay: 160, delayOnTouchOnly: true, ghostClass: 'ev-ghost' };
+    var home = tree.querySelector('[data-home]');
+    if (home) window.Sortable.create(home, Object.assign({}, common, { onEnd: function () {
+      var ids = Array.prototype.map.call(home.children, function (n) { return n.getAttribute('data-id'); });
+      var byId = {};
+      S.home.forEach(function (s) { byId[s.id] = s; });
+      S.home = ids.map(function (id) { return byId[id]; }).filter(Boolean);
+      save(true);
+    } }));
+    var slots = tree.querySelectorAll('[data-slot]');
+    Array.prototype.forEach.call(slots, function (s) {
+      window.Sortable.create(s, Object.assign({}, common, { group: 'hdr', onEnd: function () {
+        var o = {};
+        Array.prototype.forEach.call(slots, function (x) {
+          o[x.getAttribute('data-slot')] = Array.prototype.map.call(x.children, function (n) { return n.getAttribute('data-id'); });
+        });
+        reorderHeader(o);
+      } }));
+    });
+  }
+
+  // ---------- agregar ----------
+  function addSection() {
+    var grid = el('div', { class: 'ev-cards' });
+    (S.st.section_types || []).forEach(function (t) {
+      grid.appendChild(el('button', { type: 'button', class: 'ev-card', onclick: function () {
+        closeModal();
+        var s = { id: uid(t.type), type: t.type, enabled: true, settings: {} };
+        (t.fields || []).forEach(function (f) { if (f.default !== undefined) s.settings[f.key] = f.default; });
+        var at = S.sel && S.sel.kind === 'section' ? findSection(S.sel.id) + 1 : S.home.length;
+        S.home.splice(at, 0, s);
+        S.sel = { kind: 'section', id: s.id };
+        save(true);
+        renderTree(); renderProps();
+      } }, [icon(t.icon), el('b', { text: t.name }), el('small', { text: t.description || '' })]));
+    });
+    modal('Agregar sección', [el('p', { class: 'muted', text: 'Se agrega debajo de la sección elegida (o al final).' }), grid], [{ label: 'Cancelar' }]);
+  }
+  function addHeaderItem() {
+    var used = {};
+    ['left', 'center', 'right'].forEach(function (k) { (S.header[k] || []).forEach(function (it) { used[it.type] = true; }); });
+    var grid = el('div', { class: 'ev-cards' });
+    (S.st.header_types || []).forEach(function (t) {
+      if (t.single && used[t.type]) return;
+      grid.appendChild(el('button', { type: 'button', class: 'ev-card', onclick: function () {
+        closeModal();
+        var it = { id: uid(t.type), type: t.type };
+        if (t.type === 'link') { it.label = 'Nueva liga'; it.url = '/catalogo'; }
+        var h = clone(S.header);
+        h.custom = true;
+        h.right = (h.right || []).slice();
+        var cartAt = h.right.map(function (x) { return x.type; }).indexOf('account');
+        if (cartAt < 0) cartAt = h.right.map(function (x) { return x.type; }).indexOf('cart');
+        h.right.splice(cartAt < 0 ? h.right.length : cartAt, 0, it);
+        S.header = h;
+        S.sel = { kind: 'hitem', id: it.id };
+        save(true);
+        renderTree(); renderProps();
+      } }, [icon(t.icon), el('b', { text: t.name })]));
+    });
+    if (!grid.children.length) grid.appendChild(el('p', { class: 'muted', text: 'Ya está todo en el encabezado.' }));
+    modal('Agregar al encabezado', [el('p', { class: 'muted', text: 'Se agrega a la derecha; luego lo arrastras a donde quieras.' }), grid], [{ label: 'Cancelar' }]);
+  }
+
+  // ---------- ajustes de lo elegido ----------
+  function field(label, input, help) {
+    return el('label', { class: 'ev-field' }, [el('span', { text: label }), input, help ? el('small', { text: help }) : null]);
+  }
+  function choiceCards(name, value, opts, onchange) {
+    var box = el('div', { class: 'ev-choices', role: 'radiogroup', 'aria-label': name });
+    opts.forEach(function (o) {
+      box.appendChild(el('button', { type: 'button', role: 'radio', 'aria-checked': String(o.value === value), class: 'ev-choice' + (o.value === value ? ' is-on' : ''),
+        onclick: function () { onchange(o.value); } }, [el('b', { text: o.label }), o.help ? el('small', { text: o.help }) : null]));
+    });
+    return box;
+  }
+  function textInput(val, oninput, attrs) {
+    var i = el('input', Object.assign({ value: val == null ? '' : String(val) }, attrs || {}));
+    i.addEventListener('input', function () { oninput(i.value); save(); });
+    return i;
+  }
+  function renderProps() {
+    props.innerHTML = '';
+    var sel = S.sel;
+    if (!sel) {
+      props.appendChild(el('div', { class: 'ev-empty' }, [el('p', { text: 'Pulsa cualquier parte de la tienda (o de la lista) para editarla. Arrastra para reacomodar.' })]));
+      return;
+    }
+    if (sel.kind === 'section') return propsSection(sel.id);
+    if (sel.kind === 'hitem') return propsHItem(sel.id);
+    if (sel.kind === 'header' || sel.kind === 'announce') return propsHeaderColors(sel.kind);
+  }
+  function propsSection(id) {
+    var i = findSection(id);
+    if (i < 0) { S.sel = null; return renderProps(); }
+    var s = S.home[i], ty = stype(s.type);
+    s.settings = s.settings || {};
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', {}, [icon(ty.icon), ty.name]), ty.description ? el('p', { class: 'muted small', text: ty.description }) : null]);
+    if (ty.content) box.appendChild(el('p', { class: 'small ev-hint', text: 'El contenido sale de: ' + ty.content }));
+    (ty.fields || []).forEach(function (f) {
+      var cur = s.settings[f.key] !== undefined ? s.settings[f.key] : f.default;
+      var input;
+      if (f.type === 'textarea') {
+        input = el('textarea', { rows: '5' });
+        input.value = cur == null ? '' : String(cur);
+        input.addEventListener('input', function () { s.settings[f.key] = input.value; save(); });
+      } else if (f.type === 'number') {
+        input = textInput(cur, function (v) { var n = parseInt(v, 10); s.settings[f.key] = isNaN(n) ? 0 : n; }, { inputmode: 'numeric' });
+      } else if (f.type === 'select') {
+        input = choiceCards(f.label, String(cur), f.options.map(function (o) { return { value: o.value, label: o.label }; }), function (v) { s.settings[f.key] = v; save(true); renderProps(); });
+      } else if (f.type === 'toggle') {
+        input = choiceCards(f.label, cur ? 'si' : 'no', [{ value: 'si', label: 'Sí' }, { value: 'no', label: 'No' }], function (v) { s.settings[f.key] = v === 'si'; save(true); renderProps(); });
+      } else if (f.type === 'department' || f.type === 'departments') {
+        var multi = f.type === 'departments';
+        var sel = el('select', multi ? { multiple: true, size: '6' } : {});
+        if (!multi) sel.appendChild(el('option', { value: '', text: 'Elige un departamento' }));
+        var chosen = multi ? (Array.isArray(cur) ? cur : []) : [cur];
+        (S.st.departments || []).forEach(function (d) {
+          var o = el('option', { value: d.uuid, text: d.name });
+          if (chosen.indexOf(d.uuid) >= 0) o.selected = true;
+          sel.appendChild(o);
+        });
+        sel.addEventListener('change', function () {
+          s.settings[f.key] = multi ? Array.prototype.filter.call(sel.options, function (o) { return o.selected; }).map(function (o) { return o.value; }) : sel.value;
+          save(true);
+        });
+        input = sel;
+      } else {
+        input = textInput(cur, function (v) { s.settings[f.key] = v; });
+      }
+      box.appendChild(field(f.label, input, f.help));
+    });
+    box.appendChild(field('Mostrar en', choiceCards('Mostrar en', s.device || '', [
+      { value: '', label: 'Ambos' }, { value: 'desktop', label: 'Sólo escritorio' }, { value: 'mobile', label: 'Sólo celular' }],
+    function (v) { s.device = v; save(true); renderProps(); renderTree(); })));
+    box.appendChild(el('div', { class: 'ev-pacts' }, [
+      el('button', { type: 'button', class: 'btn small', text: s.enabled ? 'Ocultar' : 'Mostrar', onclick: function () { s.enabled = !s.enabled; save(true); renderProps(); } }),
+      el('button', { type: 'button', class: 'btn small', text: 'Duplicar', onclick: function () {
+        var c = clone(s); c.id = uid(s.type); S.home.splice(i + 1, 0, c); S.sel = { kind: 'section', id: c.id }; save(true); renderTree(); renderProps();
+      } }),
+      el('button', { type: 'button', class: 'btn small danger', text: 'Quitar', onclick: function () {
+        modal('¿Quitar «' + stype(s.type).name + '»?', ['La sección sale de la portada. Si sólo quieres esconderla un tiempo, usa «Ocultar».'],
+          [{ label: 'Cancelar' }, { label: 'Quitar', danger: true, run: function () { S.home.splice(findSection(id), 1); S.sel = null; save(true); renderTree(); renderProps(); } }]);
+      } })
+    ]));
+    props.appendChild(box);
+  }
+  function propsHItem(id) {
+    var f = findHItem(id);
+    if (!f) { S.sel = null; return renderProps(); }
+    var it = f.item, ty = htype(it.type);
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', {}, [icon(ty.icon), it.type === 'link' ? (it.label || ty.name) : ty.name])]);
+    box.appendChild(el('p', { class: 'muted small', text: 'Arrástralo en la tienda o en la lista para cambiarlo de lugar (izquierda, centro o derecha). En celular el encabezado tiene un acomodo fijo; esto vive en el menú.' }));
+    if (it.type === 'link') {
+      var mut = function () { var h = clone(S.header); h.custom = true; var x = findIn(h, id); return x; };
+      box.appendChild(field('Texto', textInput(it.label, function (v) { var x = mut(); x.it.label = v; S.header = x.h; }, { maxlength: '40' })));
+      box.appendChild(field('Liga', textInput(it.url, function (v) { var x = mut(); x.it.url = v; S.header = x.h; }, { placeholder: '/catalogo o https://…' }), 'Una página de tu tienda (/ofertas) o una dirección completa.'));
+    }
+    if (it.type === 'whatsapp') box.appendChild(el('p', { class: 'small ev-hint', text: 'Usa el número de Tienda › General › Contacto.' }));
+    if (!ty.required) {
+      box.appendChild(el('div', { class: 'ev-pacts' }, [el('button', { type: 'button', class: 'btn small danger', text: 'Quitar del encabezado', onclick: function () {
+        var h = clone(S.header); h.custom = true; h[f.slot] = h[f.slot].filter(function (x) { return x.id !== id; }); S.header = h; S.sel = null; save(true); renderTree(); renderProps();
+      } })]));
+    } else {
+      box.appendChild(el('p', { class: 'small ev-hint', text: 'Es obligatorio: se puede mover, no quitar.' }));
+    }
+    props.appendChild(box);
+  }
+  function findIn(h, id) {
+    var out = null;
+    ['left', 'center', 'right'].forEach(function (k) { (h[k] || []).forEach(function (x) { if (x.id === id) out = { h: h, it: x }; }); });
+    return out;
+  }
+
+  // ---------- colores (con aviso de contraste WCAG AA) ----------
+  function lum(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(hex || '');
+    if (!m) return null;
+    var n = parseInt(m[1], 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) {
+      v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function contrast(a, b) {
+    var x = lum(a), y = lum(b);
+    if (x == null || y == null) return null;
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
+  function colorRow(label, value, fallback, onset) {
+    var inp = el('input', { type: 'color', value: value || fallback });
+    var reset = el('button', { type: 'button', class: 'linkbtn', text: value ? 'Usar el del estilo' : 'Del estilo', disabled: !value,
+      onclick: function () { onset(''); } });
+    inp.addEventListener('change', function () { onset(inp.value.toLowerCase()); });
+    return el('div', { class: 'ev-color' }, [el('span', { text: label }), inp, reset]);
+  }
+  function propsHeaderColors(kind) {
+    var h = S.header, bar = kind === 'announce';
+    var bg = bar ? h.bar_bg : h.bg, fg = bar ? h.bar_fg : h.fg;
+    var box = el('div', { class: 'ev-pbox' }, [el('h3', { text: bar ? 'Franja de anuncios' : 'Encabezado' }),
+      el('p', { class: 'muted small', text: bar ? 'Los mensajes se editan en Tienda › General. Aquí, sus colores.' : 'Colores del encabezado. Vacío = los del estilo elegido en Apariencia.' })]);
+    function set(k, v) { var x = clone(S.header); x[k] = v; S.header = x; save(true); renderProps(); }
+    box.appendChild(colorRow('Fondo', bg, bar ? '#1f2937' : '#ffffff', function (v) { set(bar ? 'bar_bg' : 'bg', v); }));
+    box.appendChild(colorRow('Texto', fg, bar ? '#ffffff' : '#1f2937', function (v) { set(bar ? 'bar_fg' : 'fg', v); }));
+    if (bg && fg) {
+      var c = contrast(bg, fg);
+      if (c !== null && c < 4.5) {
+        var better = contrast(bg, '#ffffff') >= contrast(bg, '#111827') ? '#ffffff' : '#111827';
+        box.appendChild(el('div', { class: 'ev-warn' }, [el('p', { text: 'El texto casi no se lee sobre ese fondo (contraste ' + c.toFixed(1) + ':1; lo mínimo recomendado es 4.5:1).' }),
+          el('button', { type: 'button', class: 'btn small', text: 'Usar texto ' + (better === '#ffffff' ? 'blanco' : 'oscuro'), onclick: function () { set(bar ? 'bar_fg' : 'fg', better); } })]));
+      }
+    }
+    if (!bar) box.appendChild(el('button', { type: 'button', class: 'linkbtn', text: 'Colores de la franja de anuncios', onclick: function () { pick({ kind: 'announce' }); } }));
+    props.appendChild(box);
+  }
+
+  // ---------- barra superior ----------
+  $('#ev-publish').addEventListener('click', function () {
+    api('publish', { tab: TAB }).then(function (j) {
+      S.unpublished = false; S.st.versions = j.versions; refreshStatus();
+      toast('Publicado. Tus clientes ya ven los cambios (versión ' + j.version + ').');
+    }).catch(function (e) { toast(e.message, true); });
+  });
+  $('#ev-discard').addEventListener('click', function () {
+    modal('¿Descartar los cambios?', ['El borrador regresa a lo que está publicado. Esto no se puede deshacer.'], [{ label: 'Cancelar' },
+      { label: 'Descartar', danger: true, run: function () { api('discard', { tab: TAB }).then(function () { toast('Cambios descartados.'); load(); }).catch(function (e) { toast(e.message, true); }); } }]);
+  });
+  $('#ev-hist').addEventListener('click', function () {
+    var vs = S.st.versions || [];
+    var list = el('div', { class: 'ev-hist' });
+    if (!vs.length) list.appendChild(el('p', { class: 'muted', text: 'Todavía no hay publicaciones desde el editor.' }));
+    vs.forEach(function (v, i) {
+      list.appendChild(el('div', { class: 'ev-hist__row' }, [el('span', {}, [el('b', { text: 'Versión ' + v.version + (i === 0 ? ' (la actual)' : '') }), el('small', { text: v.at + ' · ' + (v.by || '') })]),
+        i === 0 ? null : el('button', { type: 'button', class: 'btn small', text: 'Pasar al borrador', onclick: function () {
+          api('restore', { tab: TAB, id: v.id }).then(function () { closeModal(); toast('La versión ' + v.version + ' está en el borrador. Revísala y publica.'); load(); }).catch(function (e) { toast(e.message, true); });
+        } })]));
+    });
+    modal('Historial de publicaciones', [el('p', { class: 'muted', text: 'Se guardan las últimas 20. Una versión anterior regresa al borrador; nadie la ve hasta que publiques.' }), list]);
+  });
+  $('#ev-vista').addEventListener('click', function () {
+    api('vista', {}).then(function (j) {
+      var inp = el('input', { value: j.url, readonly: true, class: 'ev-url' });
+      modal('Liga de vista previa', ['Quien la abra verá tu tienda con los cambios sin publicar, sin poder editar. Vence el ' + j.expires + '.', inp],
+        [{ label: 'Cerrar' }, { label: 'Copiar liga', primary: true, keep: true, run: function () {
+          inp.select();
+          (navigator.clipboard ? navigator.clipboard.writeText(j.url) : Promise.reject()).then(function () { toast('Liga copiada.'); }).catch(function () { toast('Selecciona la liga y cópiala.'); });
+        } }]);
+    }).catch(function (e) { toast(e.message, true); });
+  });
+
+  // ---------- arranque ----------
+  function load() {
+    return api('state?tab=' + TAB).then(function (st) {
+      S.st = st; S.home = st.home; S.header = st.header; S.slots = st.theme.slots; S.unpublished = st.has_unpublished;
+      if (S.sel && S.sel.kind === 'section' && findSection(S.sel.id) < 0) S.sel = null;
+      renderTree(); renderProps(); refreshStatus(); reloadFrame();
+    }).catch(function (e) { status('No se pudo cargar'); toast(e.message, true); });
+  }
+  lock(false).then(load).catch(function (e) { toast(e.message, true); load(); });
+})();

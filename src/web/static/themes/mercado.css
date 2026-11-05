@@ -1,24 +1,5 @@
 /* Mercado — catálogo grande, estilo superpapelería: barra superior de marca, barra de
    navegación clara con «Departamentos», buscador protagonista y tarjetas densas. */
-/* Encabezado en UNA fila (escritorio): logo · Departamentos · Ofertas · buscador · accesos · cuenta/carrito.
-   En móvil el buscador baja a su propio renglón. */
-.hdr--mega .hdr__top{position:relative;background:var(--c-header-bg);color:var(--c-header-fg)}
-.hdr--mega .hdr__top .hdr__row{min-height:72px;gap:14px}
-.hdr--mega .search{max-width:720px;margin:0 auto;border-color:color-mix(in srgb,var(--c-header-fg) 16%,transparent)}
-.hdr--mega .logo{margin-right:6px}
-.hdr--mega .logo__mark{background:#fff;color:var(--c-primary)}
-.hdr--mega .logo__name{color:var(--c-header-fg)}
-.hdr--mega .logo img{max-height:50px}
-.hdr--mega .dept-btn{color:var(--c-header-fg);white-space:nowrap}
-.hdr--mega .offers-link{white-space:nowrap}
-.hdr--mega .hdr__links{margin-left:0;flex:none}
-.hdr--mega .hdr__links a{white-space:nowrap}
-.hdr--mega .hdr__links a+a{position:relative}
-.hdr--mega .hdr__links a+a::before{content:"";position:absolute;left:-2px;top:25%;bottom:25%;width:1px;background:currentColor;opacity:.35}
-.hdr--mega .hdr__icons{flex:none}
-.hdr--mega .hdr__icons .icon-btn{color:var(--c-header-fg)}
-@media (min-width:1024px) and (max-width:1359px){.hdr--mega .hdr__links a:not(.hdr__link--text) span{display:none}.hdr--mega .hdr__links a{padding:8px}}
-@media (max-width:1023px){.hdr--mega .hdr__top .hdr__row{flex-wrap:wrap;min-height:58px;justify-content:space-between;row-gap:0}.hdr--mega .logo{margin:0 auto}.hdr--mega .search{order:10;flex:1 0 100%;max-width:none;margin:2px 0 12px}}
 .th-mercado .cat{border-radius:26px;padding:22px 10px 16px}
 .th-mercado .cat__ic{background:transparent;width:70px;height:70px}
 .th-mercado .cat__ic .ic{width:44px;height:44px;stroke-width:1.4;color:var(--c-primary)}

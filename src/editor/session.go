@@ -83,3 +83,40 @@ func Check(r *http.Request, t *models.Tenant) bool {
 func PurgeExpired() {
 	models.DB().Where("expires_at < ?", time.Now().UTC().Add(-24*time.Hour)).Delete(&models.EditorSession{})
 }
+
+// OpenCookie abre una sesión de cookie del editor para la tienda (la usa el gestor
+// al abrir el editor visual: con ella la vista previa en el iframe muestra el
+// borrador).
+func OpenCookie(w http.ResponseWriter, tenantID uint, createdBy string, secure bool) error {
+	tok := newToken()
+	if err := models.DB().Create(&models.EditorSession{TenantID: tenantID, TokenHash: hashToken(tok), Kind: "cookie",
+		CreatedBy: createdBy, ExpiresAt: time.Now().UTC().Add(sessionTTL)}).Error; err != nil {
+		return err
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: tok, Path: "/", HttpOnly: true,
+		SameSite: http.SameSiteStrictMode, Secure: secure, MaxAge: int(sessionTTL.Seconds())})
+	return nil
+}
+
+// VistaTTL: lo que dura una liga de vista previa del borrador.
+const VistaTTL = 7 * 24 * time.Hour
+
+// MintVista crea una liga de vista previa del borrador (sólo lectura).
+func MintVista(tenantID uint, createdBy string) (token string, exp time.Time, err error) {
+	token, exp = newToken(), time.Now().UTC().Add(VistaTTL)
+	err = models.DB().Create(&models.EditorSession{TenantID: tenantID, TokenHash: hashToken(token), Kind: "vista",
+		CreatedBy: createdBy, ExpiresAt: exp}).Error
+	return token, exp, err
+}
+
+// ValidVista: ¿el token es una liga de vista previa vigente de esta tienda?
+func ValidVista(token string, t *models.Tenant) bool {
+	if t == nil || len(token) < 32 {
+		return false
+	}
+	var n int64
+	models.DB().Model(&models.EditorSession{}).
+		Where("token_hash = ? AND kind = ? AND tenant_id = ? AND expires_at > ?", hashToken(token), "vista", t.ID, time.Now().UTC()).
+		Count(&n)
+	return n == 1
+}
