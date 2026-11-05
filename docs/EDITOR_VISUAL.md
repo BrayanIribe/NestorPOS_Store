@@ -2,7 +2,7 @@
 
 - Proyecto: Nestor Store (nstore)
 - Fecha: 4 de noviembre de 2026
-- Estado: propuesta para revisión, nada implementado todavía
+- Estado: dudas contestadas el 4-nov-2026 (sección 8); listo para implementar
 - Pedido original: «un editor de arrastrar y soltar, fácil de editar, que se vea la página completa, la tienda como tal (WYSIWYG): reacomodar la tienda, arrastrar los botones del navbar, agregar botones flotantes como WhatsApp, modificar el footer, colores de cada uno, etc.»
 
 ## 1. Resumen
@@ -11,7 +11,7 @@ Sí es posible y buena parte de la base ya existe. La propuesta es un **editor d
 
 La idea clave es que el comercio acomoda **bloques en lugares fijos** (encabezado, portada, pie, botones flotantes), no píxeles sueltos. Así la tienda siempre se ve bien en celular, no se rompe al cambiar de plantilla y no hace falta saber de diseño. Es el mismo modelo que usan Shopify, Tiendanube o Wix Studio en su modo de secciones.
 
-Propongo hacerlo en **5 fases**, cada una se puede usar sola. La fase 1 ya da el «ver la tienda completa y reacomodarla».
+Se hará en **4 entregas** (sección 6); cada una se puede usar sola. La primera ya da el «ver la tienda completa y reacomodarla», incluido el encabezado.
 
 ## 2. Lo que ya tenemos
 
@@ -93,15 +93,14 @@ Lo que **falta**: que el encabezado y el pie sean listas de bloques reacomodable
 6. **Validación en el servidor**: tipos de bloque cerrados, colores sólo `#RRGGBB`, ligas sólo http(s) o rutas propias, textos con tope. Es lo mismo que hace hoy `editor/sanitize.go`, extendido.
 7. **Permisos**: una sección nueva del gestor, «Editor visual», para superadministrador y administrador.
 
-## 6. Plan por fases
+## 6. Plan por entregas (ajustado con las respuestas)
 
-| Fase | Entrega | Qué puede hacer el comercio al terminarla |
+| Entrega | Contenido | Qué puede hacer el comercio al terminarla |
 |---|---|---|
-| 1 | Editor en el gestor + portada | Ver la tienda completa (escritorio o celular), seleccionar secciones de la portada, arrastrarlas, agregar, ocultar y quitar, editar sus ajustes y publicar. Reutiliza el editor anterior y lo conecta al gestor |
-| 2 | Encabezado por bloques | Arrastrar Departamentos, Ofertas, buscador, Sucursales, ligas, cuenta y carrito entre los huecos; colores del encabezado y de la franja de anuncios |
-| 3 | Pie por bloques | Columnas y ligas arrastrables, bloques de contacto, redes y pagos, colores del pie |
-| 4 | Botones flotantes + colores por bloque | Varios botones flotantes configurables; fondo y texto por sección con aviso de contraste |
-| 5 | Edición directa e historial | Escribir títulos sobre la vista previa, reemplazar imágenes con el editor de recorte, deshacer y rehacer, versiones publicadas con «regresar a esta» |
+| 1 | Editor en el gestor + portada + encabezado | Ver la tienda completa (escritorio o celular, también desde iPad con el dedo), reacomodar, agregar, ocultar y quitar secciones de la portada; arrastrar los elementos del encabezado entre sus huecos y cambiar sus colores; Publicar con historial de 20 versiones, liga de vista previa de 7 días y bloqueo si otra persona está editando |
+| 2 | Pie + botones flotantes + colores por bloque | Columnas y ligas del pie arrastrables; hasta 3 botones flotantes; fondo y texto por sección con aviso de contraste |
+| 3 | Ficha de producto, catálogo y checkout | Acomodar los bloques de esas páginas (galería, precio, descripción, reseñas, relacionados; filtros y columnas del catálogo; textos y avisos del checkout, sin tocar el flujo de pago) |
+| 4 | Secciones nuevas y edición directa | Imagen con texto, banner doble, preguntas frecuentes, video, separador; escribir títulos sobre la vista previa; reemplazar imágenes con el editor de recorte; deshacer y rehacer |
 
 Las pantallas actuales del gestor (Apariencia, Tienda) **se quedan**: el editor es otra forma de llegar a los mismos datos, no los duplica.
 
@@ -110,21 +109,24 @@ Las pantallas actuales del gestor (Apariencia, Tienda) **se quedan**: el editor 
 - **Que el comercio rompa la tienda.** Se mitiga con bloques en huecos fijos (sin posiciones libres), el aviso de contraste, la vista de celular siempre a un clic y el historial para regresar.
 - **Cambiar de plantilla.** Los bloques son los mismos en todas las plantillas: cambia el estilo, no el acomodo.
 - **Rendimiento.** El público no carga nada nuevo; el script puente y SortableJS sólo se cargan en el editor.
-- **Dos personas editando a la vez.** Ver la duda 10.
+- **Dos personas editando a la vez.** Se bloquea al segundo (decisión 10).
 
-## 8. Dudas abiertas
+## 8. Decisiones (contestadas el 4 de noviembre de 2026)
 
-1. **¿Quién lo usa y desde dónde?** ¿Sólo desde el gestor (`/admin/editor`) o también desde Nestor POS, como el editor anterior? Propongo sólo el gestor y retirar el enlace viejo.
-2. **Libertad de acomodo.** Propongo bloques en huecos fijos (recomendado). ¿O prefieres posición libre, tipo lienzo, aun con el riesgo de que en celular se descuadre?
-3. **Borrador y Publicar.** ¿Te parece bien que nada se vea hasta Publicar? ¿Quieres además una **liga de vista previa** para mandarle al dueño antes de publicar?
-4. **Páginas que entran.** ¿La primera versión cubre portada, encabezado, pie y flotantes, y deja para después la ficha de producto, el catálogo y el checkout? ¿Alguna de ésas la necesitas desde el inicio?
-5. **Celular.** ¿Basta con «mostrar sólo en escritorio, sólo en celular o en ambos» por bloque, o quieres que el orden en celular se pueda acomodar aparte?
-6. **Elementos obligatorios.** ¿Puede el comercio quitar el buscador, el carrito o «Departamentos» del encabezado? Propongo que el carrito y el buscador no se puedan quitar, sólo mover.
-7. **Botones flotantes.** ¿Qué botones quieres en la lista (WhatsApp, Llamar, Correo, Ubicación, Subir, Liga propia)? ¿Hace falta otro, por ejemplo Messenger o Instagram? ¿Cuántos a la vez como máximo (propongo 3)?
-8. **Colores libres.** ¿Color libre en cada bloque, o sólo la paleta de la tienda para que todo combine? Propongo paleta más libre, con aviso de contraste.
-9. **Secciones nuevas.** De las sugeridas (imagen con texto, banner doble, separador, preguntas frecuentes, video), ¿cuáles sí y cuáles no? ¿Falta alguna que pidan tus clientes?
-10. **Edición simultánea.** Si dos usuarios del gestor abren el editor a la vez, ¿bloqueamos al segundo («Lo está editando Juan») o gana el último que guarda?
-11. **Historial.** ¿Cuántas versiones publicadas guardamos para regresar? Propongo las últimas 20.
-12. **Editor anterior.** ¿Lo reutilizo como base (más rápido) o prefieres empezar uno nuevo en el gestor con el estilo del gestor? Propongo reutilizar su lógica (borrador, guardado y esquema) con la cara del gestor.
-13. **Tablet.** ¿Los comercios editarían desde iPad o tablet? Si sí, la fase 1 se prueba también con touch.
-14. **Por dónde empezar.** ¿Arrancamos por la fase 1 (portada) o prefieres empezar por el encabezado (fase 2), que fue lo primero que mencionaste?
+| # | Duda | Decisión |
+|---|---|---|
+| 1 | Desde dónde se abre | Sólo desde el gestor (`/admin/editor`); se retira el enlace viejo de Nestor POS |
+| 2 | Libertad de acomodo | Bloques en lugares fijos |
+| 3 | Borrador y liga de vista previa | Nada se ve hasta Publicar; sí hay liga temporal de vista previa (vence en 7 días, sólo lectura) |
+| 4 | Páginas | Todas: portada, encabezado, pie, flotantes, ficha de producto, catálogo y checkout (repartidas en las entregas 1 a 3) |
+| 5 | Celular | Mostrar u ocultar por bloque (escritorio, celular o ambos); mismo orden |
+| 6 | Obligatorios del encabezado | Carrito, buscador, Departamentos y logo: se mueven, no se quitan |
+| 7 | Botones flotantes | WhatsApp, Llamar, Correo, Ubicación, Subir, Liga propia, Messenger e Instagram; máximo 3 a la vez |
+| 8 | Colores | Paleta de la tienda más color libre, con aviso de contraste |
+| 9 | Secciones nuevas | Imagen con texto, banner doble, preguntas frecuentes, video y separador |
+| 10 | Edición simultánea | Se bloquea al segundo («Lo está editando…»), con opción de tomar el control |
+| 11 | Historial | Últimas 20 versiones publicadas |
+| 12 | Editor anterior | Se reutiliza su lógica (borrador, guardado y esquema) con la cara del gestor |
+| 13 | Tablet | Sí: arrastrar con el dedo se prueba desde la entrega 1 |
+| 14 | Por dónde empezar | Portada y encabezado juntos en la entrega 1 |
+| — | Cambio de plantilla | El acomodo se conserva; sólo cambia el estilo |
