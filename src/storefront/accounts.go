@@ -473,7 +473,7 @@ func (s *Server) AccountVerify(w http.ResponseWriter, r *http.Request) {
 	pd, _, t := s.base(w, r)
 	c, ch := s.pendingCustomer(r, t, "verify")
 	if c == nil {
-		http.Redirect(w, r, "/cuenta/entrar", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	av := &AccountView{Mode: "verificar", Channel: ch, SentTo: sentTo(c, ch), Return: safeReturn(r.URL.Query().Get("volver")), CanSMS: c.Phone != ""}
@@ -518,7 +518,7 @@ func (s *Server) AccountVerify(w http.ResponseWriter, r *http.Request) {
 	db.Model(&models.Customer{}).Where("id = ?", c.ID).Updates(vals)
 	s.clearPending(w)
 	if err := s.openCustomerSession(w, c); err != nil {
-		http.Redirect(w, r, "/cuenta/entrar", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	http.Redirect(w, r, firstNonEmpty(av.Return, "/cuenta?bienvenida=1"), http.StatusSeeOther)
@@ -610,7 +610,7 @@ func (s *Server) AccountReset(w http.ResponseWriter, r *http.Request) {
 	db.Model(&models.Customer{}).Where("id = ?", c.ID).Updates(vals)
 	db.Where("customer_id = ?", c.ID).Delete(&models.CustomerSession{}) // cierra todas las sesiones
 	s.clearPending(w)
-	http.Redirect(w, r, "/cuenta/entrar?listo=1", http.StatusSeeOther)
+	http.Redirect(w, r, "/login?listo=1", http.StatusSeeOther)
 }
 
 // ── Mi cuenta ────────────────────────────────────────────────────────────────
@@ -624,7 +624,7 @@ func (s *Server) AccountPanel(w http.ResponseWriter, r *http.Request) {
 	pd, _, _ := s.base(w, r)
 	c := pd.Customer
 	if c == nil {
-		http.Redirect(w, r, "/cuenta/entrar?volver=/cuenta", http.StatusSeeOther)
+		http.Redirect(w, r, "/login?volver=/cuenta", http.StatusSeeOther)
 		return
 	}
 	av := &AccountView{Mode: "panel", Customer: c, Form: map[string]string{"name": c.Name, "phone": c.Phone, "rfc": c.RFC, "razon": c.RazonSocial}}
@@ -666,7 +666,7 @@ func (s *Server) AccountUpdate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if c == nil {
-		http.Redirect(w, r, "/cuenta/entrar", http.StatusSeeOther)
+		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
 	parseForm(r)

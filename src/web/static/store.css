@@ -428,6 +428,7 @@ p{margin:0}
 .choice__only .ic{width:15px;height:15px;color:var(--c-primary)}
 .fields{display:grid;gap:12px}
 @media (min-width:600px){.fields{grid-template-columns:1fr 1fr}.field--wide{grid-column:1/-1}}
+@media (min-width:600px){.fields.fields--stack{grid-template-columns:1fr}} /* un campo debajo del otro (entrar, recuperar...) */
 .field{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:600}
 .field input,.field textarea{height:44px;border:1.5px solid var(--c-border);border-radius:10px;padding:0 12px;font-weight:400;background:#fff}
 .field textarea{height:auto;padding:10px 12px;resize:vertical}

@@ -147,7 +147,7 @@
 <h1 class="page__title">{{txt $cl.Title "Confirmar pedido"}}</h1>
 {{with $cl.Notice}}<p class="notice notice--info">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 {{if .Customer}}<p class="notice notice--info">{{icon "user"}}<span>Compras como <strong>{{.Customer.Name}}</strong>; usamos los datos de tu cuenta. <a href="/cuenta">Mi cuenta</a></span></p>
-{{else}}<p class="notice notice--info">{{icon "user"}}<span>¿Tienes cuenta? <a href="/cuenta/entrar?volver=/checkout">Entra</a> para usar tus datos y direcciones guardadas, o compra como invitado.</span></p>{{end}}
+{{else}}<p class="notice notice--info">{{icon "user"}}<span>¿Tienes cuenta? <a href="/login?volver=/checkout">Entra</a> para usar tus datos y direcciones guardadas, o compra como invitado.</span></p>{{end}}
 {{with $e.form}}<p class="notice notice--warn">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 <form class="checkout" action="/checkout" method="post" data-checkout novalidate>
 <div class="checkout__main">

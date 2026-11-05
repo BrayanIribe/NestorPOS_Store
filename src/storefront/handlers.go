@@ -30,7 +30,15 @@ func (s *Server) Routes(r *mux.Router) {
 	r.HandleFunc("/carrito", h(s.CartPage)).Methods("GET")
 	r.HandleFunc("/cuenta", h(s.AccountPanel)).Methods("GET")
 	r.HandleFunc("/cuenta", h(s.AccountUpdate)).Methods("POST")
-	r.HandleFunc("/cuenta/entrar", h(s.AccountLogin)).Methods("GET", "POST")
+	r.HandleFunc("/login", h(s.AccountLogin)).Methods("GET", "POST")
+	// La liga vieja sigue sirviendo (correos y marcadores ya enviados).
+	r.HandleFunc("/cuenta/entrar", func(w http.ResponseWriter, r *http.Request) {
+		to := "/login"
+		if r.URL.RawQuery != "" {
+			to += "?" + r.URL.RawQuery
+		}
+		http.Redirect(w, r, to, http.StatusMovedPermanently)
+	}).Methods("GET")
 	r.HandleFunc("/cuenta/salir", h(s.AccountLogout)).Methods("POST")
 	r.HandleFunc("/cuenta/registro", h(s.AccountRegister)).Methods("GET", "POST")
 	r.HandleFunc("/cuenta/verificar", h(s.AccountVerify)).Methods("GET", "POST")

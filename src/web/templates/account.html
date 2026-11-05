@@ -7,9 +7,9 @@
 {{with $a.Error}}<p class="notice notice--warn">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 
 {{if eq $a.Mode "entrar"}}
-<form method="post" action="/cuenta/entrar" class="fields">
+<form method="post" action="/login" class="fields fields--stack">
 <input type="hidden" name="volver" value="{{$a.Return}}">
-<label class="field"><span>Correo</span><input name="email" type="email" value="{{$f.email}}" autocomplete="email" required></label>
+<label class="field"><span>Correo</span><input name="email" type="email" value="{{$f.email}}" autocomplete="email" required autofocus></label>
 <label class="field"><span>Contraseña</span><input name="password" type="password" autocomplete="current-password" required></label>
 <button class="btn btn--primary btn--block btn--lg" type="submit">Entrar</button>
 </form>
@@ -19,7 +19,7 @@
 <p class="muted">Con tu cuenta guardas tus direcciones y datos de factura, y ves todos tus pedidos. También puedes comprar sin cuenta.</p>
 <form method="post" action="/cuenta/registro" class="fields">
 <input type="hidden" name="volver" value="{{$a.Return}}">
-<label class="field"><span>Nombre completo</span><input name="name" value="{{$f.name}}" autocomplete="name" required></label>
+<label class="field"><span>Nombre completo</span><input name="name" value="{{$f.name}}" autocomplete="name" required autofocus></label>
 <label class="field"><span>Correo</span><input name="email" type="email" value="{{$f.email}}" autocomplete="email" required></label>
 <label class="field"><span>Teléfono (opcional)</span><input name="phone" value="{{$f.phone}}" inputmode="tel" autocomplete="tel" placeholder="10 dígitos"></label>
 <label class="field"><span>Contraseña</span><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
@@ -31,11 +31,11 @@
 <label class="opt"><input type="checkbox" name="privacidad" value="1" required><span>Acepto el <a href="/pagina/aviso-de-privacidad" target="_blank" rel="noopener">aviso de privacidad</a></span></label>
 <button class="btn btn--primary btn--block btn--lg" type="submit">Crear cuenta</button>
 </form>
-<p class="acct__links">¿Ya tienes cuenta? <a href="/cuenta/entrar{{with $a.Return}}?volver={{.}}{{end}}">Entra</a></p>
+<p class="acct__links">¿Ya tienes cuenta? <a href="/login{{with $a.Return}}?volver={{.}}{{end}}">Entra</a></p>
 
 {{else if eq $a.Mode "verificar"}}
 <p>Te mandamos un código de 6 dígitos {{$a.SentTo}}. Escríbelo para confirmar tu cuenta.</p>
-<form method="post" action="/cuenta/verificar" class="fields">
+<form method="post" action="/cuenta/verificar" class="fields fields--stack">
 <input type="hidden" name="volver" value="{{$a.Return}}">
 <label class="field"><span>Código</span><input name="codigo" class="acct__code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required autofocus></label>
 <button class="btn btn--primary btn--block btn--lg" type="submit">Confirmar</button>
@@ -45,20 +45,20 @@
 
 {{else if eq $a.Mode "recuperar"}}
 <p class="muted">Escribe el correo de tu cuenta y te mandamos un código para crear una contraseña nueva.</p>
-<form method="post" action="/cuenta/recuperar" class="fields">
-<label class="field"><span>Correo</span><input name="email" type="email" value="{{$f.email}}" autocomplete="email" required></label>
+<form method="post" action="/cuenta/recuperar" class="fields fields--stack">
+<label class="field"><span>Correo</span><input name="email" type="email" value="{{$f.email}}" autocomplete="email" required autofocus></label>
 <fieldset class="acct__chan"><legend>Mandar el código por</legend>
 <div class="choice-row"><label class="choice"><input type="radio" name="canal" value="email"{{if ne $f.canal "sms"}} checked{{end}}><span>{{icon "mail"}}<strong>Correo</strong><small>Al correo de tu cuenta</small></span></label>
 <label class="choice"><input type="radio" name="canal" value="sms"{{if eq $f.canal "sms"}} checked{{end}}><span>{{icon "phone"}}<strong>SMS</strong><small>Al teléfono de tu cuenta</small></span></label></div>
 </fieldset>
 <button class="btn btn--primary btn--block btn--lg" type="submit">Mandar código</button>
 </form>
-<p class="acct__links"><a href="/cuenta/entrar">Volver a entrar</a></p>
+<p class="acct__links"><a href="/login">Volver a entrar</a></p>
 
 {{else if eq $a.Mode "restablecer"}}
 <p>{{if $a.SentTo}}Te mandamos un código {{$a.SentTo}}.{{else}}Si ese correo tiene cuenta, te mandamos un código.{{end}} Escríbelo y elige tu contraseña nueva.</p>
-<form method="post" action="/cuenta/restablecer" class="fields">
-<label class="field"><span>Código</span><input name="codigo" class="acct__code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+<form method="post" action="/cuenta/restablecer" class="fields fields--stack">
+<label class="field"><span>Código</span><input name="codigo" class="acct__code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus></label>
 <label class="field"><span>Contraseña nueva</span><input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
 <label class="field"><span>Repítela</span><input name="password2" type="password" autocomplete="new-password" minlength="8" required></label>
 <button class="btn btn--primary btn--block btn--lg" type="submit">Cambiar contraseña</button>

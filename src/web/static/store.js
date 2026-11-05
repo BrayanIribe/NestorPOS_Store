@@ -39,6 +39,13 @@
     });
   }
 
+  // En los resultados de búsqueda el cursor queda en el buscador para afinar la
+  // búsqueda (sólo en escritorio: en celular abriría el teclado encima de la lista).
+  if (location.pathname === '/buscar' && window.matchMedia('(min-width: 1024px)').matches) {
+    var sq = $('.search input[name="q"]');
+    if (sq && document.activeElement === document.body) { sq.focus(); var n = sq.value.length; try { sq.setSelectionRange(n, n); } catch (e) {} }
+  }
+
   $$('[data-search-open]').forEach(function (b) {
     b.addEventListener('click', function () {
       var pop = $('.search-pop');
