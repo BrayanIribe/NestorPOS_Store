@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"fmt"
+	"html/template"
 	"net/http"
 	"strings"
 
@@ -21,6 +23,23 @@ var headerStyles = []struct{ Key, Label, Help string }{
 	{"white", "Blanco", "Encabezado blanco y barra de navegación gris muy claro."},
 	{"gray", "Gris claro", "Encabezado gris suave y barra de navegación blanca."},
 	{"primary", "Color primario", "Encabezado del color de tu marca."},
+}
+
+type fontPick struct{ Key, Label string }
+
+// fontPicks — tarjetas del selector de fuente con su vista previa: una sola hoja
+// de Google Fonts para todas y una clase por fuente (font-family no pasa por un
+// atributo style: html/template lo cambiaría por ZgotmplZ).
+func fontPicks() (picks []fontPick, href string, css template.CSS) {
+	var fams []string
+	var b strings.Builder
+	for _, k := range theme.StoreFontKeys() {
+		f := theme.Fonts[k]
+		picks = append(picks, fontPick{k, f.Label})
+		fams = append(fams, f.Google)
+		fmt.Fprintf(&b, ".fp-%s .fp__t{font-family:%s}.fp-%s .fp__b{font-family:%s}", k, f.Heading, k, f.Body)
+	}
+	return picks, "https://fonts.googleapis.com/css2?" + strings.Join(fams, "&") + "&display=swap", template.CSS(b.String()) // #nosec: tabla interna
 }
 
 func (h *Handler) apariencia(w http.ResponseWriter, r *http.Request) {
@@ -44,11 +63,18 @@ func (h *Handler) renderApariencia(w http.ResponseWriter, v *view) {
 		v.Form.Set("primario", prim)
 		v.Form.Set("secundario", sec)
 		v.Form.Set("encabezado", cfg.Brand.HeaderStyle)
+		v.Form.Set("fuente", cfg.Brand.Font)
 		if cfg.Brand.UsePOSColors {
 			v.Form.Set("pos", "1")
 		}
 	}
 	v.Data["estilos"] = headerStyles
+	v.Data["fuentes"], v.Data["fuentesHref"], v.Data["fuentesCSS"] = fontPicks()
+	if th != nil {
+		if f, ok := theme.Fonts[th.Tokens.Font]; ok {
+			v.Data["fuentePlantilla"], v.Data["fuentePlantillaKey"] = f.Label, th.Tokens.Font
+		}
+	}
 	v.Data["hayPOS"] = theme.ValidColor(t.BrandPrimary)
 	v.Data["posPrimario"], v.Data["posSecundario"] = t.BrandPrimary, t.BrandSecondary
 	if th != nil {
@@ -65,6 +91,7 @@ func (h *Handler) aparienciaPost(w http.ResponseWriter, r *http.Request) {
 	prim, sec := strings.TrimSpace(f.Get("primario")), strings.TrimSpace(f.Get("secundario"))
 	style := f.Get("encabezado")
 	usePOS := f.Get("pos") == "1"
+	font := f.Get("fuente")
 	if acc != "restablecer" {
 		if !theme.ValidColor(prim) || !theme.ValidColor(sec) {
 			v.Error, v.Form = "Los colores van en formato #RRGGBB.", f
@@ -80,6 +107,11 @@ func (h *Handler) aparienciaPost(w http.ResponseWriter, r *http.Request) {
 			h.renderApariencia(w, v)
 			return
 		}
+		if font != "" && !theme.IsStoreFont(font) {
+			v.Error, v.Form = "Fuente inválida.", f
+			h.renderApariencia(w, v)
+			return
+		}
 	}
 	// Un color igual al de la plantilla (o al de la caja) se guarda vacío: así
 	// sigue a la plantilla si después se cambia.
@@ -92,7 +124,7 @@ func (h *Handler) aparienciaPost(w http.ResponseWriter, r *http.Request) {
 	}
 	err := updateConfig(models.DB(), t, func(c *storecfg.Config) {
 		if acc == "restablecer" {
-			c.Brand.Primary, c.Brand.Accent, c.Brand.HeaderStyle, c.Brand.UsePOSColors = "", "", "", false
+			c.Brand.Primary, c.Brand.Accent, c.Brand.HeaderStyle, c.Brand.UsePOSColors, c.Brand.Font = "", "", "", false, ""
 			return
 		}
 		c.Brand.UsePOSColors = usePOS
@@ -104,6 +136,7 @@ func (h *Handler) aparienciaPost(w http.ResponseWriter, r *http.Request) {
 			c.Brand.Accent = strings.ToLower(sec)
 		}
 		c.Brand.HeaderStyle = style
+		c.Brand.Font = font
 	})
 	if err != nil {
 		v.Error, v.Form = "No se pudo guardar: "+err.Error(), f

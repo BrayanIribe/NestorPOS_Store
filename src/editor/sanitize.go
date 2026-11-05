@@ -37,7 +37,7 @@ func sanitize(c *storecfg.Config, themes *theme.Registry) {
 	if !theme.ValidColor(c.Brand.Accent) {
 		c.Brand.Accent = ""
 	}
-	if _, ok := theme.Fonts[c.Brand.Font]; !ok {
+	if !theme.IsStoreFont(c.Brand.Font) {
 		c.Brand.Font = ""
 	}
 	switch c.Brand.Radius {

@@ -141,7 +141,7 @@ func (e *Editor) State(w http.ResponseWriter, r *http.Request, t *models.Tenant)
 			"preview": th.Preview, "tokens": th.Tokens, "header": th.Header, "card": th.Card, "home": th.Home})
 	}
 	fonts := []map[string]string{}
-	for _, k := range theme.FontKeys() {
+	for _, k := range theme.StoreFontKeys() {
 		fonts = append(fonts, map[string]string{"key": k, "label": theme.Fonts[k].Label})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{

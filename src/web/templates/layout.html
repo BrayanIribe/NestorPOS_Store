@@ -71,19 +71,16 @@
 <div class="hdr__top"><div class="wrap hdr__row">
 <button class="icon-btn only-mobile" data-drawer-open aria-label="Abrir menú">{{icon "menu"}}</button>
 {{template "logo" .}}
-<nav class="hdr__links only-desktop" aria-label="Accesos">
-{{if .Cfg.Nav.ShowLocations}}<a href="/sucursales">{{icon "map-pin"}}<span>Sucursales</span></a>{{end}}
-{{range .Cfg.Nav.Links}}<a href="{{safeURL .URL}}">{{.Label}}</a>{{end}}
-{{with .S.Contact.WhatsApp}}<a href="{{waLink . ""}}">{{icon "whatsapp"}}<span>Pedidos por WhatsApp</span></a>{{end}}
-{{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener">{{icon "file-text"}}<span>Facturación</span></a>{{end}}
-</nav>
-<div class="only-mobile">{{template "cart-link" .}}</div>
-</div></div>
-<div class="hdr__nav"><div class="wrap hdr__row">
 <button class="dept-btn only-desktop" type="button" data-mega aria-expanded="false" aria-controls="mega">{{icon "grid"}}<span>Departamentos</span></button>
 {{if .Cfg.Nav.ShowOffers}}<a class="offers-link only-desktop" href="/ofertas">{{icon "tag"}}<span>Ofertas</span></a>{{end}}
 {{template "searchbar" .}}
-<div class="hdr__icons only-desktop">{{template "cart-link" .}}</div>
+<nav class="hdr__links only-desktop" aria-label="Accesos">
+{{if .Cfg.Nav.ShowLocations}}<a href="/sucursales" title="Sucursales">{{icon "map-pin"}}<span>Sucursales</span></a>{{end}}
+{{range .Cfg.Nav.Links}}<a class="hdr__link--text" href="{{safeURL .URL}}">{{.Label}}</a>{{end}}
+{{with .S.Contact.WhatsApp}}<a href="{{waLink . ""}}" title="Pedidos por WhatsApp">{{icon "whatsapp"}}<span>Pedidos por WhatsApp</span></a>{{end}}
+{{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener" title="Facturación">{{icon "file-text"}}<span>Facturación</span></a>{{end}}
+</nav>
+<div class="hdr__icons">{{template "cart-link" .}}</div>
 </div>
 <div class="mega" id="mega" hidden><div class="wrap mega__grid">
 {{range .Depts}}<a class="mega__item" href="{{.URL}}"><span class="mega__ic">{{icon .Icon}}</span><span><strong>{{.Name}}</strong><small>{{.Count}} productos</small></span></a>{{end}}

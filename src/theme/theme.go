@@ -163,6 +163,7 @@ type Font struct {
 	Body    string `json:"body"`
 	Heading string `json:"heading"`
 	Google  string `json:"-"`
+	Display bool   `json:"-"` // sólo para títulos de banners; no sirve para leer una tienda entera
 }
 
 // Fonts: pares tipográficos curados. El comercio elige uno; nunca escribe una
@@ -174,7 +175,38 @@ var Fonts = map[string]Font{
 	"nunito":    {Label: "Nunito", Body: "Nunito, system-ui, sans-serif", Heading: "Nunito, system-ui, sans-serif", Google: "family=Nunito:wght@400;600;700;800"},
 	"dmsans":    {Label: "DM Sans", Body: "'DM Sans', system-ui, sans-serif", Heading: "'DM Sans', system-ui, sans-serif", Google: "family=DM+Sans:wght@400;500;700"},
 	"poppins":   {Label: "Poppins", Body: "Poppins, system-ui, sans-serif", Heading: "Poppins, system-ui, sans-serif", Google: "family=Poppins:wght@400;500;600;700"},
+	"lato":      {Label: "Lato", Body: "Lato, system-ui, sans-serif", Heading: "Lato, system-ui, sans-serif", Google: "family=Lato:wght@400;700;900"},
+	"roboto":    {Label: "Roboto", Body: "Roboto, system-ui, sans-serif", Heading: "Roboto, system-ui, sans-serif", Google: "family=Roboto:wght@400;500;700"},
+	"opensans":  {Label: "Open Sans", Body: "'Open Sans', system-ui, sans-serif", Heading: "'Open Sans', system-ui, sans-serif", Google: "family=Open+Sans:wght@400;600;700"},
+	"rubik":     {Label: "Rubik", Body: "Rubik, system-ui, sans-serif", Heading: "Rubik, system-ui, sans-serif", Google: "family=Rubik:wght@400;500;600;700"},
+	"worksans":  {Label: "Work Sans", Body: "'Work Sans', system-ui, sans-serif", Heading: "'Work Sans', system-ui, sans-serif", Google: "family=Work+Sans:wght@400;500;600;700"},
+	"manrope":   {Label: "Manrope", Body: "Manrope, system-ui, sans-serif", Heading: "Manrope, system-ui, sans-serif", Google: "family=Manrope:wght@400;500;600;700;800"},
+	"quicksand": {Label: "Quicksand", Body: "Quicksand, system-ui, sans-serif", Heading: "Quicksand, system-ui, sans-serif", Google: "family=Quicksand:wght@400;500;600;700"},
+	"lora":      {Label: "Lora + Lato", Body: "Lato, system-ui, sans-serif", Heading: "Lora, Georgia, serif", Google: "family=Lato:wght@400;700&family=Lora:wght@500;600;700"},
 }
+
+// StoreFontKeys: las que el comercio puede elegir para TODA la tienda (sin las de
+// exhibición), en un orden pensado: primero las de uso general.
+func StoreFontKeys() []string {
+	order := []string{"inter", "titillium", "dmsans", "poppins", "nunito", "montserrat", "lato", "roboto", "opensans",
+		"rubik", "worksans", "manrope", "quicksand", "baloo", "playfair", "lora"}
+	out := make([]string, 0, len(order))
+	seen := map[string]bool{}
+	for _, k := range order {
+		if f, ok := Fonts[k]; ok && !f.Display {
+			out, seen[k] = append(out, k), true
+		}
+	}
+	for _, k := range FontKeys() { // alguna nueva que no esté en la lista
+		if !seen[k] && !Fonts[k].Display {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// IsStoreFont: clave válida para la fuente de la tienda.
+func IsStoreFont(k string) bool { f, ok := Fonts[k]; return ok && !f.Display }
 
 func FontKeys() []string {
 	keys := make([]string, 0, len(Fonts))
@@ -209,7 +241,7 @@ func Effective(t *Theme, cfg *storecfg.Config, posPrimary, posSecondary string) 
 	if ValidColor(cfg.Brand.Accent) {
 		tk.Accent = cfg.Brand.Accent
 	}
-	if _, ok := Fonts[cfg.Brand.Font]; ok {
+	if IsStoreFont(cfg.Brand.Font) {
 		tk.Font = cfg.Brand.Font
 	}
 	if cfg.Brand.Radius == "round" || cfg.Brand.Radius == "soft" || cfg.Brand.Radius == "square" {

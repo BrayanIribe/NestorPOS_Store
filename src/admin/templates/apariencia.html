@@ -1,4 +1,4 @@
-{{define "subnav-apariencia"}}<nav class="tabs"><a href="/admin/apariencia" class="{{if eq .Title "Apariencia"}}on{{end}}">Colores y encabezado</a><a href="/admin/apariencia/carrusel" class="{{if eq .Title "Carrusel"}}on{{end}}">Carrusel de la portada</a><a href="/admin/apariencia/carrusel/ajustes" class="{{if eq .Title "Ajustes del carrusel"}}on{{end}}">Ajustes del carrusel</a></nav>{{end}}
+{{define "subnav-apariencia"}}<nav class="tabs"><a href="/admin/apariencia" class="{{if eq .Title "Apariencia"}}on{{end}}">Colores, encabezado y fuente</a><a href="/admin/apariencia/carrusel" class="{{if eq .Title "Carrusel"}}on{{end}}">Carrusel de la portada</a><a href="/admin/apariencia/carrusel/ajustes" class="{{if eq .Title "Ajustes del carrusel"}}on{{end}}">Ajustes del carrusel</a></nav>{{end}}
 {{define "content"}}
 {{template "subnav-apariencia" .}}
 {{$f := .Form}}{{$csrf := .CSRF}}
@@ -29,6 +29,25 @@
     </label>
   {{end}}
   </div>
+  <h2>Fuente de la tienda</h2>
+  <p class="small muted">Títulos, precios y textos de toda la tienda. Los banners de texto del carrusel pueden llevar otra.</p>
+  <link rel="stylesheet" href="{{index .Data "fuentesHref"}}">
+  <style>{{index .Data "fuentesCSS"}}</style>
+  {{$fu := $f.Get "fuente"}}
+  <div class="hstyles fontpicks">
+    <label class="hstyle fontpick{{with index .Data "fuentePlantillaKey"}} fp-{{.}}{{end}}">
+      <input type="radio" name="fuente" value="" {{if eq $fu ""}}checked{{end}}>
+      <span class="fp__t">Aa Bb 123</span>
+      <b>Como la plantilla</b><small class="fp__b">{{with index .Data "fuentePlantilla"}}{{.}}{{else}}La que trae la plantilla{{end}}</small>
+    </label>
+  {{range index .Data "fuentes"}}
+    <label class="hstyle fontpick fp-{{.Key}}">
+      <input type="radio" name="fuente" value="{{.Key}}" {{if eq .Key $fu}}checked{{end}}>
+      <span class="fp__t">Aa Bb 123</span>
+      <b class="fp__t">{{.Label}}</b><small class="fp__b">Galletas surtidas · $42.00</small>
+    </label>
+  {{end}}
+  </div>
   <div class="inline">
     <button class="btn primary">Guardar</button>
     {{if .StoreURL}}<a class="btn small" href="{{.StoreURL}}" target="_blank" rel="noopener">Ver mi tienda</a>{{end}}
@@ -36,6 +55,6 @@
 </form>
 <form method="post" action="/admin/apariencia" class="card narrow-wide">
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="restablecer">
-  <p class="small">¿Volver a los colores y al encabezado de la plantilla? <button class="btn small">Restablecer</button></p>
+  <p class="small">¿Volver a los colores, el encabezado y la fuente de la plantilla? <button class="btn small">Restablecer</button></p>
 </form>
 {{end}}

@@ -15,12 +15,12 @@ import (
 // Fuentes de exhibición para banners (además de las de la tienda, theme.Fonts).
 func init() {
 	for k, f := range map[string]Font{
-		"montserrat": {Label: "Montserrat (gruesa)", Body: "Montserrat, system-ui, sans-serif", Heading: "Montserrat, system-ui, sans-serif", Google: "family=Montserrat:wght@500;700;900"},
-		"bebas":      {Label: "Bebas Neue (condensada)", Body: "'Bebas Neue', Impact, sans-serif", Heading: "'Bebas Neue', Impact, sans-serif", Google: "family=Bebas+Neue"},
-		"oswald":     {Label: "Oswald", Body: "Oswald, system-ui, sans-serif", Heading: "Oswald, system-ui, sans-serif", Google: "family=Oswald:wght@500;700"},
-		"baloo":      {Label: "Baloo 2 (redonda)", Body: "'Baloo 2', system-ui, sans-serif", Heading: "'Baloo 2', system-ui, sans-serif", Google: "family=Baloo+2:wght@500;700;800"},
-		"pacifico":   {Label: "Pacifico (manuscrita)", Body: "Pacifico, cursive", Heading: "Pacifico, cursive", Google: "family=Pacifico"},
-		"lobster":    {Label: "Lobster (manuscrita)", Body: "Lobster, cursive", Heading: "Lobster, cursive", Google: "family=Lobster"},
+		"montserrat": {Label: "Montserrat", Body: "Montserrat, system-ui, sans-serif", Heading: "Montserrat, system-ui, sans-serif", Google: "family=Montserrat:wght@400;500;700;900"},
+		"bebas":      {Label: "Bebas Neue (condensada)", Body: "'Bebas Neue', Impact, sans-serif", Heading: "'Bebas Neue', Impact, sans-serif", Google: "family=Bebas+Neue", Display: true},
+		"oswald":     {Label: "Oswald", Body: "Oswald, system-ui, sans-serif", Heading: "Oswald, system-ui, sans-serif", Google: "family=Oswald:wght@500;700", Display: true},
+		"baloo":      {Label: "Baloo 2", Body: "'Baloo 2', system-ui, sans-serif", Heading: "'Baloo 2', system-ui, sans-serif", Google: "family=Baloo+2:wght@400;500;700;800"},
+		"pacifico":   {Label: "Pacifico (manuscrita)", Body: "Pacifico, cursive", Heading: "Pacifico, cursive", Google: "family=Pacifico", Display: true},
+		"lobster":    {Label: "Lobster (manuscrita)", Body: "Lobster, cursive", Heading: "Lobster, cursive", Google: "family=Lobster", Display: true},
 	} {
 		if _, ok := Fonts[k]; !ok {
 			Fonts[k] = f
