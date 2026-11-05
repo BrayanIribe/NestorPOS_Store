@@ -38,7 +38,7 @@ func (h *Handler) routesEditor(a *mux.Router) {
 	a.HandleFunc("/editor/api/publish", h.need(SecApariencia, h.edPublish)).Methods("POST")
 	a.HandleFunc("/editor/api/discard", h.need(SecApariencia, h.edDiscard)).Methods("POST")
 	a.HandleFunc("/editor/api/restore", h.need(SecApariencia, h.edRestore)).Methods("POST")
-	a.HandleFunc("/editor/api/vista", h.need(SecApariencia, h.edVista)).Methods("POST")
+	a.HandleFunc("/editor/api/preview-link", h.need(SecApariencia, h.edVista)).Methods("POST")
 	a.HandleFunc("/editor/api/upload", h.need(SecApariencia, h.edUpload)).Methods("POST")
 }
 
@@ -455,7 +455,7 @@ func (h *Handler) edVista(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	base := strings.TrimRight(v.StoreURL, "/")
-	edJSON(w, http.StatusOK, map[string]any{"ok": true, "url": base + "/?_vista=" + tok, "expires": exp.In(h.loc()).Format("02/01/2006 15:04")})
+	edJSON(w, http.StatusOK, map[string]any{"ok": true, "url": base + "/?_share=" + tok, "expires": exp.In(h.loc()).Format("02/01/2006 15:04")})
 }
 
 func nonNilBlocks(b []storecfg.FooterBlock) []storecfg.FooterBlock {
@@ -473,7 +473,7 @@ func withBlocks(l storecfg.Layout) storecfg.Layout {
 
 // samplePaths: a qué páginas va el selector del editor (un producto con foto).
 func samplePaths(t *models.Tenant) map[string]string {
-	out := map[string]string{"home": "/", "listing": "/catalogo", "checkout": "/checkout"}
+	out := map[string]string{"home": "/", "listing": "/catalog", "checkout": "/checkout"}
 	var p models.Product
 	if models.DB().Where("tenant_id = ? AND deleted = ? AND is_hidden = ? AND price_cents > 0", t.ID, false, false).
 		Order("has_image DESC, id").First(&p).Error == nil && p.Slug != "" {

@@ -1,7 +1,7 @@
 {{define "content"}}
 {{template "subnav-tienda" .}}
 {{$f := .Form}}{{$c := index .Data "cfg"}}{{$csrf := .CSRF}}
-<form method="post" action="/admin/tienda/entrega" class="card stack narrow-wide">
+<form method="post" action="/admin/store/delivery" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{$csrf}}">
   <h2>Cómo reciben sus pedidos</h2>
   <label class="check"><input type="checkbox" name="recoger" value="1" {{if $f.Get "recoger"}}checked{{end}}> Recoger en tienda (sin costo)</label>
@@ -26,11 +26,11 @@
   <p class="small muted">Dónde recoge el comprador. «Existencias de» indica de qué almacén se toma la existencia que ve el comprador en ese punto.</p>
   {{with $c.Pickup}}<div class="plist">{{range $i, $p := .}}
     <div class="prow qrow"><span class="pinfo"><b>{{$p.Name}}</b><small>{{with $p.Address}}{{.}}{{end}}{{with $p.Hours}} · {{.}}{{end}}</small></span>
-      <span class="inline"><a class="btn small" href="/admin/tienda/entrega?punto={{$i}}">Editar</a>
-      <form method="post" action="/admin/tienda/entrega"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="quitar_punto"><input type="hidden" name="i" value="{{$i}}"><button class="btn small danger">Quitar</button></form></span></div>
-  {{end}}</div>{{else}}<p class="small">Sin puntos de recogida, el comprador ve «En tienda» con la dirección y el horario de <a href="/admin/tienda">contacto</a>.</p>{{end}}
+      <span class="inline"><a class="btn small" href="/admin/store/delivery?point={{$i}}">Editar</a>
+      <form method="post" action="/admin/store/delivery"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="quitar_punto"><input type="hidden" name="i" value="{{$i}}"><button class="btn small danger">Quitar</button></form></span></div>
+  {{end}}</div>{{else}}<p class="small">Sin puntos de recogida, el comprador ve «En tienda» con la dirección y el horario de <a href="/admin/store">contacto</a>.</p>{{end}}
   {{$pi := index .Data "punto"}}{{$pp := index .Data "puntoSel"}}
-  <form method="post" action="/admin/tienda/entrega" class="stack">
+  <form method="post" action="/admin/store/delivery" class="stack">
     <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="punto">{{if $pp}}<input type="hidden" name="i" value="{{$pi}}">{{end}}
     <h3 class="small">{{if $pp}}Editar «{{$pp.Name}}»{{else}}Agregar un punto{{end}}</h3>
     <div class="row2">
@@ -42,7 +42,7 @@
       <label>Horario<input name="p_horario" value="{{if $pp}}{{$pp.Hours}}{{end}}" maxlength="160"></label>
       <label>Liga del mapa<input name="p_mapa" value="{{if $pp}}{{$pp.MapURL}}{{end}}" placeholder="https://maps.google.com/…"></label>
     </div>
-    <div class="inline"><button class="btn primary small">{{if $pp}}Guardar punto{{else}}Agregar punto{{end}}</button>{{if $pp}}<a class="btn small" href="/admin/tienda/entrega">Cancelar</a>{{end}}</div>
+    <div class="inline"><button class="btn primary small">{{if $pp}}Guardar punto{{else}}Agregar punto{{end}}</button>{{if $pp}}<a class="btn small" href="/admin/store/delivery">Cancelar</a>{{end}}</div>
   </form>
 </div>
 {{end}}

@@ -20,7 +20,7 @@
 <h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
 {{template "rating" $p}}{{template "price" $p}}
 </div>
-{{if $p.InStock}}<form class="card__buy" action="/carrito/agregar" method="post" data-add>
+{{if $p.InStock}}<form class="card__buy" action="/cart/add" method="post" data-add>
 <input type="hidden" name="u" value="{{$p.UUID}}">{{template "qty" $p}}
 <button class="btn btn--primary btn--sm" type="submit">{{icon "cart"}}<span>Agregar</span></button>
 </form>{{else}}<p class="card__out">Agotado</p>{{end}}
@@ -33,7 +33,7 @@
 <h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
 {{template "rating" $p}}{{template "price" $p}}
 </div>
-{{if $p.InStock}}<form class="card__quick" action="/carrito/agregar" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="1"><button class="btn btn--ghost btn--block" type="submit">{{icon "bag"}}<span>Agregar</span></button></form>{{else}}<p class="card__out">Agotado</p>{{end}}
+{{if $p.InStock}}<form class="card__quick" action="/cart/add" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="1"><button class="btn btn--ghost btn--block" type="submit">{{icon "bag"}}<span>Agregar</span></button></form>{{else}}<p class="card__out">Agotado</p>{{end}}
 </article>{{end}}
 
 {{define "card:quick"}}{{$p := .P}}<article class="card card--quick">
@@ -43,7 +43,7 @@
 <h3 class="card__name"><a href="{{$p.URL}}">{{$p.Name}}</a></h3>
 <p class="card__unit">{{if $p.IsBulk}}Precio por {{$p.UnitLabel}}{{else}}{{$p.DeptName}}{{end}}</p>
 </div>
-{{if $p.InStock}}<form class="card__add" action="/carrito/agregar" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="{{if $p.IsBulk}}0.5{{else}}1{{end}}"><button class="round-add" type="submit" aria-label="Agregar {{$p.Name}}">{{icon "plus"}}</button></form>{{else}}<span class="card__out">Agotado</span>{{end}}
+{{if $p.InStock}}<form class="card__add" action="/cart/add" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="{{if $p.IsBulk}}0.5{{else}}1{{end}}"><button class="round-add" type="submit" aria-label="Agregar {{$p.Name}}">{{icon "plus"}}</button></form>{{else}}<span class="card__out">Agotado</span>{{end}}
 </article>{{end}}
 
 {{define "card:list"}}{{$p := .P}}<article class="card card--list">
@@ -53,5 +53,5 @@
 {{with $p.Description}}<p class="card__desc">{{excerpt . 96}}</p>{{end}}
 {{template "rating" $p}}{{template "price" $p}}
 </div>
-{{if $p.InStock}}<form class="card__add" action="/carrito/agregar" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="1"><button class="round-add" type="submit" aria-label="Agregar {{$p.Name}}">{{icon "plus"}}</button></form>{{else}}<span class="card__out">Agotado</span>{{end}}
+{{if $p.InStock}}<form class="card__add" action="/cart/add" method="post" data-add><input type="hidden" name="u" value="{{$p.UUID}}"><input type="hidden" name="q" value="1"><button class="round-add" type="submit" aria-label="Agregar {{$p.Name}}">{{icon "plus"}}</button></form>{{else}}<span class="card__out">Agotado</span>{{end}}
 </article>{{end}}

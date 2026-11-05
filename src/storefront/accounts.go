@@ -127,7 +127,7 @@ func (s *Server) setPending(w http.ResponseWriter, id uint, purpose, channel str
 	m := hmac.New(sha256.New, s.Cfg.SecretKey)
 	m.Write([]byte(v))
 	http.SetCookie(w, &http.Cookie{Name: pendingCookie, Value: base64.RawURLEncoding.EncodeToString([]byte(v)) + "." + hex.EncodeToString(m.Sum(nil)),
-		Path: "/cuenta", HttpOnly: true, Secure: s.secure(), SameSite: http.SameSiteLaxMode, Expires: time.Unix(exp, 0)})
+		Path: "/", HttpOnly: true, Secure: s.secure(), SameSite: http.SameSiteLaxMode, Expires: time.Unix(exp, 0)})
 }
 
 func (s *Server) getPending(r *http.Request) (id uint, purpose, channel string, ok bool) {
@@ -161,7 +161,7 @@ func (s *Server) getPending(r *http.Request) (id uint, purpose, channel string, 
 }
 
 func (s *Server) clearPending(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{Name: pendingCookie, Value: "", Path: "/cuenta", HttpOnly: true, Secure: s.secure(), MaxAge: -1})
+	http.SetCookie(w, &http.Cookie{Name: pendingCookie, Value: "", Path: "/", HttpOnly: true, Secure: s.secure(), MaxAge: -1})
 }
 
 // ── Códigos ──────────────────────────────────────────────────────────────────
@@ -272,7 +272,7 @@ func maskPhone(p string) string {
 }
 
 func safeReturn(v string) string {
-	if strings.HasPrefix(v, "/") && !strings.HasPrefix(v, "//") && !strings.HasPrefix(v, "/cuenta/") {
+	if strings.HasPrefix(v, "/") && !strings.HasPrefix(v, "//") && !strings.HasPrefix(v, "/account/") {
 		return v
 	}
 	return ""
@@ -303,11 +303,11 @@ func formOf(r *http.Request, keys ...string) map[string]string {
 func (s *Server) AccountLogin(w http.ResponseWriter, r *http.Request) {
 	pd, _, t := s.base(w, r)
 	if pd.Customer != nil {
-		http.Redirect(w, r, "/cuenta", http.StatusSeeOther)
+		http.Redirect(w, r, "/account", http.StatusSeeOther)
 		return
 	}
-	av := &AccountView{Mode: "entrar", Return: safeReturn(r.URL.Query().Get("volver"))}
-	if r.URL.Query().Get("listo") == "1" {
+	av := &AccountView{Mode: "entrar", Return: safeReturn(r.URL.Query().Get("next"))}
+	if r.URL.Query().Get("done") == "1" {
 		av.Notice = "Tu contraseña quedó cambiada. Ya puedes entrar."
 	}
 	if r.Method != http.MethodPost {
@@ -316,7 +316,7 @@ func (s *Server) AccountLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	parseForm(r)
 	av.Form = formOf(r, "email")
-	av.Return = safeReturn(r.FormValue("volver"))
+	av.Return = safeReturn(r.FormValue("next"))
 	email := normEmail(r.FormValue("email"))
 	if !sameOrigin(r) {
 		http.Error(w, "Solicitud inválida", http.StatusForbidden)
@@ -345,7 +345,7 @@ func (s *Server) AccountLogin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.setPending(w, c.ID, "verify", ch)
-		http.Redirect(w, r, "/cuenta/verificar?volver="+url.QueryEscape(av.Return), http.StatusSeeOther)
+		http.Redirect(w, r, "/verify?next="+url.QueryEscape(av.Return), http.StatusSeeOther)
 		return
 	}
 	if err := s.openCustomerSession(w, &c); err != nil {
@@ -353,7 +353,7 @@ func (s *Server) AccountLogin(w http.ResponseWriter, r *http.Request) {
 		s.renderAccount(w, r, pd, av, http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, firstNonEmpty(av.Return, "/cuenta"), http.StatusSeeOther)
+	http.Redirect(w, r, firstNonEmpty(av.Return, "/account"), http.StatusSeeOther)
 }
 
 func (s *Server) AccountLogout(w http.ResponseWriter, r *http.Request) {
@@ -368,10 +368,10 @@ func (s *Server) AccountLogout(w http.ResponseWriter, r *http.Request) {
 func (s *Server) AccountRegister(w http.ResponseWriter, r *http.Request) {
 	pd, _, t := s.base(w, r)
 	if pd.Customer != nil {
-		http.Redirect(w, r, "/cuenta", http.StatusSeeOther)
+		http.Redirect(w, r, "/account", http.StatusSeeOther)
 		return
 	}
-	av := &AccountView{Mode: "registro", Return: safeReturn(r.URL.Query().Get("volver")), Form: map[string]string{"canal": "email"}}
+	av := &AccountView{Mode: "registro", Return: safeReturn(r.URL.Query().Get("next")), Form: map[string]string{"canal": "email"}}
 	if r.Method != http.MethodPost {
 		s.renderAccount(w, r, pd, av, http.StatusOK)
 		return
@@ -382,7 +382,7 @@ func (s *Server) AccountRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	av.Form = formOf(r, "name", "email", "phone", "canal")
-	av.Return = safeReturn(r.FormValue("volver"))
+	av.Return = safeReturn(r.FormValue("next"))
 	fail := func(msg string) { av.Error = msg; s.renderAccount(w, r, pd, av, http.StatusOK) }
 	if !s.limiter.allow("signup:"+httpx.ClientIP(r), 6, time.Hour) {
 		fail("Demasiados registros desde tu conexión. Intenta más tarde.")
@@ -445,7 +445,7 @@ func (s *Server) AccountRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setPending(w, c.ID, "verify", ch)
-	http.Redirect(w, r, "/cuenta/verificar?volver="+url.QueryEscape(av.Return), http.StatusSeeOther)
+	http.Redirect(w, r, "/verify?next="+url.QueryEscape(av.Return), http.StatusSeeOther)
 }
 
 // ── Confirmar con el código ──────────────────────────────────────────────────
@@ -476,7 +476,7 @@ func (s *Server) AccountVerify(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	av := &AccountView{Mode: "verificar", Channel: ch, SentTo: sentTo(c, ch), Return: safeReturn(r.URL.Query().Get("volver")), CanSMS: c.Phone != ""}
+	av := &AccountView{Mode: "verificar", Channel: ch, SentTo: sentTo(c, ch), Return: safeReturn(r.URL.Query().Get("next")), CanSMS: c.Phone != ""}
 	if r.Method != http.MethodPost {
 		s.renderAccount(w, r, pd, av, http.StatusOK)
 		return
@@ -486,7 +486,7 @@ func (s *Server) AccountVerify(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Solicitud inválida", http.StatusForbidden)
 		return
 	}
-	av.Return = safeReturn(r.FormValue("volver"))
+	av.Return = safeReturn(r.FormValue("next"))
 	if to := r.FormValue("reenviar"); to != "" {
 		if to != "sms" || c.Phone == "" {
 			to = "email"
@@ -521,7 +521,7 @@ func (s *Server) AccountVerify(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
 		return
 	}
-	http.Redirect(w, r, firstNonEmpty(av.Return, "/cuenta?bienvenida=1"), http.StatusSeeOther)
+	http.Redirect(w, r, firstNonEmpty(av.Return, "/account?welcome=1"), http.StatusSeeOther)
 }
 
 // ── Recuperar la contraseña ──────────────────────────────────────────────────
@@ -550,7 +550,7 @@ func (s *Server) AccountRecover(w http.ResponseWriter, r *http.Request) {
 		// No se revela si el correo tiene cuenta: misma respuesta.
 		av.Notice = "Si ese correo tiene cuenta, te mandamos un código."
 		s.setPending(w, 0, "reset", "email")
-		http.Redirect(w, r, "/cuenta/restablecer", http.StatusSeeOther)
+		http.Redirect(w, r, "/reset-password", http.StatusSeeOther)
 		return
 	}
 	ch := "email"
@@ -564,7 +564,7 @@ func (s *Server) AccountRecover(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.setPending(w, c.ID, "reset", used)
-	http.Redirect(w, r, "/cuenta/restablecer", http.StatusSeeOther)
+	http.Redirect(w, r, "/reset-password", http.StatusSeeOther)
 }
 
 func (s *Server) AccountReset(w http.ResponseWriter, r *http.Request) {
@@ -574,7 +574,7 @@ func (s *Server) AccountReset(w http.ResponseWriter, r *http.Request) {
 	if c != nil {
 		av.SentTo = sentTo(c, ch)
 	} else if _, p, _, ok := s.getPending(r); !ok || p != "reset" {
-		http.Redirect(w, r, "/cuenta/recuperar", http.StatusSeeOther)
+		http.Redirect(w, r, "/forgot-password", http.StatusSeeOther)
 		return
 	}
 	if r.Method != http.MethodPost {
@@ -610,7 +610,7 @@ func (s *Server) AccountReset(w http.ResponseWriter, r *http.Request) {
 	db.Model(&models.Customer{}).Where("id = ?", c.ID).Updates(vals)
 	db.Where("customer_id = ?", c.ID).Delete(&models.CustomerSession{}) // cierra todas las sesiones
 	s.clearPending(w)
-	http.Redirect(w, r, "/login?listo=1", http.StatusSeeOther)
+	http.Redirect(w, r, "/login?done=1", http.StatusSeeOther)
 }
 
 // ── Mi cuenta ────────────────────────────────────────────────────────────────
@@ -624,19 +624,19 @@ func (s *Server) AccountPanel(w http.ResponseWriter, r *http.Request) {
 	pd, _, _ := s.base(w, r)
 	c := pd.Customer
 	if c == nil {
-		http.Redirect(w, r, "/login?volver=/cuenta", http.StatusSeeOther)
+		http.Redirect(w, r, "/login?next=/account", http.StatusSeeOther)
 		return
 	}
 	av := &AccountView{Mode: "panel", Customer: c, Form: map[string]string{"name": c.Name, "phone": c.Phone, "rfc": c.RFC, "razon": c.RazonSocial}}
-	switch r.URL.Query().Get("aviso") {
-	case "datos":
+	switch r.URL.Query().Get("notice") {
+	case "details":
 		av.Notice = "Tus datos quedaron guardados."
-	case "contrasena":
+	case "password":
 		av.Notice = "Tu contraseña quedó cambiada."
-	case "direccion":
+	case "address":
 		av.Notice = "Tus direcciones quedaron guardadas."
 	}
-	if r.URL.Query().Get("bienvenida") == "1" {
+	if r.URL.Query().Get("welcome") == "1" {
 		av.Notice = "Tu cuenta quedó confirmada. ¡Bienvenido!"
 	}
 	if e := r.URL.Query().Get("error"); e != "" {
@@ -652,7 +652,7 @@ func (s *Server) fillPanel(pd *PageData, av *AccountView) {
 	db.Where("customer_id = ?", av.Customer.ID).Order("id DESC").Limit(50).Find(&os)
 	for _, o := range os {
 		av.Orders = append(av.Orders, AccountOrder{Number: o.Number, When: o.CreatedAt.In(s.Cfg.Location).Format("02/01/2006"),
-			Status: orderStatusText[o.Status], Total: money.Format(o.TotalCents), URL: "/pedido/" + o.PublicToken})
+			Status: orderStatusText[o.Status], Total: money.Format(o.TotalCents), URL: "/order/" + o.PublicToken})
 	}
 	db.Where("customer_id = ?", av.Customer.ID).Order("is_default DESC, id").Find(&av.Addrs)
 }
@@ -671,10 +671,10 @@ func (s *Server) AccountUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 	parseForm(r)
 	db := models.DB()
-	back := func(q string) { http.Redirect(w, r, "/cuenta?"+q, http.StatusSeeOther) }
+	back := func(q string) { http.Redirect(w, r, "/account?"+q, http.StatusSeeOther) }
 	bad := func(msg string) { back("error=" + url.QueryEscape(msg)) }
 	switch r.FormValue("accion") {
-	case "datos":
+	case "details":
 		name, phone := strings.TrimSpace(r.FormValue("name")), mxDigits(r.FormValue("phone"))
 		rfc := strings.ToUpper(strings.TrimSpace(r.FormValue("rfc")))
 		if utf8.RuneCountInString(name) < 3 || (phone != "" && len(phone) != 10) || (rfc != "" && (len(rfc) < 12 || len(rfc) > 13)) {
@@ -686,8 +686,8 @@ func (s *Server) AccountUpdate(w http.ResponseWriter, r *http.Request) {
 			vals["phone_verified"] = false
 		}
 		db.Model(&models.Customer{}).Where("id = ?", c.ID).Updates(vals)
-		back("aviso=datos")
-	case "contrasena":
+		back("notice=details")
+	case "password":
 		pass := r.FormValue("password")
 		if bcrypt.CompareHashAndPassword([]byte(c.PasswordHash), []byte(r.FormValue("actual"))) != nil {
 			bad("Tu contraseña actual no es correcta.")
@@ -702,8 +702,8 @@ func (s *Server) AccountUpdate(w http.ResponseWriter, r *http.Request) {
 		if ck, err := r.Cookie(custCookie); err == nil { // cierra las demás sesiones
 			db.Where("customer_id = ? AND token_hash <> ?", c.ID, sha(ck.Value)).Delete(&models.CustomerSession{})
 		}
-		back("aviso=contrasena")
-	case "direccion":
+		back("notice=password")
+	case "address":
 		a := models.CustomerAddress{CustomerID: c.ID, Label: clipText(r.FormValue("label"), 40), Street: clipText(r.FormValue("street"), 255),
 			Colony: clipText(r.FormValue("colony"), 160), Zip: mxZip(r.FormValue("zip")), City: clipText(r.FormValue("city"), 160), Refs: clipText(r.FormValue("refs"), 255)}
 		if a.Street == "" || len(a.Zip) != 5 {
@@ -718,7 +718,7 @@ func (s *Server) AccountUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 		a.IsDefault = n == 0
 		db.Create(&a)
-		back("aviso=direccion")
+		back("notice=address")
 	case "direccion_borrar", "direccion_principal":
 		id, _ := strconv.Atoi(r.FormValue("id"))
 		_ = db.Transaction(func(tx *gorm.DB) error {
@@ -728,7 +728,7 @@ func (s *Server) AccountUpdate(w http.ResponseWriter, r *http.Request) {
 			tx.Model(&models.CustomerAddress{}).Where("customer_id = ?", c.ID).Update("is_default", false)
 			return tx.Model(&models.CustomerAddress{}).Where("id = ? AND customer_id = ?", id, c.ID).Update("is_default", true).Error
 		})
-		back("aviso=direccion")
+		back("notice=address")
 	case "eliminar":
 		if bcrypt.CompareHashAndPassword([]byte(c.PasswordHash), []byte(r.FormValue("actual"))) != nil {
 			bad("Para eliminar tu cuenta escribe tu contraseña.")

@@ -1,22 +1,22 @@
 {{define "content"}}
 {{$f := index .Data "f"}}{{$q := index .Data "q"}}{{$c := index .Data "conteos"}}
-<form method="get" action="/admin/pedidos" class="toolbar">
+<form method="get" action="/admin/orders" class="toolbar">
   <input type="hidden" name="f" value="{{$f}}">
   <input name="q" value="{{$q}}" placeholder="Folio, nombre, teléfono o correo" class="grow">
   <button class="btn small">Buscar</button>
 </form>
-<nav class="pills">{{range index .Data "filtros"}}<a href="/admin/pedidos?f={{.Key}}{{if $q}}&q={{$q}}{{end}}" class="{{if eq .Key $f}}on{{end}}">{{.Label}} <span>{{index $c .Key}}</span></a>{{end}}</nav>
+<nav class="pills">{{range index .Data "filtros"}}<a href="/admin/orders?f={{.Key}}{{if $q}}&q={{$q}}{{end}}" class="{{if eq .Key $f}}on{{end}}">{{.Label}} <span>{{index $c .Key}}</span></a>{{end}}</nav>
 {{$ps := index .Data "pedidos"}}
 {{if not $ps}}<div class="card empty"><p>No hay pedidos aquí.</p></div>{{else}}
 <div class="plist">
 {{range $ps}}
-  <a class="prow orow2" href="/admin/pedidos/{{.ID}}">
+  <a class="prow orow2" href="/admin/orders/{{.ID}}">
     <span class="pinfo"><b>{{.Number}} · {{.CustomerName}}</b><small>{{.When}} · {{if eq .DeliveryMethod "delivery"}}A domicilio{{else}}Recoger{{with .PickupName}}: {{.}}{{end}}{{end}} · {{.MethodLabel}}</small></span>
     <span class="ptags"><span class="tag ost-{{.Status}}">{{.StatusLabel}}</span><span class="tag pst-{{.PaymentStatus}}">{{.PayLabel}}</span>{{if .POSAckedAt}}<span class="tag blue">En la caja</span>{{end}}</span>
     <span class="pprice">{{.Total}}</span>
   </a>
 {{end}}
 </div>
-<p class="pager">{{with index .Data "anterior"}}<a class="btn small" href="/admin/pedidos?f={{$f}}&q={{$q}}&p={{.}}">Anteriores</a>{{end}}{{with index .Data "siguiente"}}<a class="btn small" href="/admin/pedidos?f={{$f}}&q={{$q}}&p={{.}}">Más</a>{{end}}</p>
+<p class="pager">{{with index .Data "anterior"}}<a class="btn small" href="/admin/orders?f={{$f}}&q={{$q}}&p={{.}}">Anteriores</a>{{end}}{{with index .Data "siguiente"}}<a class="btn small" href="/admin/orders?f={{$f}}&q={{$q}}&p={{.}}">Más</a>{{end}}</p>
 {{end}}
 {{end}}

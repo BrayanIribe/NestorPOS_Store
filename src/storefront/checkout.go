@@ -107,7 +107,7 @@ func (s *Server) CheckoutPage(w http.ResponseWriter, r *http.Request) {
 		cv, _ = buildCartView(cat, pd.Cfg, sample)
 	}
 	if len(cv.Lines) == 0 {
-		http.Redirect(w, r, "/carrito", http.StatusSeeOther)
+		http.Redirect(w, r, "/cart", http.StatusSeeOther)
 		return
 	}
 	pd.Checkout = s.checkoutView(cat, pd.Cfg, t, cv)
@@ -147,7 +147,7 @@ func (s *Server) CheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 	c := readCart(r, s.Cfg.SecretKey)
 	cv, _ := buildCartView(cat, pd.Cfg, c)
 	if len(cv.Lines) == 0 {
-		http.Redirect(w, r, "/carrito", http.StatusSeeOther)
+		http.Redirect(w, r, "/cart", http.StatusSeeOther)
 		return
 	}
 	co := s.checkoutView(cat, pd.Cfg, t, cv)
@@ -280,7 +280,7 @@ func (s *Server) CheckoutSubmit(w http.ResponseWriter, r *http.Request) {
 			models.DB().Create(&models.OrderEvent{OrderID: order.ID, Kind: "payment_error", Detail: limit(err.Error(), 500)})
 		}
 	}
-	http.Redirect(w, r, "/pedido/"+order.PublicToken+"?nuevo=1", http.StatusSeeOther)
+	http.Redirect(w, r, "/order/"+order.PublicToken+"?new=1", http.StatusSeeOther)
 }
 
 // createOrder asigna el folio por tienda dentro de la transacción. En MySQL el
@@ -317,10 +317,10 @@ func (s *Server) startMercadoPago(t *models.Tenant, pd *PageData, o *models.Orde
 	req := payments.CheckoutRequest{
 		OrderUUID: o.UUID, AmountCents: o.TotalCents, Description: "Pedido " + o.Number + " · " + pd.S.Name,
 		PayerEmail: o.CustomerEmail, Sandbox: pd.Cfg.Checkout.Payments.MercadoPago.Sandbox,
-		SuccessURL: base + "/pedido/" + o.PublicToken + "?pago=ok",
-		FailureURL: base + "/pedido/" + o.PublicToken + "?pago=error",
-		PendingURL: base + "/pedido/" + o.PublicToken + "?pago=pendiente",
-		NotifyURL:  base + "/api/pagos/mercadopago/" + t.UUID,
+		SuccessURL: base + "/order/" + o.PublicToken + "?payment=ok",
+		FailureURL: base + "/order/" + o.PublicToken + "?payment=error",
+		PendingURL: base + "/order/" + o.PublicToken + "?payment=pending",
+		NotifyURL:  base + "/api/payments/mercadopago/" + t.UUID,
 	}
 	for _, it := range o.Items {
 		q := it.QtyMilli / 1000
@@ -452,8 +452,8 @@ func (s *Server) OrderPage(w http.ResponseWriter, r *http.Request, token string)
 		s.NotFound(w, r)
 		return
 	}
-	ov := &OrderView{O: o, New: r.URL.Query().Get("nuevo") == "1", StatusLabel: statusLabels[o.Status], PayLabel: payLabels[o.PaymentMethod],
-		Transfer: pd.Cfg.Checkout.Payments.Transfer, PayResult: r.URL.Query().Get("pago")}
+	ov := &OrderView{O: o, New: r.URL.Query().Get("new") == "1", StatusLabel: statusLabels[o.Status], PayLabel: payLabels[o.PaymentMethod],
+		Transfer: pd.Cfg.Checkout.Payments.Transfer, PayResult: r.URL.Query().Get("payment")}
 	ov.ShowTransfer = o.PaymentMethod == payments.MethodTransfer && ov.Transfer.CLABE != ""
 	flow := []string{models.OrderNew, models.OrderPreparing, models.OrderReady, models.OrderDelivered}
 	if o.DeliveryMethod == "delivery" {
@@ -487,10 +487,10 @@ func (s *Server) OrderPage(w http.ResponseWriter, r *http.Request, token string)
 	}
 	ov.Reviews = reviewItems(&o, pd.Cfg)
 	ov.ReviewMsg = map[string]string{
-		"gracias":   "Gracias por tu reseña. La tienda la publicará en cuanto la revise.",
-		"publicada": "Gracias por tu reseña. Ya está publicada.", "repetida": "Ya habías calificado ese producto.",
-		"falta": "Elige de 1 a 5 estrellas.", "no": "Este pedido todavía no se puede calificar.", "error": "No se pudo guardar tu reseña; intenta de nuevo.",
-	}[r.URL.Query().Get("resena")]
+		"thanks":    "Gracias por tu reseña. La tienda la publicará en cuanto la revise.",
+		"published": "Gracias por tu reseña. Ya está publicada.", "duplicate": "Ya habías calificado ese producto.",
+		"missing": "Elige de 1 a 5 estrellas.", "closed": "Este pedido todavía no se puede calificar.", "error": "No se pudo guardar tu reseña; intenta de nuevo.",
+	}[r.URL.Query().Get("review")]
 	pd.Order = ov
 	pd.Title = "Pedido " + o.Number
 	pd.Meta.Title = "Pedido " + o.Number + " · " + pd.S.Name

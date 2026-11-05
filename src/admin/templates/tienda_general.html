@@ -1,7 +1,7 @@
 {{define "content"}}
 {{template "subnav-tienda" .}}
 {{$f := .Form}}{{$c := index .Data "cfg"}}
-<form method="post" action="/admin/tienda" enctype="multipart/form-data" class="card stack narrow-wide">
+<form method="post" action="/admin/store" enctype="multipart/form-data" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
   <h2>Tu tienda</h2>
   <div class="row2">

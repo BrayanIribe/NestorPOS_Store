@@ -35,7 +35,7 @@
 {{range .Meta.JSONLD}}<script type="application/ld+json">{{jsonld .}}</script>
 {{end}}</head>
 <body class="th-{{.Theme.ID}} hd-{{.Theme.Header}} cd-{{.Theme.Card}}{{if .Preview}} is-preview{{end}}{{if .Edit}} is-editing{{end}}">
-{{if .Vista}}<div class="vista-bar">{{icon "info"}}<span>Vista previa: así se verá tu tienda al publicar. Todavía no la ve nadie más.</span><a href="?_vista=salir">Salir</a></div>{{end}}
+{{if .Vista}}<div class="vista-bar">{{icon "info"}}<span>Vista previa: así se verá tu tienda al publicar. Todavía no la ve nadie más.</span><a href="?_share=exit">Salir</a></div>{{end}}
 <a class="skip" href="#main">Saltar al contenido</a>
 {{template "announcement" .}}
 {{template "header" .}}
@@ -60,13 +60,13 @@
 
 {{define "logo"}}<a class="logo" href="/" aria-label="{{.S.Name}} — inicio">{{if .S.LogoURL}}<img src="{{.S.LogoURL}}" alt="{{.S.Name}}">{{if not .S.LogoWide}}<span class="logo__name">{{.S.Name}}</span>{{end}}{{else}}<span class="logo__mark">{{.S.Initials}}</span><span class="logo__name">{{.S.Name}}</span>{{end}}</a>{{end}}
 
-{{define "searchbar"}}<form class="search" action="/buscar" method="get" role="search" data-suggest>
+{{define "searchbar"}}<form class="search" action="/search" method="get" role="search" data-suggest>
 <input type="search" name="q" value="{{.Q}}" placeholder="Buscar por producto, marca o código" autocomplete="off" aria-label="Buscar productos">
 <button type="submit" aria-label="Buscar">{{icon "search"}}</button>
 <div class="search__suggest" hidden></div>
 </form>{{end}}
 
-{{define "cart-link"}}<a class="icon-btn acct-link" href="/cuenta" aria-label="{{if .Customer}}Mi cuenta{{else}}Entrar o crear cuenta{{end}}" title="{{if .Customer}}Mi cuenta{{else}}Entrar{{end}}">{{icon "user"}}</a><a class="icon-btn cart-link" href="/carrito" aria-label="Carrito">{{icon "cart"}}<span class="badge" data-cart-count{{if not .Cart.Count}} hidden{{end}}>{{.Cart.Count}}</span></a>{{end}}
+{{define "cart-link"}}<a class="icon-btn acct-link" href="/account" aria-label="{{if .Customer}}Mi cuenta{{else}}Entrar o crear cuenta{{end}}" title="{{if .Customer}}Mi cuenta{{else}}Entrar{{end}}">{{icon "user"}}</a><a class="icon-btn cart-link" href="/cart" aria-label="Carrito">{{icon "cart"}}<span class="badge" data-cart-count{{if not .Cart.Count}} hidden{{end}}>{{.Cart.Count}}</span></a>{{end}}
 
 {{define "header"}}{{if or .Cfg.Header.Custom (eq .Theme.Header "mega")}}{{template "header:slots" .}}{{else if eq .Theme.Header "centered"}}{{template "header:centered" .}}{{else if eq .Theme.Header "compact"}}{{template "header:compact" .}}{{else}}{{template "header:simple" .}}{{end}}{{template "drawer" .}}{{end}}
 
@@ -90,23 +90,23 @@
 {{define "hitem"}}{{$i := .I}}{{$pd := .PD}}{{$t := $i.Type}}<div class="hi hi--{{$t}}"{{if $pd.Edit}} data-block="h:{{$i.ID}}" data-label="{{hitemName $t}}"{{end}}>
 {{- if eq $t "logo"}}{{template "logo" $pd}}
 {{- else if eq $t "departments"}}<button class="dept-btn" type="button" data-mega aria-expanded="false" aria-controls="mega">{{icon "grid"}}<span>Departamentos</span></button>
-{{- else if eq $t "offers"}}<a class="offers-link" href="/ofertas">{{icon "tag"}}<span>Ofertas</span></a>
+{{- else if eq $t "offers"}}<a class="offers-link" href="/offers">{{icon "tag"}}<span>Ofertas</span></a>
 {{- else if eq $t "search"}}{{template "searchbar" $pd}}
-{{- else if eq $t "locations"}}<a class="hlink" href="/sucursales" title="Sucursales">{{icon "map-pin"}}<span>Sucursales</span></a>
+{{- else if eq $t "locations"}}<a class="hlink" href="/locations" title="Sucursales">{{icon "map-pin"}}<span>Sucursales</span></a>
 {{- else if eq $t "invoice"}}<a class="hlink" href="{{$pd.S.InvoiceURL}}" target="_blank" rel="noopener" title="Facturación">{{icon "file-text"}}<span>Facturación</span></a>
 {{- else if eq $t "whatsapp"}}{{with $pd.S.Contact.WhatsApp}}<a class="hlink" href="{{waLink . ""}}" title="Pedidos por WhatsApp">{{icon "whatsapp"}}<span>WhatsApp</span></a>{{end}}
 {{- else if eq $t "link"}}<a class="hlink hlink--text" href="{{safeURL $i.URL}}">{{$i.Label}}</a>
-{{- else if eq $t "account"}}<a class="icon-btn acct-link" href="/cuenta" aria-label="{{if $pd.Customer}}Mi cuenta{{else}}Entrar o crear cuenta{{end}}" title="{{if $pd.Customer}}Mi cuenta{{else}}Entrar{{end}}">{{icon "user"}}</a>
-{{- else if eq $t "cart"}}<a class="icon-btn cart-link" href="/carrito" aria-label="Carrito">{{icon "cart"}}<span class="badge" data-cart-count{{if not $pd.Cart.Count}} hidden{{end}}>{{$pd.Cart.Count}}</span></a>
+{{- else if eq $t "account"}}<a class="icon-btn acct-link" href="/account" aria-label="{{if $pd.Customer}}Mi cuenta{{else}}Entrar o crear cuenta{{end}}" title="{{if $pd.Customer}}Mi cuenta{{else}}Entrar{{end}}">{{icon "user"}}</a>
+{{- else if eq $t "cart"}}<a class="icon-btn cart-link" href="/cart" aria-label="Carrito">{{icon "cart"}}<span class="badge" data-cart-count{{if not $pd.Cart.Count}} hidden{{end}}>{{$pd.Cart.Count}}</span></a>
 {{- end}}</div>{{end}}
 
 {{define "header:centered"}}<header class="hdr hdr--centered">
 <div class="wrap hdr__row">
 <div class="hdr__side"><button class="icon-btn" data-drawer-open aria-label="Abrir menú">{{icon "menu"}}</button><button class="icon-btn" data-search-open aria-label="Buscar">{{icon "search"}}</button></div>
 {{template "logo" .}}
-<div class="hdr__side hdr__side--end">{{if .Cfg.Nav.ShowLocations}}<a class="icon-btn only-desktop" href="/sucursales" aria-label="Sucursales">{{icon "map-pin"}}</a>{{end}}{{template "cart-link" .}}</div>
+<div class="hdr__side hdr__side--end">{{if .Cfg.Nav.ShowLocations}}<a class="icon-btn only-desktop" href="/locations" aria-label="Sucursales">{{icon "map-pin"}}</a>{{end}}{{template "cart-link" .}}</div>
 </div>
-<nav class="hdr__cats only-desktop" aria-label="Departamentos"><div class="wrap">{{range $i, $d := .Depts}}{{if lt $i 7}}<a href="{{$d.URL}}">{{$d.Name}}</a>{{end}}{{end}}<a href="/catalogo">Ver todo</a>{{if .Cfg.Nav.ShowOffers}}<a class="is-accent" href="/ofertas">Ofertas</a>{{end}}</div></nav>
+<nav class="hdr__cats only-desktop" aria-label="Departamentos"><div class="wrap">{{range $i, $d := .Depts}}{{if lt $i 7}}<a href="{{$d.URL}}">{{$d.Name}}</a>{{end}}{{end}}<a href="/catalog">Ver todo</a>{{if .Cfg.Nav.ShowOffers}}<a class="is-accent" href="/offers">Ofertas</a>{{end}}</div></nav>
 <div class="search-pop" hidden><div class="wrap">{{template "searchbar" .}}</div></div>
 </header>{{end}}
 
@@ -117,7 +117,7 @@
 {{template "searchbar" .}}
 <div class="hdr__side hdr__side--end">{{with .S.Contact.WhatsApp}}<a class="pill only-desktop" href="{{waLink . ""}}">{{icon "whatsapp"}}<span>Pide por WhatsApp</span></a>{{end}}{{template "cart-link" .}}</div>
 </div>
-<nav class="chips-bar" aria-label="Departamentos"><div class="wrap chips">{{if .Cfg.Nav.ShowOffers}}<a class="chip chip--accent" href="/ofertas">{{icon "percent"}}Ofertas</a>{{end}}{{range .Depts}}<a class="chip" href="{{.URL}}">{{icon .Icon}}{{.Name}}</a>{{end}}</div></nav>
+<nav class="chips-bar" aria-label="Departamentos"><div class="wrap chips">{{if .Cfg.Nav.ShowOffers}}<a class="chip chip--accent" href="/offers">{{icon "percent"}}Ofertas</a>{{end}}{{range .Depts}}<a class="chip" href="{{.URL}}">{{icon .Icon}}{{.Name}}</a>{{end}}</div></nav>
 </header>{{end}}
 
 {{define "header:simple"}}<header class="hdr hdr--simple">
@@ -135,11 +135,11 @@
 <div class="drawer__head">{{template "logo" .}}<button class="icon-btn" data-drawer-close aria-label="Cerrar menú">{{icon "x"}}</button></div>
 <nav class="drawer__nav">
 <a href="/">{{icon "home"}}Inicio</a>
-{{if .Cfg.Nav.ShowOffers}}<a href="/ofertas">{{icon "tag"}}Ofertas</a>{{end}}
+{{if .Cfg.Nav.ShowOffers}}<a href="/offers">{{icon "tag"}}Ofertas</a>{{end}}
 <p class="drawer__label">Departamentos</p>
 {{range .Depts}}<a href="{{.URL}}">{{icon .Icon}}<span>{{.Name}}</span><small>{{.Count}}</small></a>{{end}}
 <p class="drawer__label">Ayuda</p>
-{{if .Cfg.Nav.ShowLocations}}<a href="/sucursales">{{icon "map-pin"}}Sucursales</a>{{end}}
+{{if .Cfg.Nav.ShowLocations}}<a href="/locations">{{icon "map-pin"}}Sucursales</a>{{end}}
 {{range .Cfg.Nav.Links}}<a href="{{safeURL .URL}}">{{icon "chevron-right"}}{{.Label}}</a>{{end}}
 {{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener">{{icon "file-text"}}Facturación</a>{{end}}
 {{with .S.Contact.WhatsApp}}<a href="{{waLink . ""}}">{{icon "whatsapp"}}WhatsApp</a>{{end}}
@@ -159,7 +159,7 @@
 {{with $pd.S.Contact.Hours}}<p>{{icon "clock"}}<span>{{.}}</span></p>{{end}}
 {{template "social" $pd}}
 {{- else if eq .Type "links"}}{{with .Title}}<h4>{{.}}</h4>{{end}}{{range .Links}}<a href="{{safeURL .URL}}">{{.Label}}</a>{{end}}
-{{- else if eq .Type "pages"}}<h4>{{or .Title "Más información"}}</h4>{{range .Pages}}<a href="/pagina/{{.Slug}}">{{.Title}}</a>{{end}}
+{{- else if eq .Type "pages"}}<h4>{{or .Title "Más información"}}</h4>{{range .Pages}}<a href="/page/{{.Slug}}">{{.Title}}</a>{{end}}
 {{- else if eq .Type "contact"}}<h4>{{or .Title "Contacto"}}</h4>
 {{with $pd.S.Contact.Phone}}<a href="{{telLink .}}">{{icon "phone"}}{{.}}</a>{{end}}
 {{with $pd.S.Contact.WhatsApp}}<a href="{{waLink . ""}}">{{icon "whatsapp"}}WhatsApp</a>{{end}}
@@ -180,7 +180,7 @@
 {{with .S.Contact.Hours}}<p>{{icon "clock"}}<span>{{.}}</span></p>{{end}}
 {{template "social" .}}
 </div>
-{{range .Cfg.Footer.Columns}}<div class="ftr__col"><h4>{{.Title}}</h4>{{range .Links}}<a href="{{safeURL .URL}}">{{.Label}}</a>{{end}}</div>{{end}}{{with footerExtraPages .Cfg}}<div class="ftr__col"><h4>Más información</h4>{{range .}}<a href="/pagina/{{.Slug}}">{{.Title}}</a>{{end}}</div>{{end}}
+{{range .Cfg.Footer.Columns}}<div class="ftr__col"><h4>{{.Title}}</h4>{{range .Links}}<a href="{{safeURL .URL}}">{{.Label}}</a>{{end}}</div>{{end}}{{with footerExtraPages .Cfg}}<div class="ftr__col"><h4>Más información</h4>{{range .}}<a href="/page/{{.Slug}}">{{.Title}}</a>{{end}}</div>{{end}}
 <div class="ftr__col"><h4>Contacto</h4>
 {{with .S.Contact.Phone}}<a href="{{telLink .}}">{{icon "phone"}}{{.}}</a>{{end}}
 {{with .S.Contact.WhatsApp}}<a href="{{waLink . ""}}">{{icon "whatsapp"}}WhatsApp</a>{{end}}
@@ -195,7 +195,7 @@
 {{define "footer:minimal"}}<footer class="ftr ftr--minimal">
 <div class="wrap ftr__row">
 {{template "logo" .}}
-<nav class="ftr__inline">{{range .Cfg.Pages}}{{if .InFooter}}<a href="/pagina/{{.Slug}}">{{.Title}}</a>{{end}}{{end}}{{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener">Facturación</a>{{end}}</nav>
+<nav class="ftr__inline">{{range .Cfg.Pages}}{{if .InFooter}}<a href="/page/{{.Slug}}">{{.Title}}</a>{{end}}{{end}}{{if .Cfg.Nav.ShowInvoice}}<a href="{{.S.InvoiceURL}}" target="_blank" rel="noopener">Facturación</a>{{end}}</nav>
 {{template "social" .}}
 </div>
 <div class="wrap ftr__legal"><span>© {{year}} {{.S.Name}}</span>{{with .S.Contact.Phone}}<a href="{{telLink .}}">{{.}}</a>{{end}}<span class="ftr__by">Tienda en línea por <strong>Nestor POS</strong></span></div>

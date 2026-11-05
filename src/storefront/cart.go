@@ -212,7 +212,7 @@ func (s *Server) CartAdd(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": "Este producto no está disponible por ahora."})
 			return
 		}
-		http.Redirect(w, r, "/carrito", http.StatusSeeOther)
+		http.Redirect(w, r, "/cart", http.StatusSeeOther)
 		return
 	}
 	c := readCart(r, s.Cfg.SecretKey)
@@ -224,7 +224,7 @@ func (s *Server) CartAdd(w http.ResponseWriter, r *http.Request) {
 			"message": p.Name + " se agregó al carrito", "image": p.ImageSm, "name": p.Name})
 		return
 	}
-	http.Redirect(w, r, "/carrito", http.StatusSeeOther)
+	http.Redirect(w, r, "/cart", http.StatusSeeOther)
 }
 
 func (s *Server) CartUpdate(w http.ResponseWriter, r *http.Request) {
@@ -247,7 +247,7 @@ func (s *Server) CartUpdate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "count": cv.Count, "subtotal": money.Format(cv.SubtotalCents)})
 		return
 	}
-	http.Redirect(w, r, "/carrito", http.StatusSeeOther)
+	http.Redirect(w, r, "/cart", http.StatusSeeOther)
 }
 
 func (s *Server) CartPage(w http.ResponseWriter, r *http.Request) {

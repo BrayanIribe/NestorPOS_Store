@@ -1,8 +1,8 @@
-{{define "subnav-apariencia"}}<nav class="tabs"><a href="/admin/apariencia" class="{{if eq .Title "Apariencia"}}on{{end}}">Colores, encabezado y fuente</a><a href="/admin/apariencia/carrusel" class="{{if eq .Title "Carrusel"}}on{{end}}">Carrusel de la portada</a><a href="/admin/apariencia/carrusel/ajustes" class="{{if eq .Title "Ajustes del carrusel"}}on{{end}}">Ajustes del carrusel</a><a href="/admin/editor">Editor visual</a></nav>{{end}}
+{{define "subnav-apariencia"}}<nav class="tabs"><a href="/admin/appearance" class="{{if eq .Title "Apariencia"}}on{{end}}">Colores, encabezado y fuente</a><a href="/admin/appearance/carousel" class="{{if eq .Title "Carrusel"}}on{{end}}">Carrusel de la portada</a><a href="/admin/appearance/carousel/settings" class="{{if eq .Title "Ajustes del carrusel"}}on{{end}}">Ajustes del carrusel</a><a href="/admin/editor">Editor visual</a></nav>{{end}}
 {{define "content"}}
 {{template "subnav-apariencia" .}}
 {{$f := .Form}}{{$csrf := .CSRF}}
-<form method="post" action="/admin/apariencia" class="card stack narrow-wide">
+<form method="post" action="/admin/appearance" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">
   <h2>Colores de tu marca</h2>
   <p class="small muted">Plantilla: {{index .Data "plantilla"}}. Los cambios se ven en tu tienda al guardar.</p>
@@ -53,7 +53,7 @@
     {{if .StoreURL}}<a class="btn small" href="{{.StoreURL}}" target="_blank" rel="noopener">Ver mi tienda</a>{{end}}
   </div>
 </form>
-<form method="post" action="/admin/apariencia" class="card narrow-wide">
+<form method="post" action="/admin/appearance" class="card narrow-wide">
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="restablecer">
   <p class="small">¿Volver a los colores, el encabezado y la fuente de la plantilla? <button class="btn small">Restablecer</button></p>
 </form>

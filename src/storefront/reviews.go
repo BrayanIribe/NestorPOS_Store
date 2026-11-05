@@ -65,7 +65,7 @@ func defaultAuthor(full string) string {
 func (s *Server) ReviewSubmit(w http.ResponseWriter, r *http.Request) {
 	pd, _, t := s.base(w, r)
 	token := mux.Vars(r)["token"]
-	back := "/pedido/" + url.PathEscape(token)
+	back := "/order/" + url.PathEscape(token)
 	if !s.limiter.allow("review:"+httpx.ClientIP(r), 30, time.Hour) {
 		http.Error(w, "Demasiadas reseñas seguidas. Intenta más tarde.", http.StatusTooManyRequests)
 		return
@@ -77,9 +77,9 @@ func (s *Server) ReviewSubmit(w http.ResponseWriter, r *http.Request) {
 		s.NotFound(w, r)
 		return
 	}
-	fail := func(code string) { http.Redirect(w, r, back+"?resena="+code, http.StatusSeeOther) }
+	fail := func(code string) { http.Redirect(w, r, back+"?review="+code, http.StatusSeeOther) }
 	if pd.Cfg.Reviews.Off || o.Status != models.OrderDelivered {
-		fail("no")
+		fail("closed")
 		return
 	}
 	prod := r.FormValue("producto")
@@ -91,7 +91,7 @@ func (s *Server) ReviewSubmit(w http.ResponseWriter, r *http.Request) {
 	}
 	rating, _ := strconv.Atoi(r.FormValue("calificacion"))
 	if !inOrder || rating < 1 || rating > 5 {
-		fail("falta")
+		fail("missing")
 		return
 	}
 	body := strings.TrimSpace(r.FormValue("comentario"))
@@ -125,15 +125,15 @@ func (s *Server) ReviewSubmit(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		if models.IsUniqueViolation(err) {
-			fail("repetida")
+			fail("duplicate")
 			return
 		}
 		fail("error")
 		return
 	}
 	if rv.Status == models.ReviewPublished {
-		fail("publicada")
+		fail("published")
 		return
 	}
-	fail("gracias")
+	fail("thanks")
 }

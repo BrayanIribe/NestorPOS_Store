@@ -125,7 +125,7 @@ func HomeSections(th *theme.Theme, cfg *storecfg.Config, cat *catalog.Catalog, d
 				}
 			}
 			if src == "offers" {
-				rs.MoreURL = "/ofertas"
+				rs.MoreURL = "/offers"
 			}
 			rs.Products = cat.Shelf(src, dept, limit)
 			if len(rs.Products) == 0 {

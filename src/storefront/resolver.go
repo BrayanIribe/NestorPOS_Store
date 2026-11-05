@@ -16,7 +16,7 @@ import (
 //
 //	<slug>.<STORE_BASE_DOMAIN>  → por slug
 //	cualquier otro host          → dominio propio registrado (tienda.minegocio.mx)
-//	?tienda=<slug>               → sólo en desarrollo (BaseDomain = localhost)
+//	?store=<slug>                 → sólo en desarrollo (BaseDomain = localhost)
 //
 // Cachea 15 s: cada página pediría la fila del tenant y eso es la consulta más
 // repetida del servicio. Publicar en el editor invalida la entrada.
@@ -88,7 +88,7 @@ func (r *Resolver) ForRequest(req *http.Request) *models.Tenant {
 		return t
 	}
 	if r.cfg.BaseDomain == "localhost" {
-		slug := req.URL.Query().Get("tienda")
+		slug := req.URL.Query().Get("store")
 		if slug == "" {
 			if c, err := req.Cookie("nc_dev_tienda"); err == nil {
 				slug = c.Value

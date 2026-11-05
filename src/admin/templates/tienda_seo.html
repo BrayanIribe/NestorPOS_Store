@@ -1,7 +1,7 @@
 {{define "content"}}
 {{template "subnav-tienda" .}}
 {{$f := .Form}}{{$c := index .Data "cfg"}}
-<form method="post" action="/admin/tienda/seo" enctype="multipart/form-data" class="card stack narrow-wide">
+<form method="post" action="/admin/store/seo" enctype="multipart/form-data" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
   <h2>Cómo te ve Google</h2>
   <label>Título de la portada<input name="titulo" value="{{$f.Get "titulo"}}" maxlength="70" placeholder="{{.Tenant.Name}} · Tienda en línea"><small>Hasta 70 caracteres. Vacío = el nombre de tu tienda.</small></label>

@@ -21,18 +21,18 @@
   <nav class="nav">
     {{$r := .User.Role}}{{$s := .Section}}
     {{if can $r "inicio"}}<a href="/admin" class="{{if eq $s "inicio"}}on{{end}}">Inicio</a>{{end}}
-    {{if can $r "catalogo"}}<a href="/admin/catalogo" class="{{if eq $s "catalogo"}}on{{end}}">Catálogo</a>{{end}}
-    {{if can $r "pedidos"}}<a href="/admin/pedidos" class="{{if eq $s "pedidos"}}on{{end}}">Pedidos</a>{{end}}
-    {{if can $r "pagos"}}<a href="/admin/pagos" class="{{if eq $s "pagos"}}on{{end}}">Pagos</a>{{end}}
-    {{if can $r "apariencia"}}<a href="/admin/apariencia" class="{{if eq $s "apariencia"}}on{{end}}">Apariencia</a>{{end}}
-    {{if can $r "tienda"}}<a href="/admin/tienda" class="{{if eq $s "tienda"}}on{{end}}">Tienda</a>{{end}}
-    {{if can $r "usuarios"}}<a href="/admin/usuarios" class="{{if eq $s "usuarios"}}on{{end}}">Usuarios</a>{{end}}
-    {{if can $r "conectores"}}<a href="/admin/conectores" class="{{if eq $s "conectores"}}on{{end}}">Conectores</a>{{end}}
+    {{if can $r "catalogo"}}<a href="/admin/catalog" class="{{if eq $s "catalogo"}}on{{end}}">Catálogo</a>{{end}}
+    {{if can $r "pedidos"}}<a href="/admin/orders" class="{{if eq $s "pedidos"}}on{{end}}">Pedidos</a>{{end}}
+    {{if can $r "pagos"}}<a href="/admin/payments" class="{{if eq $s "pagos"}}on{{end}}">Pagos</a>{{end}}
+    {{if can $r "apariencia"}}<a href="/admin/appearance" class="{{if eq $s "apariencia"}}on{{end}}">Apariencia</a>{{end}}
+    {{if can $r "tienda"}}<a href="/admin/store" class="{{if eq $s "tienda"}}on{{end}}">Tienda</a>{{end}}
+    {{if can $r "usuarios"}}<a href="/admin/users" class="{{if eq $s "usuarios"}}on{{end}}">Usuarios</a>{{end}}
+    {{if can $r "conectores"}}<a href="/admin/connectors" class="{{if eq $s "conectores"}}on{{end}}">Conectores</a>{{end}}
   </nav>
   <div class="side-foot">
     {{if .StoreURL}}<a href="{{.StoreURL}}" target="_blank" rel="noopener" class="ghost">Ver mi tienda</a>{{end}}
-    <a href="/admin/cuenta" class="me"><b>{{.User.Name}}</b><small>{{roleLabel .User.Role}}</small></a>
-    <form method="post" action="/admin/salir"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="link">Salir</button></form>
+    <a href="/admin/account" class="me"><b>{{.User.Name}}</b><small>{{roleLabel .User.Role}}</small></a>
+    <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="{{.CSRF}}"><button class="link">Salir</button></form>
   </div>
 </aside>
 <main class="main">

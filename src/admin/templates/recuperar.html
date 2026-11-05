@@ -7,7 +7,7 @@
 <p class="muted">Para el superadministrador. Pide a Nestor un <b>código de acceso</b> y fija una contraseña nueva. Si eres otro usuario, pídele al superadministrador que te la restablezca.</p>
 {{end}}
 {{if .Error}}<p class="alert err">{{.Error}}</p>{{end}}
-<form method="post" action="/admin/recuperar" class="stack" autocomplete="off">
+<form method="post" action="/admin/forgot-password" class="stack" autocomplete="off">
   <label>Código de acceso<input name="codigo" value="{{.Form.Get "codigo"}}" placeholder="NSA-XXXX-XXXX" class="code" maxlength="16" required><small>Empieza con NSA. Lo genera Nestor en Tiendas en línea, botón «Código de acceso». No es el código de instalación (NST).</small></label>
   {{if .SinAdmins}}<label>Tu nombre<input name="nombre" value="{{.Form.Get "nombre"}}" maxlength="160" required></label>{{end}}
   <label>Correo<input type="email" name="email" value="{{.Form.Get "email"}}" autocomplete="username" required></label>
@@ -15,5 +15,5 @@
   <label>Repite la contraseña<input type="password" name="password2" autocomplete="new-password" minlength="10" required></label>
   <button class="btn primary">{{if .SinAdmins}}Crear mi cuenta{{else}}Restablecer contraseña{{end}}</button>
 </form>
-<p class="small muted center"><a href="/admin/entrar">Volver a entrar</a></p>
+<p class="small muted center"><a href="/admin/login">Volver a entrar</a></p>
 {{end}}

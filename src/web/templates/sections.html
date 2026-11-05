@@ -7,7 +7,7 @@
 <section class="sec imgtext imgtext--{{settingS $s.S "side" "left"}}{{if not $img}} imgtext--noimg{{end}}"><div class="wrap imgtext__grid">
 {{with $img}}<div class="imgtext__media"><img src="{{.}}" alt="{{settingS $s.S "title" ""}}" loading="lazy"></div>{{end}}
 <div class="imgtext__body">{{with settingS $s.S "title" ""}}<h2 class="sec__title">{{.}}</h2>{{end}}<div class="prose">{{md (settingS $s.S "text" "")}}</div>
-{{with settingS $s.S "button" ""}}<a class="btn btn--primary" href="{{safeURL (settingS $s.S "link" "/catalogo")}}">{{.}} {{icon "arrow-right"}}</a>{{end}}</div>
+{{with settingS $s.S "button" ""}}<a class="btn btn--primary" href="{{safeURL (settingS $s.S "link" "/catalog")}}">{{.}} {{icon "arrow-right"}}</a>{{end}}</div>
 </div></section>{{end}}
 
 {{define "sec:double"}}{{$s := .S}}
@@ -45,7 +45,7 @@
 <div class="slider hero__main" data-slider data-autoplay="{{settingI $s.S "autoplay" 6}}">
 <div class="slider__track">
 {{if $s.Banners}}{{range $i, $b := $s.Banners}}{{template "slide" (dict "B" $b "I" $i "PD" $pd)}}{{end}}
-{{else}}<div class="slide slide--text"><div class="slide__text"><p class="eyebrow">Tienda en línea</p><h1>{{$pd.S.Name}}</h1><p>Compra desde casa y recoge en tienda.{{if $pd.Depts}} {{len $pd.Depts}} departamentos con los mismos precios de mostrador.{{end}}</p><a class="btn btn--primary" href="/catalogo">Ver catálogo {{icon "arrow-right"}}</a></div><span class="slide__art" aria-hidden="true">{{icon "bag"}}</span></div>{{end}}
+{{else}}<div class="slide slide--text"><div class="slide__text"><p class="eyebrow">Tienda en línea</p><h1>{{$pd.S.Name}}</h1><p>Compra desde casa y recoge en tienda.{{if $pd.Depts}} {{len $pd.Depts}} departamentos con los mismos precios de mostrador.{{end}}</p><a class="btn btn--primary" href="/catalog">Ver catálogo {{icon "arrow-right"}}</a></div><span class="slide__art" aria-hidden="true">{{icon "bag"}}</span></div>{{end}}
 </div>
 {{if gt (len $s.Banners) 1}}<button class="slider__nav slider__nav--prev" type="button" aria-label="Anterior">{{icon "chevron-left"}}</button><button class="slider__nav slider__nav--next" type="button" aria-label="Siguiente">{{icon "chevron-right"}}</button><div class="slider__dots"></div>{{end}}
 </div>
@@ -112,6 +112,6 @@
 <section class="sec wa-cta"><div class="wrap"><div class="wa-cta__box"><span class="wa-cta__ic">{{icon "whatsapp"}}</span><div class="wa-cta__txt"><h2>{{settingS $s.S "title" "¿Pedido grande o cotización?"}}</h2><p>{{settingS $s.S "text" ""}}</p></div><a class="btn btn--wa" href="{{waLink $pd.S.Contact.WhatsApp (printf "Hola %s, quiero hacer un pedido" $pd.S.Name)}}">{{icon "whatsapp"}}<span>{{settingS $s.S "button" "Escribir por WhatsApp"}}</span></a></div></div></section>{{end}}
 
 {{define "sec:locations"}}{{$s := .S}}
-<section class="sec locs"><div class="wrap"><div class="sec__head"><h2 class="sec__title">{{settingS $s.S "title" "Recoge en tienda"}}</h2><a class="sec__more" href="/sucursales">Ver todas {{icon "chevron-right"}}</a></div><div class="locs__grid">{{range $s.Pickup}}{{template "loc-card" .}}{{end}}</div></div></section>{{end}}
+<section class="sec locs"><div class="wrap"><div class="sec__head"><h2 class="sec__title">{{settingS $s.S "title" "Recoge en tienda"}}</h2><a class="sec__more" href="/locations">Ver todas {{icon "chevron-right"}}</a></div><div class="locs__grid">{{range $s.Pickup}}{{template "loc-card" .}}{{end}}</div></div></section>{{end}}
 
 {{define "loc-card"}}<div class="loc"><h3>{{icon "store"}}<span>{{.Name}}</span></h3>{{with .Address}}<p>{{.}}</p>{{end}}{{with .Hours}}<p class="muted">{{icon "clock"}} {{.}}</p>{{end}}{{with .MapURL}}<a class="sec__more" href="{{safeURL .}}" target="_blank" rel="noopener">Cómo llegar {{icon "chevron-right"}}</a>{{end}}</div>{{end}}

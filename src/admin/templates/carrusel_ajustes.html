@@ -1,7 +1,7 @@
 {{define "content"}}
 {{template "subnav-apariencia" .}}
 {{$f := .Form}}{{$csrf := .CSRF}}
-<form method="post" action="/admin/apariencia/carrusel/ajustes" class="card stack narrow-wide">
+<form method="post" action="/admin/appearance/carousel/settings" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="ajustes">
   <h2>Ajustes del carrusel</h2>
   <p class="small muted">Se aplican a todas las diapositivas. Si cambias el alto, revisa en «Carrusel de la portada» cómo queda cada imagen y reajústala si hace falta.</p>

@@ -130,7 +130,7 @@ func FooterExtraPages(cfg *storecfg.Config) []storecfg.Page {
 	}
 	var out []storecfg.Page
 	for _, p := range cfg.Pages {
-		if p.InFooter && !linked["/pagina/"+p.Slug] {
+		if p.InFooter && !linked["/page/"+p.Slug] {
 			out = append(out, p)
 		}
 	}

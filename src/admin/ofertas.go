@@ -389,7 +389,7 @@ func (h *Handler) ofertaGuardar(w http.ResponseWriter, r *http.Request) {
 			db.Model(&models.Offer{}).Where("id = ?", cur.ID).Update("deleted", true)
 			db.Where("tenant_id = ? AND offer_uuid = ?", t.ID, cur.SyncUUID).Delete(&models.OfferProductDiscount{})
 			h.touch(t.ID)
-			redirect(w, r, "/admin/catalogo/ofertas?aviso=guardado")
+			redirect(w, r, "/admin/catalog/offers?notice=saved")
 			return
 		}
 	default:
@@ -397,5 +397,5 @@ func (h *Handler) ofertaGuardar(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.touch(t.ID)
-	redirect(w, r, fmt.Sprintf("/admin/catalogo/ofertas/%d?aviso=guardado", cur.ID))
+	redirect(w, r, fmt.Sprintf("/admin/catalog/offers/%d?notice=saved", cur.ID))
 }

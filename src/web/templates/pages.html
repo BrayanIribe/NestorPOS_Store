@@ -8,20 +8,20 @@
 <div class="filters__head"><strong>Filtrar</strong><button class="icon-btn only-mobile" type="button" data-filters-close aria-label="Cerrar filtros">{{icon "x"}}</button></div>
 <form method="get" action="{{.Path}}" class="filters__form">
 {{if .Q}}<input type="hidden" name="q" value="{{.Q}}">{{end}}
-{{if .Sort}}<input type="hidden" name="orden" value="{{.Sort}}">{{end}}
+{{if .Sort}}<input type="hidden" name="sort" value="{{.Sort}}">{{end}}
 {{if .ShowDepts}}{{with .Depts}}<fieldset><legend>Departamento</legend>
 {{range .}}<a class="opt" href="{{.URL}}"><span>{{.Name}}</span><em>{{.Count}}</em></a>{{end}}
 </fieldset>{{end}}{{end}}
 {{with .Result.Families}}<fieldset><legend>Categoría</legend>
-<label class="opt opt--pick"><input type="radio" name="familia" value="" data-autosubmit{{if not $pd.Family}} checked{{end}}><span>Todas</span></label>
-{{range .}}<label class="opt opt--pick"><input type="radio" name="familia" value="{{.UUID}}" data-autosubmit{{if eq .UUID $pd.Family}} checked{{end}}><span>{{.Name}}</span><em>{{.Count}}</em></label>{{end}}
+<label class="opt opt--pick"><input type="radio" name="family" value="" data-autosubmit{{if not $pd.Family}} checked{{end}}><span>Todas</span></label>
+{{range .}}<label class="opt opt--pick"><input type="radio" name="family" value="{{.UUID}}" data-autosubmit{{if eq .UUID $pd.Family}} checked{{end}}><span>{{.Name}}</span><em>{{.Count}}</em></label>{{end}}
 </fieldset>{{end}}
 <fieldset><legend>Precio</legend>
 <div class="range"><input name="min" inputmode="decimal" placeholder="Mín" value="{{.MinQ}}" aria-label="Precio mínimo"><span>a</span><input name="max" inputmode="decimal" placeholder="Máx" value="{{.MaxQ}}" aria-label="Precio máximo"></div>
 {{if .Result.PriceMax}}<p class="muted small">De {{money .Result.PriceMin}} a {{money .Result.PriceMax}}</p>{{end}}
 <button class="btn btn--ghost btn--sm" type="submit">Aplicar</button>
 </fieldset>
-{{if .TracksStock}}<fieldset><legend>Disponibilidad</legend><label class="opt"><input type="checkbox" name="disponible" value="1" data-autosubmit{{if .InStock}} checked{{end}}><span>Sólo con existencia</span></label></fieldset>{{end}}
+{{if .TracksStock}}<fieldset><legend>Disponibilidad</legend><label class="opt"><input type="checkbox" name="in_stock" value="1" data-autosubmit{{if .InStock}} checked{{end}}><span>Sólo con existencia</span></label></fieldset>{{end}}
 </form>
 </aside>
 <section class="results">
@@ -30,7 +30,7 @@
 <div class="results__tools">
 <button class="btn btn--ghost btn--sm only-mobile" type="button" data-filters-open>{{icon "grid"}}Filtrar</button>
 <form method="get" action="{{.Path}}" class="sort">{{range .Hidden}}<input type="hidden" name="{{.K}}" value="{{.V}}">{{end}}
-<label><span class="only-desktop">Ordenar por</span><select name="orden" data-autosubmit aria-label="Ordenar">
+<label><span class="only-desktop">Ordenar por</span><select name="sort" data-autosubmit aria-label="Ordenar">
 <option value=""{{if eq .Sort ""}} selected{{end}}>Relevancia</option>
 <option value="price_asc"{{if eq .Sort "price_asc"}} selected{{end}}>Menor precio</option>
 <option value="price_desc"{{if eq .Sort "price_desc"}} selected{{end}}>Mayor precio</option>
@@ -61,7 +61,7 @@
 {{with $pl.Notice}}<p class="pdp__notice">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 {{with $p.OfferName}}<p class="pdp__offer">{{icon "tag"}}<span>{{.}}</span></p>{{end}}
 {{if $pd.TracksStock}}<p class="stock {{if $p.InStock}}{{if $p.LowStock}}stock--low{{else}}stock--ok{{end}}{{else}}stock--out{{end}}">{{if $p.InStock}}{{if $p.LowStock}}¡Últimas piezas!{{else}}{{icon "check"}}Disponible{{end}}{{else}}Agotado por ahora{{end}}</p>{{end}}
-{{if $p.InStock}}<form class="pdp__buy" action="/carrito/agregar" method="post" data-add>
+{{if $p.InStock}}<form class="pdp__buy" action="/cart/add" method="post" data-add>
 <input type="hidden" name="u" value="{{$p.UUID}}">
 {{template "qty" $p}}
 <button class="btn btn--primary btn--lg" type="submit">{{icon "cart"}}<span>Agregar al carrito</span></button>
@@ -86,8 +86,8 @@
 </div>
 {{template "foot" .}}{{end}}
 
-{{/* Panel lateral del carrito (lo pide store.js a /carrito/panel). Misma lógica que
-   la página /carrito; las cantidades se cambian aquí sin recargar. */}}
+{{/* Panel lateral del carrito (lo pide store.js a /cart/panel). Misma lógica que
+   la página /cart; las cantidades se cambian aquí sin recargar. */}}
 {{define "cart:panel"}}{{$cv := .CartView}}
 <div class="cartdrawer__head"><h2>Mi carrito{{if $cv.Count}} <span class="muted">({{$cv.Count}})</span>{{end}}</h2><button class="icon-btn" type="button" data-cart-close aria-label="Cerrar carrito">{{icon "x"}}</button></div>
 {{range $cv.Warnings}}<p class="notice notice--warn">{{icon "info"}}<span>{{.}}</span></p>{{end}}
@@ -97,9 +97,9 @@
 <a class="cline__img" href="{{.P.URL}}">{{template "pimg" .P}}</a>
 <div class="cline__info"><a class="cline__name" href="{{.P.URL}}">{{.P.Name}}</a>
 <p class="muted small">{{money .P.PriceCents}}{{if .P.IsBulk}} / {{.P.UnitLabel}}{{else}} c/u{{end}}{{if .P.CompareCents}} <s>{{money .P.CompareCents}}</s>{{end}}</p>
-<div class="cline__row"><form class="cline__qty" action="/carrito/actualizar" method="post" data-panel-line><input type="hidden" name="u" value="{{.P.UUID}}"><div class="qty qty--sm"><button type="button" data-step="-1" aria-label="Menos">{{icon "minus"}}</button><input name="q" value="{{.QtyInput}}" inputmode="{{if .P.IsBulk}}decimal{{else}}numeric{{end}}" autocomplete="off" aria-label="Cantidad"{{if .P.IsBulk}} data-bulk{{end}}><button type="button" data-step="1" aria-label="Más">{{icon "plus"}}</button></div></form>
+<div class="cline__row"><form class="cline__qty" action="/cart/update" method="post" data-panel-line><input type="hidden" name="u" value="{{.P.UUID}}"><div class="qty qty--sm"><button type="button" data-step="-1" aria-label="Menos">{{icon "minus"}}</button><input name="q" value="{{.QtyInput}}" inputmode="{{if .P.IsBulk}}decimal{{else}}numeric{{end}}" autocomplete="off" aria-label="Cantidad"{{if .P.IsBulk}} data-bulk{{end}}><button type="button" data-step="1" aria-label="Más">{{icon "plus"}}</button></div></form>
 <strong class="cline__total">{{money .LineCents}}</strong>
-<form action="/carrito/actualizar" method="post" data-panel-line><input type="hidden" name="u" value="{{.P.UUID}}"><input type="hidden" name="remove" value="1"><button class="icon-btn cline__rm" type="submit" aria-label="Quitar {{.P.Name}}">{{icon "trash"}}</button></form></div>
+<form action="/cart/update" method="post" data-panel-line><input type="hidden" name="u" value="{{.P.UUID}}"><input type="hidden" name="remove" value="1"><button class="icon-btn cline__rm" type="submit" aria-label="Quitar {{.P.Name}}">{{icon "trash"}}</button></form></div>
 </div></div>{{end}}
 </div>
 <div class="cartdrawer__foot">
@@ -108,7 +108,7 @@
 {{if $cv.BelowMin}}<p class="notice notice--warn">{{icon "info"}}<span>El pedido mínimo es de {{money $cv.MinOrderCents}}.</span></p>{{end}}
 <p class="muted small">Precios con impuestos incluidos. El envío se calcula al confirmar.</p>
 {{if not $cv.BelowMin}}<a class="btn btn--primary btn--block btn--lg" href="/checkout">{{icon "lock"}}<span>Ir a pagar</span></a>{{end}}
-<div class="cartdrawer__links"><a class="btn btn--ghost btn--block" href="/carrito">Ver carrito</a><button class="btn btn--ghost btn--block" type="button" data-cart-close>Seguir comprando</button></div>
+<div class="cartdrawer__links"><a class="btn btn--ghost btn--block" href="/cart">Ver carrito</a><button class="btn btn--ghost btn--block" type="button" data-cart-close>Seguir comprando</button></div>
 </div>
 {{else}}
 <div class="cartdrawer__empty">{{icon "cart"}}<p>Tu carrito está vacío.</p><button class="btn btn--primary" type="button" data-cart-close>Seguir comprando</button></div>
@@ -123,9 +123,9 @@
 {{range $cv.Lines}}<div class="line">
 <a class="line__img" href="{{.P.URL}}">{{template "pimg" .P}}</a>
 <div class="line__info"><a class="line__name" href="{{.P.URL}}">{{.P.Name}}</a><p class="muted small">{{money .P.PriceCents}}{{if .P.IsBulk}} / {{.P.UnitLabel}}{{else}} c/u{{end}}{{if .P.CompareCents}} <s>{{money .P.CompareCents}}</s>{{end}}</p></div>
-<form class="line__qty" action="/carrito/actualizar" method="post" data-cart-line><input type="hidden" name="u" value="{{.P.UUID}}"><div class="qty"><button type="button" data-step="-1" aria-label="Menos">{{icon "minus"}}</button><input name="q" value="{{.QtyInput}}" inputmode="{{if .P.IsBulk}}decimal{{else}}numeric{{end}}" autocomplete="off" aria-label="Cantidad"{{if .P.IsBulk}} data-bulk{{end}} data-autosubmit><button type="button" data-step="1" aria-label="Más">{{icon "plus"}}</button></div><noscript><button class="btn btn--ghost btn--sm">Actualizar</button></noscript></form>
+<form class="line__qty" action="/cart/update" method="post" data-cart-line><input type="hidden" name="u" value="{{.P.UUID}}"><div class="qty"><button type="button" data-step="-1" aria-label="Menos">{{icon "minus"}}</button><input name="q" value="{{.QtyInput}}" inputmode="{{if .P.IsBulk}}decimal{{else}}numeric{{end}}" autocomplete="off" aria-label="Cantidad"{{if .P.IsBulk}} data-bulk{{end}} data-autosubmit><button type="button" data-step="1" aria-label="Más">{{icon "plus"}}</button></div><noscript><button class="btn btn--ghost btn--sm">Actualizar</button></noscript></form>
 <strong class="line__total">{{money .LineCents}}</strong>
-<form action="/carrito/actualizar" method="post"><input type="hidden" name="u" value="{{.P.UUID}}"><input type="hidden" name="remove" value="1"><button class="icon-btn line__rm" type="submit" aria-label="Quitar {{.P.Name}}">{{icon "trash"}}</button></form>
+<form action="/cart/update" method="post"><input type="hidden" name="u" value="{{.P.UUID}}"><input type="hidden" name="remove" value="1"><button class="icon-btn line__rm" type="submit" aria-label="Quitar {{.P.Name}}">{{icon "trash"}}</button></form>
 </div>{{end}}
 </div>
 <aside class="summary">
@@ -146,8 +146,8 @@
 <div class="wrap page page--narrow"{{if .Edit}} data-block="checkout" data-label="Checkout"{{end}}>
 <h1 class="page__title">{{txt $cl.Title "Confirmar pedido"}}</h1>
 {{with $cl.Notice}}<p class="notice notice--info">{{icon "info"}}<span>{{.}}</span></p>{{end}}
-{{if .Customer}}<p class="notice notice--info">{{icon "user"}}<span>Compras como <strong>{{.Customer.Name}}</strong>; usamos los datos de tu cuenta. <a href="/cuenta">Mi cuenta</a></span></p>
-{{else}}<p class="notice notice--info">{{icon "user"}}<span>¿Tienes cuenta? <a href="/login?volver=/checkout">Entra</a> para usar tus datos y direcciones guardadas, o compra como invitado.</span></p>{{end}}
+{{if .Customer}}<p class="notice notice--info">{{icon "user"}}<span>Compras como <strong>{{.Customer.Name}}</strong>; usamos los datos de tu cuenta. <a href="/account">Mi cuenta</a></span></p>
+{{else}}<p class="notice notice--info">{{icon "user"}}<span>¿Tienes cuenta? <a href="/login?next=/checkout">Entra</a> para usar tus datos y direcciones guardadas, o compra como invitado.</span></p>{{end}}
 {{with $e.form}}<p class="notice notice--warn">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 <form class="checkout" action="/checkout" method="post" data-checkout novalidate>
 <div class="checkout__main">
@@ -192,7 +192,7 @@
 <div class="summary__row" data-for="delivery"><span>Envío</span><strong>{{if $co.ShippingCents}}{{money $co.ShippingCents}}{{else}}Gratis{{end}}</strong></div>
 <div class="summary__row summary__total"><span>Total</span><strong data-for="pickup">{{money $co.TotalPickup}}</strong><strong data-for="delivery">{{money $co.TotalDelivery}}</strong></div>
 <button class="btn btn--primary btn--block btn--lg" type="submit">{{icon "lock"}}<span>{{txt $cl.Button "Confirmar pedido"}}</span></button>
-<p class="muted small">Al confirmar aceptas los <a href="/pagina/terminos">términos</a> y el <a href="/pagina/aviso-de-privacidad">aviso de privacidad</a>.</p>
+<p class="muted small">Al confirmar aceptas los <a href="/page/terms">términos</a> y el <a href="/page/privacy">aviso de privacidad</a>.</p>
 </aside>
 </form>
 </div>
@@ -203,7 +203,7 @@
 {{if $ov.New}}<div class="success">{{icon "check"}}<div><h1>¡Gracias, {{$o.CustomerName}}!</h1><p>Recibimos tu pedido <strong>{{$o.Number}}</strong>.{{if $ov.SendOnWA}} Envíalo por WhatsApp para que la tienda lo confirme.{{else}} Te avisaremos cuando esté listo.{{end}}</p></div></div>
 {{else}}<h1 class="page__title">Pedido {{$o.Number}}</h1>{{end}}
 {{if eq $ov.PayResult "error"}}<p class="notice notice--warn">{{icon "info"}}<span>El pago no se completó. Puedes intentarlo de nuevo o elegir otra forma de pago con la tienda.</span></p>{{end}}
-{{if eq $ov.PayResult "pendiente"}}<p class="notice notice--info">{{icon "clock"}}<span>Tu pago está en proceso. Te confirmaremos en cuanto se acredite.</span></p>{{end}}
+{{if eq $ov.PayResult "pending"}}<p class="notice notice--info">{{icon "clock"}}<span>Tu pago está en proceso. Te confirmaremos en cuanto se acredite.</span></p>{{end}}
 {{if $ov.SendOnWA}}<a class="btn btn--wa btn--block btn--lg" href="{{$ov.WhatsAppURL}}" target="_blank" rel="noopener">{{icon "whatsapp"}}<span>Enviar pedido por WhatsApp</span></a>{{end}}
 {{if ne $o.Status "cancelled"}}<ol class="steps">{{range $ov.Steps}}<li class="{{if .Done}}is-done{{end}}{{if .Active}} is-active{{end}}"><span class="steps__dot">{{icon "check"}}</span><span>{{.Label}}</span></li>{{end}}</ol>
 {{else}}<p class="notice notice--warn">{{icon "info"}}<span>Este pedido fue cancelado.{{with $o.StatusNote}} {{.}}{{end}}</span></p>{{end}}
@@ -219,7 +219,7 @@
 <h2>Califica tu compra</h2>
 {{with $ov.ReviewMsg}}<p class="notice notice--info">{{icon "info"}}<span>{{.}}</span></p>{{end}}
 {{range .}}{{if .Done}}<div class="rv rv--done"><strong>{{.Name}}</strong><span class="muted small">{{icon "check"}} Calificado con {{.Rating}} de 5</span></div>
-{{else}}<form class="rv" method="post" action="/pedido/{{$o.PublicToken}}/resena">
+{{else}}<form class="rv" method="post" action="/order/{{$o.PublicToken}}/review">
 <input type="hidden" name="producto" value="{{.ProductUUID}}">
 <strong>{{.Name}}</strong>
 {{$pu := .ProductUUID}}<fieldset class="rv__stars"><legend class="sr-only">Calificación</legend><input type="radio" name="calificacion" value="5" id="rv-{{$pu}}-5" required><label for="rv-{{$pu}}-5" title="5 de 5">{{icon "star"}}</label><input type="radio" name="calificacion" value="4" id="rv-{{$pu}}-4" required><label for="rv-{{$pu}}-4" title="4 de 5">{{icon "star"}}</label><input type="radio" name="calificacion" value="3" id="rv-{{$pu}}-3" required><label for="rv-{{$pu}}-3" title="3 de 5">{{icon "star"}}</label><input type="radio" name="calificacion" value="2" id="rv-{{$pu}}-2" required><label for="rv-{{$pu}}-2" title="2 de 5">{{icon "star"}}</label><input type="radio" name="calificacion" value="1" id="rv-{{$pu}}-1" required><label for="rv-{{$pu}}-1" title="1 de 5">{{icon "star"}}</label></fieldset>

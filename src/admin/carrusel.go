@@ -261,8 +261,8 @@ func (h *Handler) renderCarrusel(w http.ResponseWriter, r *http.Request, v *view
 		v.Form.Set("alto", setting(hero, "height", "md"))
 		v.Form.Set("ancho", setting(hero, "layout", "full"))
 	}
-	// Edición de una diapositiva (?editar=N).
-	if s := r.URL.Query().Get("editar"); s != "" {
+	// Edición de una diapositiva (?edit=N).
+	if s := r.URL.Query().Get("edit"); s != "" {
 		if i, err := strconv.Atoi(s); err == nil && i >= 0 && i < len(cfg.Banners.Hero) {
 			b := cfg.Banners.Hero[i]
 			v.Data["editando"] = slideRow{Image: b, I: i, KindName: kindOf(b), State: b.SlideState(time.Now()), When: h.vigencia(b)}
@@ -398,9 +398,9 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 	if r.MultipartForm != nil {
 		f = url.Values(r.MultipartForm.Value)
 	}
-	back := "/admin/apariencia/carrusel"
+	back := "/admin/appearance/carousel"
 	if f.Get("accion") == "ajustes" {
-		v.Title, back = "Ajustes del carrusel", back+"/ajustes"
+		v.Title, back = "Ajustes del carrusel", back+"/settings"
 	}
 	fail := func(msg string) {
 		v.Error, v.Form = msg, f
@@ -571,7 +571,7 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 		}
 		link, ok := linkOK(f.Get("liga"))
 		if !ok {
-			fail("La liga debe ser una dirección de tu tienda (/catalogo, /d/…) o completa (https://…).")
+			fail("La liga debe ser una dirección de tu tienda (/catalog, /d/…) o completa (https://…).")
 			return
 		}
 		b.Link = link
@@ -727,5 +727,5 @@ func (h *Handler) carruselPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.touch(t.ID)
-	redirect(w, r, back+"?aviso=guardado")
+	redirect(w, r, back+"?notice=saved")
 }

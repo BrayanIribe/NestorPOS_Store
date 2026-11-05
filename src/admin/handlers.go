@@ -103,18 +103,18 @@ type Handler struct {
 	SMSBalance   func() (int, error) // saldo de SMS del cliente en nfact (-1 = sin paquete)
 }
 
-// avisos — mensajes de una sola vez tras una redirección (?aviso=clave).
+// avisos — mensajes de una sola vez tras una redirección (?notice=clave).
 var avisos = map[string]string{
-	"bienvenida":   "Tu cuenta quedó lista. Bienvenido a tu tienda.",
-	"guardado":     "Cambios guardados.",
-	"creado":       "Usuario creado. Compártele su correo y su contraseña.",
-	"contrasena":   "Contraseña actualizada.",
-	"borrado":      "Usuario eliminado.",
-	"recuperada":   "Contraseña restablecida. Ya estás dentro.",
-	"sin_permiso":  "Tu usuario no tiene acceso a esa sección.",
-	"sesion_cerro": "Tu sesión terminó. Vuelve a entrar.",
-	"archivado":    "Producto archivado: ya no aparece en la tienda.",
-	"fotos":        "Fotos agregadas.",
+	"welcome":       "Tu cuenta quedó lista. Bienvenido a tu tienda.",
+	"saved":         "Cambios guardados.",
+	"created":       "Usuario creado. Compártele su correo y su contraseña.",
+	"password":      "Contraseña actualizada.",
+	"deleted":       "Usuario eliminado.",
+	"recovered":     "Contraseña restablecida. Ya estás dentro.",
+	"no_access":     "Tu usuario no tiene acceso a esa sección.",
+	"session_ended": "Tu sesión terminó. Vuelve a entrar.",
+	"archived":      "Producto archivado: ya no aparece en la tienda.",
+	"photos":        "Fotos agregadas.",
 }
 
 type view struct {
@@ -140,7 +140,7 @@ func (h *Handler) base(r *http.Request, title, section string) *view {
 	if c := FromContext(r.Context()); c != nil {
 		v.User, v.CSRF = c.User, c.Session.CSRF
 	}
-	if k := r.URL.Query().Get("aviso"); k != "" {
+	if k := r.URL.Query().Get("notice"); k != "" {
 		v.Aviso = avisos[k]
 	}
 	return v
@@ -163,58 +163,58 @@ func redirect(w http.ResponseWriter, r *http.Request, to string) {
 // Routes monta /admin/*.
 func (h *Handler) Routes(r *mux.Router) {
 	a := r.PathPrefix("/admin").Subrouter()
-	a.HandleFunc("/entrar", h.loginPage).Methods("GET")
-	a.HandleFunc("/entrar", h.loginPost).Methods("POST")
-	a.HandleFunc("/salir", h.need("", h.logout)).Methods("POST")
-	a.HandleFunc("/recuperar", h.recoverPage).Methods("GET")
-	a.HandleFunc("/recuperar", h.recoverPost).Methods("POST")
+	a.HandleFunc("/login", h.loginPage).Methods("GET")
+	a.HandleFunc("/login", h.loginPost).Methods("POST")
+	a.HandleFunc("/logout", h.need("", h.logout)).Methods("POST")
+	a.HandleFunc("/forgot-password", h.recoverPage).Methods("GET")
+	a.HandleFunc("/forgot-password", h.recoverPost).Methods("POST")
 
 	a.HandleFunc("", h.need(SecInicio, h.inicio)).Methods("GET")
 	a.HandleFunc("/", h.need(SecInicio, h.inicio)).Methods("GET")
-	a.HandleFunc("/cuenta", h.need("", h.cuenta)).Methods("GET")
-	a.HandleFunc("/cuenta", h.need("", h.cuentaPost)).Methods("POST")
+	a.HandleFunc("/account", h.need("", h.cuenta)).Methods("GET")
+	a.HandleFunc("/account", h.need("", h.cuentaPost)).Methods("POST")
 
-	a.HandleFunc("/usuarios", h.need(SecUsuarios, h.usuarios)).Methods("GET")
-	a.HandleFunc("/usuarios", h.need(SecUsuarios, h.usuarioCrear)).Methods("POST")
-	a.HandleFunc("/usuarios/{id:[0-9]+}", h.need(SecUsuarios, h.usuarioEditar)).Methods("POST")
-	a.HandleFunc("/usuarios/{id:[0-9]+}/contrasena", h.need(SecUsuarios, h.usuarioContrasena)).Methods("POST")
-	a.HandleFunc("/usuarios/{id:[0-9]+}/borrar", h.need(SecUsuarios, h.usuarioBorrar)).Methods("POST")
+	a.HandleFunc("/users", h.need(SecUsuarios, h.usuarios)).Methods("GET")
+	a.HandleFunc("/users", h.need(SecUsuarios, h.usuarioCrear)).Methods("POST")
+	a.HandleFunc("/users/{id:[0-9]+}", h.need(SecUsuarios, h.usuarioEditar)).Methods("POST")
+	a.HandleFunc("/users/{id:[0-9]+}/password", h.need(SecUsuarios, h.usuarioContrasena)).Methods("POST")
+	a.HandleFunc("/users/{id:[0-9]+}/delete", h.need(SecUsuarios, h.usuarioBorrar)).Methods("POST")
 
-	a.HandleFunc("/conectores", h.need(SecConectores, h.conectores)).Methods("GET")
-	a.HandleFunc("/conectores", h.need(SecConectores, h.conectoresPost)).Methods("POST")
-	a.HandleFunc("/catalogo", h.need(SecCatalogo, h.catalogo)).Methods("GET")
-	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoNuevo)).Methods("GET")
-	a.HandleFunc("/catalogo/nuevo", h.need(SecCatalogo, h.productoGuardar)).Methods("POST")
-	a.HandleFunc("/catalogo/importar", h.need(SecCatalogo, h.importar)).Methods("GET")
-	a.HandleFunc("/catalogo/importar", h.need(SecCatalogo, h.importarSubir)).Methods("POST")
-	a.HandleFunc("/catalogo/importar/aplicar", h.need(SecCatalogo, h.importarAplicar)).Methods("POST")
-	a.HandleFunc("/catalogo/importar/{archivo:(?:plantilla|catalogo)\\.(?:csv|xlsx)}", h.need(SecCatalogo, h.importarDescargar)).Methods("GET")
-	a.HandleFunc("/catalogo/resenas", h.need(SecCatalogo, h.resenas)).Methods("GET")
-	a.HandleFunc("/catalogo/resenas", h.need(SecCatalogo, h.resenasPost)).Methods("POST")
-	a.HandleFunc("/catalogo/ofertas", h.need(SecCatalogo, h.ofertas)).Methods("GET")
-	a.HandleFunc("/catalogo/ofertas/nueva", h.need(SecCatalogo, h.ofertaNueva)).Methods("GET")
-	a.HandleFunc("/catalogo/ofertas/nueva", h.need(SecCatalogo, h.ofertaGuardar)).Methods("POST")
-	a.HandleFunc("/catalogo/ofertas/{id:[0-9]+}", h.need(SecCatalogo, h.ofertaVer)).Methods("GET")
-	a.HandleFunc("/catalogo/ofertas/{id:[0-9]+}", h.need(SecCatalogo, h.ofertaGuardar)).Methods("POST")
-	a.HandleFunc("/catalogo/departamentos", h.need(SecCatalogo, h.departamentos)).Methods("GET")
-	a.HandleFunc("/catalogo/departamentos", h.need(SecCatalogo, h.departamentosPost)).Methods("POST")
-	a.HandleFunc("/catalogo/{id:[0-9]+}", h.need(SecCatalogo, h.productoEditar)).Methods("GET")
-	a.HandleFunc("/catalogo/{id:[0-9]+}", h.need(SecCatalogo, h.productoGuardar)).Methods("POST")
-	a.HandleFunc("/catalogo/{id:[0-9]+}/archivar", h.need(SecCatalogo, h.productoArchivar)).Methods("POST")
-	a.HandleFunc("/catalogo/{id:[0-9]+}/publicar", h.need(SecCatalogo, h.productoPublicar)).Methods("POST")
-	a.HandleFunc("/catalogo/{id:[0-9]+}/fotos", h.need(SecCatalogo, h.fotosSubir)).Methods("POST")
-	a.HandleFunc("/catalogo/{id:[0-9]+}/fotos/{foto:[0-9]+}", h.need(SecCatalogo, h.fotoAccion)).Methods("POST")
+	a.HandleFunc("/connectors", h.need(SecConectores, h.conectores)).Methods("GET")
+	a.HandleFunc("/connectors", h.need(SecConectores, h.conectoresPost)).Methods("POST")
+	a.HandleFunc("/catalog", h.need(SecCatalogo, h.catalogo)).Methods("GET")
+	a.HandleFunc("/catalog/new", h.need(SecCatalogo, h.productoNuevo)).Methods("GET")
+	a.HandleFunc("/catalog/new", h.need(SecCatalogo, h.productoGuardar)).Methods("POST")
+	a.HandleFunc("/catalog/import", h.need(SecCatalogo, h.importar)).Methods("GET")
+	a.HandleFunc("/catalog/import", h.need(SecCatalogo, h.importarSubir)).Methods("POST")
+	a.HandleFunc("/catalog/import/apply", h.need(SecCatalogo, h.importarAplicar)).Methods("POST")
+	a.HandleFunc("/catalog/import/{file:(?:template|catalog)\\.(?:csv|xlsx)}", h.need(SecCatalogo, h.importarDescargar)).Methods("GET")
+	a.HandleFunc("/catalog/reviews", h.need(SecCatalogo, h.resenas)).Methods("GET")
+	a.HandleFunc("/catalog/reviews", h.need(SecCatalogo, h.resenasPost)).Methods("POST")
+	a.HandleFunc("/catalog/offers", h.need(SecCatalogo, h.ofertas)).Methods("GET")
+	a.HandleFunc("/catalog/offers/new", h.need(SecCatalogo, h.ofertaNueva)).Methods("GET")
+	a.HandleFunc("/catalog/offers/new", h.need(SecCatalogo, h.ofertaGuardar)).Methods("POST")
+	a.HandleFunc("/catalog/offers/{id:[0-9]+}", h.need(SecCatalogo, h.ofertaVer)).Methods("GET")
+	a.HandleFunc("/catalog/offers/{id:[0-9]+}", h.need(SecCatalogo, h.ofertaGuardar)).Methods("POST")
+	a.HandleFunc("/catalog/departments", h.need(SecCatalogo, h.departamentos)).Methods("GET")
+	a.HandleFunc("/catalog/departments", h.need(SecCatalogo, h.departamentosPost)).Methods("POST")
+	a.HandleFunc("/catalog/{id:[0-9]+}", h.need(SecCatalogo, h.productoEditar)).Methods("GET")
+	a.HandleFunc("/catalog/{id:[0-9]+}", h.need(SecCatalogo, h.productoGuardar)).Methods("POST")
+	a.HandleFunc("/catalog/{id:[0-9]+}/archive", h.need(SecCatalogo, h.productoArchivar)).Methods("POST")
+	a.HandleFunc("/catalog/{id:[0-9]+}/publish", h.need(SecCatalogo, h.productoPublicar)).Methods("POST")
+	a.HandleFunc("/catalog/{id:[0-9]+}/photos", h.need(SecCatalogo, h.fotosSubir)).Methods("POST")
+	a.HandleFunc("/catalog/{id:[0-9]+}/photos/{foto:[0-9]+}", h.need(SecCatalogo, h.fotoAccion)).Methods("POST")
 
-	a.HandleFunc("/pedidos", h.need(SecPedidos, h.pedidos)).Methods("GET")
-	a.HandleFunc("/pedidos/{id:[0-9]+}", h.need(SecPedidos, h.pedidoVer)).Methods("GET")
-	a.HandleFunc("/pedidos/{id:[0-9]+}", h.need(SecPedidos, h.pedidoAccion)).Methods("POST")
+	a.HandleFunc("/orders", h.need(SecPedidos, h.pedidos)).Methods("GET")
+	a.HandleFunc("/orders/{id:[0-9]+}", h.need(SecPedidos, h.pedidoVer)).Methods("GET")
+	a.HandleFunc("/orders/{id:[0-9]+}", h.need(SecPedidos, h.pedidoAccion)).Methods("POST")
 
-	a.HandleFunc("/apariencia", h.need(SecApariencia, h.apariencia)).Methods("GET")
-	a.HandleFunc("/apariencia", h.need(SecApariencia, h.aparienciaPost)).Methods("POST")
-	a.HandleFunc("/apariencia/carrusel", h.need(SecApariencia, h.carrusel)).Methods("GET")
-	a.HandleFunc("/apariencia/carrusel", h.need(SecApariencia, h.carruselPost)).Methods("POST")
-	a.HandleFunc("/apariencia/carrusel/ajustes", h.need(SecApariencia, h.carruselAjustes)).Methods("GET")
-	a.HandleFunc("/apariencia/carrusel/ajustes", h.need(SecApariencia, h.carruselPost)).Methods("POST")
+	a.HandleFunc("/appearance", h.need(SecApariencia, h.apariencia)).Methods("GET")
+	a.HandleFunc("/appearance", h.need(SecApariencia, h.aparienciaPost)).Methods("POST")
+	a.HandleFunc("/appearance/carousel", h.need(SecApariencia, h.carrusel)).Methods("GET")
+	a.HandleFunc("/appearance/carousel", h.need(SecApariencia, h.carruselPost)).Methods("POST")
+	a.HandleFunc("/appearance/carousel/settings", h.need(SecApariencia, h.carruselAjustes)).Methods("GET")
+	a.HandleFunc("/appearance/carousel/settings", h.need(SecApariencia, h.carruselPost)).Methods("POST")
 
 	h.routesTienda(a)
 	h.routesEditor(a)
@@ -225,15 +225,15 @@ func (h *Handler) need(section string, next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		cur := load(r)
 		if cur == nil {
-			to := "/admin/entrar"
+			to := "/admin/login"
 			if r.Method == http.MethodGet && r.URL.Path != "/admin" && r.URL.Path != "/admin/" {
-				to += "?volver=" + url.QueryEscape(r.URL.Path)
+				to += "?next=" + url.QueryEscape(r.URL.Path)
 			}
 			redirect(w, r, to)
 			return
 		}
 		if section != "" && !Can(cur.User.Role, section) {
-			redirect(w, r, "/admin?aviso=sin_permiso")
+			redirect(w, r, "/admin?notice=no_access")
 			return
 		}
 		if r.Method == http.MethodPost {
@@ -267,7 +267,7 @@ func (h *Handler) loginPage(w http.ResponseWriter, r *http.Request) {
 	if v.Tenant != nil {
 		v.SinAdmins = models.CountSuperadmins(v.Tenant.ID) == 0
 	}
-	v.Form.Set("volver", r.URL.Query().Get("volver"))
+	v.Form.Set("next", r.URL.Query().Get("next"))
 	render(w, tLogin, v)
 }
 
@@ -299,12 +299,12 @@ func (h *Handler) loginPost(w http.ResponseWriter, r *http.Request) {
 		render(w, tLogin, v)
 		return
 	}
-	redirect(w, r, volverSeguro(r.PostFormValue("volver")))
+	redirect(w, r, volverSeguro(r.PostFormValue("next")))
 }
 
 func (h *Handler) logout(w http.ResponseWriter, r *http.Request) {
 	Logout(w, r)
-	redirect(w, r, "/admin/entrar")
+	redirect(w, r, "/admin/login")
 }
 
 // ── Recuperar / crear superadmin con código de acceso ────────────────────────
@@ -395,14 +395,14 @@ func (h *Handler) recoverPost(w http.ResponseWriter, r *http.Request) {
 		}
 		log.Printf("[admin] superadmin %s creado con código de acceso desde %s", email, httpx.ClientIP(r))
 		_ = OpenSession(w, r, u)
-		redirect(w, r, "/admin?aviso=bienvenida")
+		redirect(w, r, "/admin?notice=welcome")
 		return
 	}
 	db.Model(&models.AdminUser{}).Where("id = ?", target.ID).Updates(map[string]any{"password_hash": hash, "active": true})
 	CloseUserSessions(target.ID, 0)
 	log.Printf("[admin] contraseña de %s restablecida con código de acceso desde %s", email, httpx.ClientIP(r))
 	_ = OpenSession(w, r, &target)
-	redirect(w, r, "/admin?aviso=recuperada")
+	redirect(w, r, "/admin?notice=recovered")
 }
 
 // CreateUser — alta con el hash ya calculado.
@@ -484,7 +484,7 @@ func (h *Handler) cuentaPost(w http.ResponseWriter, r *http.Request) {
 		CloseUserSessions(cur.User.ID, cur.Session.ID) // las otras sesiones se cierran
 	}
 	models.DB().Model(&models.AdminUser{}).Where("id = ?", cur.User.ID).Updates(upd)
-	redirect(w, r, "/admin/cuenta?aviso=guardado")
+	redirect(w, r, "/admin/account?notice=saved")
 }
 
 // ── Usuarios (superadmin) ────────────────────────────────────────────────────
@@ -526,7 +526,7 @@ func (h *Handler) usuarioCrear(w http.ResponseWriter, r *http.Request) {
 		fail(err.Error())
 		return
 	}
-	redirect(w, r, "/admin/usuarios?aviso=creado")
+	redirect(w, r, "/admin/users?notice=created")
 }
 
 // target — el usuario {id} de ESTA tienda.
@@ -567,7 +567,7 @@ func (h *Handler) usuarioEditar(w http.ResponseWriter, r *http.Request) {
 	if !active {
 		CloseUserSessions(u.ID, 0)
 	}
-	redirect(w, r, "/admin/usuarios?aviso=guardado")
+	redirect(w, r, "/admin/users?notice=saved")
 }
 
 func (h *Handler) usuarioContrasena(w http.ResponseWriter, r *http.Request) {
@@ -590,7 +590,7 @@ func (h *Handler) usuarioContrasena(w http.ResponseWriter, r *http.Request) {
 		except = cur.Session.ID
 	}
 	CloseUserSessions(u.ID, except)
-	redirect(w, r, "/admin/usuarios?aviso=contrasena")
+	redirect(w, r, "/admin/users?notice=password")
 }
 
 func (h *Handler) usuarioBorrar(w http.ResponseWriter, r *http.Request) {
@@ -612,5 +612,5 @@ func (h *Handler) usuarioBorrar(w http.ResponseWriter, r *http.Request) {
 	}
 	CloseUserSessions(u.ID, 0)
 	models.DB().Delete(&models.AdminUser{}, u.ID)
-	redirect(w, r, "/admin/usuarios?aviso=borrado")
+	redirect(w, r, "/admin/users?notice=deleted")
 }

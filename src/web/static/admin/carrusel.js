@@ -331,9 +331,9 @@
       var now = order();
       if (now === d.before) return;
       list.classList.add('is-saving');
-      fetch('/admin/apariencia/carrusel', { method: 'POST', credentials: 'same-origin',
+      fetch('/admin/appearance/carousel', { method: 'POST', credentials: 'same-origin',
         body: new URLSearchParams({ _csrf: list.dataset.csrf, accion: 'orden', orden: now }) })
-        .then(function (r) { location.href = (r.redirected && r.url.indexOf('aviso=guardado') > 0) ? r.url : '/admin/apariencia/carrusel'; })
+        .then(function (r) { location.href = (r.redirected && r.url.indexOf('aviso=guardado') > 0) ? r.url : '/admin/appearance/carousel'; })
         .catch(function () { location.reload(); });
     }
     list.addEventListener('pointerup', end);

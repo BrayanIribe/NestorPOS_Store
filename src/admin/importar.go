@@ -600,7 +600,7 @@ const previewRows = 300
 func (h *Handler) importar(w http.ResponseWriter, r *http.Request) {
 	v := h.base(r, "Importar", SecCatalogo)
 	v.Data["cols"] = importCols
-	if tok := r.URL.Query().Get("hecho"); tok != "" {
+	if tok := r.URL.Query().Get("done"); tok != "" {
 		if p := getPending(tok, v.User.ID); p != nil && p.Result != nil {
 			v.Data["hecho"] = p.Result
 			v.Data["archivo"] = p.File.Name
@@ -693,7 +693,7 @@ func (h *Handler) importarAplicar(w http.ResponseWriter, r *http.Request) {
 	p.Result = res
 	pending.Unlock()
 	h.touch(v.Tenant.ID)
-	redirect(w, r, "/admin/catalogo/importar?hecho="+url.QueryEscape(tok))
+	redirect(w, r, "/admin/catalog/import?done="+url.QueryEscape(tok))
 }
 
 // ── Plantilla y exportación ──────────────────────────────────────────────────
@@ -747,19 +747,19 @@ func (h *Handler) importarDescargar(w http.ResponseWriter, r *http.Request) {
 	}
 	var rows [][]string
 	switch kind {
-	case "plantilla":
+	case "template":
 		ex1, ex2 := make([]string, len(importCols)), make([]string, len(importCols))
 		for i, c := range importCols {
 			ex1[i], ex2[i] = c.Example1, c.Example2
 		}
 		rows = [][]string{ex1, ex2}
-	case "catalogo":
+	case "catalog":
 		rows = h.exportRows(v.Tenant.ID)
 	default:
 		http.NotFound(w, r)
 		return
 	}
-	file := kind + "-" + time.Now().Format("2006-01-02") + "." + ext
+	file := map[string]string{"template": "plantilla", "catalog": "catalogo"}[kind] + "-" + time.Now().Format("2006-01-02") + "." + ext
 	switch ext {
 	case "csv":
 		w.Header().Set("Content-Type", "text/csv; charset=utf-8")

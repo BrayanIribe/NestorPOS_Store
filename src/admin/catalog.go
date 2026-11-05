@@ -212,20 +212,20 @@ func (h *Handler) catalogo(w http.ResponseWriter, r *http.Request) {
 	if s := strings.TrimSpace(qs.Get("q")); s != "" {
 		q = q.Where("search_text LIKE ?", "%"+textutil.Fold(s)+"%")
 	}
-	if d := qs.Get("dep"); d != "" {
+	if d := qs.Get("dept"); d != "" {
 		q = q.Where("department_uuid = ?", d)
 	}
-	switch qs.Get("estado") {
-	case "publicados":
+	switch qs.Get("status") {
+	case "published":
 		q = q.Where("is_hidden = ?", false)
-	case "ocultos":
+	case "hidden":
 		q = q.Where("is_hidden = ?", true)
-	case "sin_foto":
+	case "no_photo":
 		q = q.Where("has_image = ?", false)
-	case "agotados":
+	case "out_of_stock":
 		q = q.Where("stock_tracked = ? AND available <= 0", true)
 	}
-	if o := qs.Get("origen"); o == "manual" || o == "npos" {
+	if o := qs.Get("source"); o == "manual" || o == "npos" {
 		q = q.Where("source = ?", o)
 	}
 	var total int64
@@ -518,7 +518,7 @@ func (h *Handler) afterSave(w http.ResponseWriter, r *http.Request, v *view, p *
 		return
 	}
 	h.touch(v.Tenant.ID)
-	redirect(w, r, fmt.Sprintf("/admin/catalogo/%d?aviso=guardado", p.ID))
+	redirect(w, r, fmt.Sprintf("/admin/catalog/%d?notice=saved", p.ID))
 }
 
 // touch — el sitio ve el cambio ya (cachés por versión de contenido).
@@ -549,7 +549,7 @@ func (h *Handler) productoArchivar(w http.ResponseWriter, r *http.Request) {
 		return recount(tx, v.Tenant.ID)
 	})
 	h.touch(v.Tenant.ID)
-	redirect(w, r, "/admin/catalogo?aviso=archivado")
+	redirect(w, r, "/admin/catalog?notice=archived")
 }
 
 // productoPublicar — interruptor rápido desde la lista.
@@ -569,9 +569,9 @@ func (h *Handler) productoPublicar(w http.ResponseWriter, r *http.Request) {
 		return recount(tx, v.Tenant.ID)
 	})
 	h.touch(v.Tenant.ID)
-	back := r.PostFormValue("volver")
-	if !strings.HasPrefix(back, "/admin/catalogo") {
-		back = "/admin/catalogo"
+	back := r.PostFormValue("next")
+	if !strings.HasPrefix(back, "/admin/catalog") {
+		back = "/admin/catalog"
 	}
 	redirect(w, r, back)
 }
@@ -644,7 +644,7 @@ func (h *Handler) fotosSubir(w http.ResponseWriter, r *http.Request) {
 		fail("Algunas fotos no se subieron: " + strings.Join(problems, "; ") + ".")
 		return
 	}
-	redirect(w, r, fmt.Sprintf("/admin/catalogo/%d?aviso=fotos#fotos", p.ID))
+	redirect(w, r, fmt.Sprintf("/admin/catalog/%d?notice=photos#fotos", p.ID))
 }
 
 func (h *Handler) fotoAccion(w http.ResponseWriter, r *http.Request) {
@@ -695,7 +695,7 @@ func (h *Handler) fotoAccion(w http.ResponseWriter, r *http.Request) {
 		return syncMain(tx, v.Tenant.ID, p.SyncUUID)
 	})
 	h.touch(v.Tenant.ID)
-	redirect(w, r, fmt.Sprintf("/admin/catalogo/%d#fotos", p.ID))
+	redirect(w, r, fmt.Sprintf("/admin/catalog/%d#fotos", p.ID))
 }
 
 // ── Departamentos y familias ─────────────────────────────────────────────────
@@ -783,5 +783,5 @@ func (h *Handler) departamentosPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.touch(t.ID)
-	redirect(w, r, "/admin/catalogo/departamentos?aviso=guardado")
+	redirect(w, r, "/admin/catalog/departments?notice=saved")
 }

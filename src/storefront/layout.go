@@ -43,7 +43,7 @@ func floats(cfg *storecfg.Config, si *StoreInfo, path, product string) []FloatVi
 				continue
 			}
 		case "no_checkout":
-			if strings.HasPrefix(path, "/checkout") || strings.HasPrefix(path, "/carrito") {
+			if strings.HasPrefix(path, "/checkout") || strings.HasPrefix(path, "/cart") {
 				continue
 			}
 		}
@@ -69,7 +69,7 @@ func floats(cfg *storecfg.Config, si *StoreInfo, path, product string) []FloatVi
 				v.Href = theme.SafeURL("mailto:" + e)
 			}
 		case "location":
-			v.Href = theme.SafeURL(firstNonEmpty(val, si.Contact.MapURL, "/sucursales"))
+			v.Href = theme.SafeURL(firstNonEmpty(val, si.Contact.MapURL, "/locations"))
 			v.External = strings.HasPrefix(string(v.Href), "http")
 		case "top":
 			v.Href, v.Top = "#main", true

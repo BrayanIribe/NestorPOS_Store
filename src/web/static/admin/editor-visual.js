@@ -519,7 +519,7 @@
       grid.appendChild(el('button', { type: 'button', class: 'ev-card', onclick: function () {
         closeModal();
         var it = { id: uid(t.type), type: t.type };
-        if (t.type === 'link') { it.label = 'Nueva liga'; it.url = '/catalogo'; }
+        if (t.type === 'link') { it.label = 'Nueva liga'; it.url = '/catalog'; }
         var h = clone(S.header);
         h.custom = true;
         h.right = (h.right || []).slice();
@@ -545,7 +545,7 @@
       grid.appendChild(el('button', { type: 'button', class: 'ev-card', onclick: function () {
         closeModal();
         var b = { id: uid(t.type), type: t.type, title: t.title || '' };
-        if (t.type === 'links') b.links = [{ label: 'Preguntas frecuentes', url: '/pagina/preguntas-frecuentes' }];
+        if (t.type === 'links') b.links = [{ label: 'Preguntas frecuentes', url: '/page/faq' }];
         if (t.type === 'text') b.text = 'Cuéntales a tus clientes quién eres.';
         editFooter(function (f) { f.blocks.push(b); });
         S.sel = { kind: 'fblock', id: b.id };
@@ -663,7 +663,7 @@
       } else if (f.type === 'image') {
         input = imageField(cur, f, function (url) { s.settings[f.key] = url; save(true); renderProps(); });
       } else if (f.type === 'link') {
-        input = textInput(cur, function (v) { s.settings[f.key] = v; }, { placeholder: '/catalogo o https://…' });
+        input = textInput(cur, function (v) { s.settings[f.key] = v; }, { placeholder: '/catalog o https://…' });
       } else {
         input = textInput(cur, function (v) { s.settings[f.key] = v; });
       }
@@ -694,7 +694,7 @@
     if (it.type === 'link') {
       var mut = function () { var h = clone(S.header); h.custom = true; var x = findIn(h, id); return x; };
       box.appendChild(field('Texto', textInput(it.label, function (v) { var x = mut(); x.it.label = v; S.header = x.h; }, { maxlength: '40' })));
-      box.appendChild(field('Liga', textInput(it.url, function (v) { var x = mut(); x.it.url = v; S.header = x.h; }, { placeholder: '/catalogo o https://…' }), 'Una página de tu tienda (/ofertas) o una dirección completa.'));
+      box.appendChild(field('Liga', textInput(it.url, function (v) { var x = mut(); x.it.url = v; S.header = x.h; }, { placeholder: '/catalog o https://…' }), 'Una página de tu tienda (/ofertas) o una dirección completa.'));
     }
     if (it.type === 'whatsapp') box.appendChild(el('p', { class: 'small ev-hint', text: 'Usa el número de Tienda › General › Contacto.' }));
     if (!ty.required) {
@@ -803,13 +803,13 @@
       (b.links || []).forEach(function (l, li) {
         list.appendChild(el('div', { class: 'ev-linkrow' }, [
           textInput(l.label, function (v) { mut(function (x) { x.links[li].label = v; }); }, { placeholder: 'Texto', maxlength: '40' }),
-          textInput(l.url, function (v) { mut(function (x) { x.links[li].url = v; }); }, { placeholder: '/pagina/… o https://…' }),
+          textInput(l.url, function (v) { mut(function (x) { x.links[li].url = v; }); }, { placeholder: '/page/… o https://…' }),
           el('button', { type: 'button', class: 'ev-x', title: 'Quitar liga', onclick: function () { mut(function (x) { x.links.splice(li, 1); }); save(true); renderTree(); renderProps(); } }, 'Quitar')
         ]));
       });
       box.appendChild(field('Ligas', list, 'Arrástralas en la lista de la izquierda, también a otra columna.'));
       if ((b.links || []).length < 8) box.appendChild(el('button', { type: 'button', class: 'btn small', text: 'Agregar liga', onclick: function () {
-        mut(function (x) { x.links = (x.links || []).concat([{ label: 'Nueva liga', url: '/catalogo' }]); }); save(true); renderTree(); renderProps();
+        mut(function (x) { x.links = (x.links || []).concat([{ label: 'Nueva liga', url: '/catalog' }]); }); save(true); renderTree(); renderProps();
       } }));
     }
     box.appendChild(el('div', { class: 'ev-pacts' }, [el('button', { type: 'button', class: 'btn small danger', text: 'Quitar del pie', onclick: function () {
@@ -826,7 +826,7 @@
     function mut(fn, now) { editFloats(function (f) { var j = -1; f.buttons.forEach(function (x, k) { if (x.id === id) j = k; }); fn(f.buttons[j]); }); save(now); if (now) { renderTree(); renderProps(); } }
     box.appendChild(field('Texto del botón', textInput(b.label, function (v) { mut(function (x) { x.label = v; }); }, { maxlength: '30' })));
     var val = { whatsapp: ['Número de WhatsApp', c.whatsapp, 'Vacío = el de Contacto'], phone: ['Teléfono', c.phone || c.whatsapp, 'Vacío = el de Contacto'],
-      email: ['Correo', c.email, 'Vacío = el de Contacto'], location: ['Liga del mapa', c.map_url || '/sucursales', 'Vacío = tu mapa o la página de sucursales'],
+      email: ['Correo', c.email, 'Vacío = el de Contacto'], location: ['Liga del mapa', c.map_url || '/locations', 'Vacío = tu mapa o la página de sucursales'],
       link: ['Liga', '', 'Una página de tu tienda o una dirección completa'], messenger: ['Liga de Messenger', 'https://m.me/tu.pagina', 'Vacío = se arma con tu Facebook'],
       instagram: ['Liga de Instagram', c.instagram, 'Vacío = la de Redes'] }[b.type];
     if (val) box.appendChild(field(val[0], textInput(b.value, function (v) { mut(function (x) { x.value = v; }); }, { placeholder: val[1] || '' }), val[2]));

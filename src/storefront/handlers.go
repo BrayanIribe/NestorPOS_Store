@@ -22,42 +22,34 @@ import (
 func (s *Server) Routes(r *mux.Router) {
 	h := func(fn http.HandlerFunc) http.HandlerFunc { return s.withTenant(fn) }
 	r.HandleFunc("/", h(s.Home)).Methods("GET", "HEAD")
-	r.HandleFunc("/catalogo", h(s.Catalog)).Methods("GET", "HEAD")
+	r.HandleFunc("/catalog", h(s.Catalog)).Methods("GET", "HEAD")
 	r.HandleFunc("/d/{slug}", h(s.Department)).Methods("GET", "HEAD")
-	r.HandleFunc("/buscar", h(s.Search)).Methods("GET", "HEAD")
-	r.HandleFunc("/ofertas", h(s.Offers)).Methods("GET", "HEAD")
+	r.HandleFunc("/search", h(s.Search)).Methods("GET", "HEAD")
+	r.HandleFunc("/offers", h(s.Offers)).Methods("GET", "HEAD")
 	r.HandleFunc("/p/{slug}", h(s.Product)).Methods("GET", "HEAD")
-	r.HandleFunc("/carrito", h(s.CartPage)).Methods("GET")
-	r.HandleFunc("/cuenta", h(s.AccountPanel)).Methods("GET")
-	r.HandleFunc("/cuenta", h(s.AccountUpdate)).Methods("POST")
+	r.HandleFunc("/cart", h(s.CartPage)).Methods("GET")
+	r.HandleFunc("/account", h(s.AccountPanel)).Methods("GET")
+	r.HandleFunc("/account", h(s.AccountUpdate)).Methods("POST")
 	r.HandleFunc("/login", h(s.AccountLogin)).Methods("GET", "POST")
-	// La liga vieja sigue sirviendo (correos y marcadores ya enviados).
-	r.HandleFunc("/cuenta/entrar", func(w http.ResponseWriter, r *http.Request) {
-		to := "/login"
-		if r.URL.RawQuery != "" {
-			to += "?" + r.URL.RawQuery
-		}
-		http.Redirect(w, r, to, http.StatusMovedPermanently)
-	}).Methods("GET")
-	r.HandleFunc("/cuenta/salir", h(s.AccountLogout)).Methods("POST")
-	r.HandleFunc("/cuenta/registro", h(s.AccountRegister)).Methods("GET", "POST")
-	r.HandleFunc("/cuenta/verificar", h(s.AccountVerify)).Methods("GET", "POST")
-	r.HandleFunc("/cuenta/recuperar", h(s.AccountRecover)).Methods("GET", "POST")
-	r.HandleFunc("/cuenta/restablecer", h(s.AccountReset)).Methods("GET", "POST")
-	r.HandleFunc("/carrito/agregar", h(s.CartAdd)).Methods("POST")
-	r.HandleFunc("/carrito/panel", h(s.CartPanel)).Methods("GET")
-	r.HandleFunc("/carrito/actualizar", h(s.CartUpdate)).Methods("POST")
+	r.HandleFunc("/logout", h(s.AccountLogout)).Methods("POST")
+	r.HandleFunc("/register", h(s.AccountRegister)).Methods("GET", "POST")
+	r.HandleFunc("/verify", h(s.AccountVerify)).Methods("GET", "POST")
+	r.HandleFunc("/forgot-password", h(s.AccountRecover)).Methods("GET", "POST")
+	r.HandleFunc("/reset-password", h(s.AccountReset)).Methods("GET", "POST")
+	r.HandleFunc("/cart/add", h(s.CartAdd)).Methods("POST")
+	r.HandleFunc("/cart/panel", h(s.CartPanel)).Methods("GET")
+	r.HandleFunc("/cart/update", h(s.CartUpdate)).Methods("POST")
 	r.HandleFunc("/checkout", h(s.CheckoutPage)).Methods("GET")
 	r.HandleFunc("/checkout", h(s.CheckoutSubmit)).Methods("POST")
-	r.HandleFunc("/pedido/{token}", h(func(w http.ResponseWriter, r *http.Request) { s.OrderPage(w, r, mux.Vars(r)["token"]) })).Methods("GET")
-	r.HandleFunc("/pedido/{token}/resena", h(s.ReviewSubmit)).Methods("POST")
-	r.HandleFunc("/pagina/{slug}", h(s.ContentPage)).Methods("GET", "HEAD")
-	r.HandleFunc("/sucursales", h(s.Locations)).Methods("GET", "HEAD")
-	r.HandleFunc("/api/sugerencias", h(s.Suggest)).Methods("GET")
+	r.HandleFunc("/order/{token}", h(func(w http.ResponseWriter, r *http.Request) { s.OrderPage(w, r, mux.Vars(r)["token"]) })).Methods("GET")
+	r.HandleFunc("/order/{token}/review", h(s.ReviewSubmit)).Methods("POST")
+	r.HandleFunc("/page/{slug}", h(s.ContentPage)).Methods("GET", "HEAD")
+	r.HandleFunc("/locations", h(s.Locations)).Methods("GET", "HEAD")
+	r.HandleFunc("/api/suggest", h(s.Suggest)).Methods("GET")
 	r.HandleFunc("/robots.txt", h(s.Robots)).Methods("GET")
 	r.HandleFunc("/manifest.webmanifest", h(s.Manifest)).Methods("GET")
 	r.HandleFunc("/sitemap.xml", h(s.Sitemap)).Methods("GET")
-	r.HandleFunc("/api/pagos/mercadopago/{tenant}", func(w http.ResponseWriter, r *http.Request) {
+	r.HandleFunc("/api/payments/mercadopago/{tenant}", func(w http.ResponseWriter, r *http.Request) {
 		s.MercadoPagoWebhook(w, r, mux.Vars(r)["tenant"])
 	}).Methods("POST")
 }
@@ -115,15 +107,15 @@ func pesosToCents(s string) int64 {
 
 func (s *Server) listing(r *http.Request, cat *catalog.Catalog, q catalog.Query, pd *PageData) {
 	q.Page = queryInt(r, "page")
-	q.Sort = r.URL.Query().Get("orden")
-	q.FamilyUUID = r.URL.Query().Get("familia")
+	q.Sort = r.URL.Query().Get("sort")
+	q.FamilyUUID = r.URL.Query().Get("family")
 	q.MinCents = pesosToCents(r.URL.Query().Get("min"))
 	q.MaxCents = pesosToCents(r.URL.Query().Get("max"))
-	q.InStock = r.URL.Query().Get("disponible") == "1"
+	q.InStock = r.URL.Query().Get("in_stock") == "1"
 	res := cat.Search(q)
 	pd.Result, pd.Sort, pd.Family, pd.InStock = &res, q.Sort, q.FamilyUUID, q.InStock
 	pd.MinQ, pd.MaxQ = r.URL.Query().Get("min"), r.URL.Query().Get("max")
-	for _, k := range []string{"q", "familia", "min", "max", "disponible"} {
+	for _, k := range []string{"q", "family", "min", "max", "in_stock"} {
 		if v := r.URL.Query().Get(k); v != "" {
 			pd.Hidden = append(pd.Hidden, KV{k, v})
 		}
@@ -169,7 +161,7 @@ func (s *Server) Catalog(w http.ResponseWriter, r *http.Request) {
 	pd, cat, _ := s.base(w, r)
 	pd.Title, pd.ShowDepts = "Catálogo", true
 	s.listing(r, cat, catalog.Query{}, pd)
-	pd.Crumbs = []Crumb{{"Inicio", "/"}, {"Catálogo", "/catalogo"}}
+	pd.Crumbs = []Crumb{{"Inicio", "/"}, {"Catálogo", "/catalog"}}
 	pd.Meta.Title = "Catálogo · " + pd.S.Name
 	pd.Meta.Description = fmt.Sprintf("Compra en línea en %s: %d productos.", pd.S.Name, pd.Result.Total)
 	s.render(w, r, pd, "page:listing", http.StatusOK)
@@ -179,7 +171,7 @@ func (s *Server) Offers(w http.ResponseWriter, r *http.Request) {
 	pd, cat, _ := s.base(w, r)
 	pd.Title = "Ofertas"
 	s.listing(r, cat, catalog.Query{OnlyOffers: true}, pd)
-	pd.Crumbs = []Crumb{{"Inicio", "/"}, {"Ofertas", "/ofertas"}}
+	pd.Crumbs = []Crumb{{"Inicio", "/"}, {"Ofertas", "/offers"}}
 	pd.Meta.Title = "Ofertas · " + pd.S.Name
 	s.render(w, r, pd, "page:listing", http.StatusOK)
 }
@@ -327,7 +319,7 @@ func mimeFor(u string) string {
 func (s *Server) Robots(w http.ResponseWriter, r *http.Request) {
 	pd, _, _ := s.base(w, r)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	fmt.Fprintf(w, "User-agent: *\nDisallow: /carrito\nDisallow: /checkout\nDisallow: /pedido/\nDisallow: /buscar\nDisallow: /_editor\nDisallow: /admin\nAllow: /\n\nSitemap: %s/sitemap.xml\n", pd.S.URL)
+	fmt.Fprintf(w, "User-agent: *\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order/\nDisallow: /search\nDisallow: /_editor\nDisallow: /admin\nAllow: /\n\nSitemap: %s/sitemap.xml\n", pd.S.URL)
 }
 
 func (s *Server) Sitemap(w http.ResponseWriter, r *http.Request) {
@@ -342,7 +334,7 @@ func (s *Server) Sitemap(w http.ResponseWriter, r *http.Request) {
 		URLs    []u      `xml:"url"`
 	}
 	out := set{NS: "http://www.sitemaps.org/schemas/sitemap/0.9"}
-	out.URLs = append(out.URLs, u{Loc: pd.S.URL + "/"}, u{Loc: pd.S.URL + "/catalogo"})
+	out.URLs = append(out.URLs, u{Loc: pd.S.URL + "/"}, u{Loc: pd.S.URL + "/catalog"})
 	for _, d := range pd.Depts {
 		out.URLs = append(out.URLs, u{Loc: pd.S.URL + d.URL})
 	}
@@ -354,7 +346,7 @@ func (s *Server) Sitemap(w http.ResponseWriter, r *http.Request) {
 		out.URLs = append(out.URLs, u{pd.S.URL + p.URL, lm})
 	}
 	for _, pg := range pd.Cfg.Pages {
-		out.URLs = append(out.URLs, u{Loc: pd.S.URL + "/pagina/" + pg.Slug})
+		out.URLs = append(out.URLs, u{Loc: pd.S.URL + "/page/" + pg.Slug})
 	}
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.Header().Set("Cache-Control", "public, max-age=3600")

@@ -1,10 +1,10 @@
 {{define "content"}}
 {{$p := index .Data "producto"}}{{$npos := index .Data "npos"}}{{$f := .Form}}{{$csrf := .CSRF}}
-<p class="muted small"><a href="/admin/catalogo">Catálogo</a> › {{if $p}}{{$p.Name}}{{else}}Nuevo producto{{end}}
+<p class="muted small"><a href="/admin/catalog">Catálogo</a> › {{if $p}}{{$p.Name}}{{else}}Nuevo producto{{end}}
   {{if $p}}· Precio al público <b>{{index .Data "precioPublico"}}</b>{{with index .Data "urlPublica"}}{{if not $p.IsHidden}} · <a href="{{.}}" target="_blank" rel="noopener">Ver en la tienda</a>{{end}}{{end}}{{end}}</p>
 {{if $npos}}<p class="alert warn">Este producto viene de <b>Nestor POS</b>: el nombre, los códigos, el precio, los impuestos y la existencia se cambian en la caja. Aquí decides lo de la web: publicar, destacar, fotos, marca y descripción.</p>{{end}}
 
-<form method="post" action="{{if $p}}/admin/catalogo/{{$p.ID}}{{else}}/admin/catalogo/nuevo{{end}}" class="grid2" autocomplete="off">
+<form method="post" action="{{if $p}}/admin/catalog/{{$p.ID}}{{else}}/admin/catalog/new{{end}}" class="grid2" autocomplete="off">
   <input type="hidden" name="_csrf" value="{{$csrf}}">
   <div class="card stack">
     <h2>Datos</h2>
@@ -59,7 +59,7 @@
     <div class="gitem">
       <img src="{{$ft.URL}}" alt="">
       {{if eq $i 0}}<span class="tag main">Principal</span>{{end}}
-      <form method="post" action="/admin/catalogo/{{$p.ID}}/fotos/{{$ft.ID}}" class="gtools">
+      <form method="post" action="/admin/catalog/{{$p.ID}}/photos/{{$ft.ID}}" class="gtools">
         <input type="hidden" name="_csrf" value="{{$csrf}}">
         <button name="accion" value="antes" title="Mover antes">&lsaquo;</button>
         {{if ne $i 0}}<button name="accion" value="principal" title="Hacer principal">Principal</button>{{end}}
@@ -70,7 +70,7 @@
     {{end}}
   </div>
   {{end}}
-  <form method="post" action="/admin/catalogo/{{$p.ID}}/fotos" enctype="multipart/form-data" class="inline">
+  <form method="post" action="/admin/catalog/{{$p.ID}}/photos" enctype="multipart/form-data" class="inline">
     <input type="hidden" name="_csrf" value="{{$csrf}}">
     <input type="file" name="fotos" accept="image/jpeg,image/png,image/webp,image/gif" multiple required>
     <button class="btn small">Subir fotos</button>
@@ -81,7 +81,7 @@
 <div class="card">
   <details>
     <summary class="danger">Archivar producto</summary>
-    <form method="post" action="/admin/catalogo/{{$p.ID}}/archivar" class="inline">
+    <form method="post" action="/admin/catalog/{{$p.ID}}/archive" class="inline">
       <input type="hidden" name="_csrf" value="{{$csrf}}">
       <span class="small">Sale de la tienda y del catálogo. Los pedidos que ya lo tienen no cambian.</span>
       <button class="btn small danger">Sí, archivar</button>

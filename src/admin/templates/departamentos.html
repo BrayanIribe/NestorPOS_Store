@@ -1,7 +1,7 @@
 {{define "content"}}
 {{template "subnav" .}}
 {{$csrf := .CSRF}}
-<form method="post" action="/admin/catalogo/departamentos" class="inline card">
+<form method="post" action="/admin/catalog/departments" class="inline card">
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="crear_dep">
   <input name="nombre" maxlength="160" placeholder="Nuevo departamento" required>
   <button class="btn small primary">Agregar departamento</button>
@@ -10,13 +10,13 @@
 <div class="card dep">
   <div class="dep-head">
     {{if .Manual}}
-    <form method="post" action="/admin/catalogo/departamentos" class="inline grow">
+    <form method="post" action="/admin/catalog/departments" class="inline grow">
       <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="renombrar_dep"><input type="hidden" name="uuid" value="{{.SyncUUID}}">
       <input name="nombre" value="{{.Name}}" maxlength="160" class="strong"><button class="btn small">Renombrar</button>
     </form>
     {{else}}<b class="grow">{{.Name}} <span class="tag blue">Nestor POS</span></b>{{end}}
     <span class="muted small">{{.ProductCount}} publicado(s)</span>
-    <form method="post" action="/admin/catalogo/departamentos" class="inline">
+    <form method="post" action="/admin/catalog/departments" class="inline">
       <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="visible_dep"><input type="hidden" name="uuid" value="{{.SyncUUID}}">
       <input type="hidden" name="visible" value="{{if .IsDisabled}}1{{else}}0{{end}}">
       <button class="btn small">{{if .IsDisabled}}Mostrar{{else}}Ocultar{{end}}</button>
@@ -27,7 +27,7 @@
     {{range .Families}}
     <li>
       {{if hasPrefix .SyncUUID "m-"}}
-      <form method="post" action="/admin/catalogo/departamentos" class="inline">
+      <form method="post" action="/admin/catalog/departments" class="inline">
         <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="uuid" value="{{.SyncUUID}}">
         <input name="nombre" value="{{.Name}}" maxlength="160">
         <button class="btn small" name="accion" value="renombrar_fam">Renombrar</button>
@@ -37,7 +37,7 @@
     </li>
     {{end}}
     <li>
-      <form method="post" action="/admin/catalogo/departamentos" class="inline">
+      <form method="post" action="/admin/catalog/departments" class="inline">
         <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="crear_fam"><input type="hidden" name="uuid" value="{{$d.SyncUUID}}">
         <input name="nombre" maxlength="160" placeholder="Nueva familia de {{$d.Name}}" required><button class="btn small">Agregar familia</button>
       </form>
@@ -45,7 +45,7 @@
   </ul>
   {{if .Manual}}
   <details><summary class="danger">Quitar departamento</summary>
-    <form method="post" action="/admin/catalogo/departamentos" class="inline">
+    <form method="post" action="/admin/catalog/departments" class="inline">
       <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="quitar_dep"><input type="hidden" name="uuid" value="{{.SyncUUID}}">
       <span class="small">Sólo si no tiene productos. Sus familias se quitan también.</span><button class="btn small danger">Sí, quitar</button>
     </form>

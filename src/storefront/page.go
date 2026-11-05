@@ -157,20 +157,20 @@ func (s *Server) withTenant(next http.HandlerFunc) http.HandlerFunc {
 			_ = noStoreTmpl.Execute(w, map[string]string{"Host": r.Host})
 			return
 		}
-		// En desarrollo, ?tienda= se recuerda en cookie para navegar sin repetirlo.
-		if q := r.URL.Query().Get("tienda"); q != "" && s.Cfg.BaseDomain == "localhost" {
+		// En desarrollo, ?store= se recuerda en cookie para navegar sin repetirlo.
+		if q := r.URL.Query().Get("store"); q != "" && s.Cfg.BaseDomain == "localhost" {
 			http.SetCookie(w, &http.Cookie{Name: "nc_dev_tienda", Value: q, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
 		}
-		// Liga de vista previa: ?_vista=<token> deja la cookie y limpia la URL;
-		// ?_vista=salir la quita.
-		if v := r.URL.Query().Get("_vista"); v != "" && s.Vista != nil {
+		// Liga de vista previa: ?_share=<token> deja la cookie y limpia la URL;
+		// ?_share=salir la quita.
+		if v := r.URL.Query().Get("_share"); v != "" && s.Vista != nil {
 			q := r.URL.Query()
-			q.Del("_vista")
+			q.Del("_share")
 			back := r.URL.Path
 			if enc := q.Encode(); enc != "" {
 				back += "?" + enc
 			}
-			if v == "salir" {
+			if v == "exit" {
 				http.SetCookie(w, &http.Cookie{Name: vistaCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 			} else if s.Vista(v, t) {
 				http.SetCookie(w, &http.Cookie{Name: vistaCookie, Value: v, Path: "/", MaxAge: 7 * 24 * 3600, HttpOnly: true,

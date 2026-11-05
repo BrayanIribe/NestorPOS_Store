@@ -1,6 +1,6 @@
 {{define "content"}}
 {{$o := index .Data "o"}}{{$csrf := .CSRF}}
-<p class="muted small"><a href="/admin/pedidos">Pedidos</a> › {{$o.Number}} · {{$o.When}}</p>
+<p class="muted small"><a href="/admin/orders">Pedidos</a> › {{$o.Number}} · {{$o.When}}</p>
 <div class="row2 top">
   <div class="stack">
     <div class="card stack">
@@ -8,12 +8,12 @@
       {{with $o.StatusNote}}<p class="small">Nota: {{.}}</p>{{end}}
       <div class="inline wrap">
       {{range index .Data "acciones"}}
-        <form method="post" action="/admin/pedidos/{{$o.ID}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="{{.Key}}"><button class="btn small {{.Class}}">{{.Label}}</button></form>
+        <form method="post" action="/admin/orders/{{$o.ID}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="{{.Key}}"><button class="btn small {{.Class}}">{{.Label}}</button></form>
       {{end}}
       </div>
       {{if index .Data "cancelable"}}
       <details><summary class="danger small">Cancelar pedido</summary>
-        <form method="post" action="/admin/pedidos/{{$o.ID}}" class="stack">
+        <form method="post" action="/admin/orders/{{$o.ID}}" class="stack">
           <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="cancelar">
           <label>Motivo (lo ve el comprador)<input name="motivo" maxlength="200" placeholder="Ej. sin existencia"></label>
           {{if eq $o.PaymentStatus "paid"}}<p class="alert warn small">Este pedido ya está pagado: el reembolso se hace aparte, en la pasarela o por transferencia.</p>{{end}}

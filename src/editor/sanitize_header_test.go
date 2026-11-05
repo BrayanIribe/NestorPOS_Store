@@ -19,7 +19,7 @@ func types(items []storecfg.HeaderItem) []string {
 func TestSanitizeHeader(t *testing.T) {
 	h := storecfg.Header{Custom: true, Bg: "#ffeeaa", Fg: "red;}", Left: []storecfg.HeaderItem{
 		{ID: "a", Type: "offers"}, {ID: "b", Type: "link", Label: "Malo", URL: "javascript:alert(1)"},
-		{ID: "c", Type: "link", Label: "Mayoreo", URL: "/catalogo"}, {ID: "c", Type: "link", Label: "Otra", URL: "https://x.mx"},
+		{ID: "c", Type: "link", Label: "Mayoreo", URL: "/catalog"}, {ID: "c", Type: "link", Label: "Otra", URL: "https://x.mx"},
 	}, Center: []storecfg.HeaderItem{{ID: "s", Type: "search"}, {ID: "s2", Type: "search"}, {ID: "z", Type: "nope"}}}
 	sanitizeHeader(&h)
 	if h.Bg != "#ffeeaa" || h.Fg != "" {
@@ -60,7 +60,7 @@ func TestSanitizeHeader(t *testing.T) {
 
 func TestSanitizeFooterAndFloating(t *testing.T) {
 	f := storecfg.Footer{Custom: true, Bg: "#000000", Link: "nope", Blocks: []storecfg.FooterBlock{
-		{ID: "a", Type: "brand"}, {ID: "b", Type: "brand"}, {ID: "c", Type: "links", Title: "Ayuda", Links: []storecfg.Link{{Label: "x", URL: "javascript:1"}, {Label: "FAQ", URL: "/pagina/faq"}}},
+		{ID: "a", Type: "brand"}, {ID: "b", Type: "brand"}, {ID: "c", Type: "links", Title: "Ayuda", Links: []storecfg.Link{{Label: "x", URL: "javascript:1"}, {Label: "FAQ", URL: "/page/faq"}}},
 		{ID: "d", Type: "text", Text: "hola", Links: []storecfg.Link{{Label: "z", URL: "/z"}}}, {ID: "e", Type: "raro"},
 	}}
 	sanitizeFooter(&f)

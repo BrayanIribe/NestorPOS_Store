@@ -55,8 +55,8 @@ func (h *Handler) conectoresPost(w http.ResponseWriter, r *http.Request) {
 		return
 	case "desconectar":
 		models.DB().Model(&models.Tenant{}).Where("id = ?", t.ID).Updates(map[string]any{"branch_key_hash": "", "branch_key_hint": ""})
-		redirect(w, r, "/admin/conectores?aviso=guardado")
+		redirect(w, r, "/admin/connectors?notice=saved")
 		return
 	}
-	redirect(w, r, "/admin/conectores")
+	redirect(w, r, "/admin/connectors")
 }

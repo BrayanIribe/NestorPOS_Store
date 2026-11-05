@@ -3,13 +3,13 @@
 <p class="muted">Administra el catálogo, los pedidos y la apariencia de tu tienda.</p>
 {{if .Error}}<p class="alert err">{{.Error}}</p>{{end}}
 {{if .SinAdmins}}
-<p class="alert warn">Esta tienda todavía no tiene administrador. Pide a Nestor un <b>código de acceso</b> y créalo en <a href="/admin/recuperar">Crear mi cuenta</a>.</p>
+<p class="alert warn">Esta tienda todavía no tiene administrador. Pide a Nestor un <b>código de acceso</b> y créalo en <a href="/admin/forgot-password">Crear mi cuenta</a>.</p>
 {{end}}
-<form method="post" action="/admin/entrar" class="stack">
-  <input type="hidden" name="volver" value="{{.Form.Get "volver"}}">
+<form method="post" action="/admin/login" class="stack">
+  <input type="hidden" name="next" value="{{.Form.Get "next"}}">
   <label>Correo<input type="email" name="email" value="{{.Form.Get "email"}}" autocomplete="username" required autofocus></label>
   <label>Contraseña<input type="password" name="password" autocomplete="current-password" required></label>
   <button class="btn primary">Entrar</button>
 </form>
-<p class="small muted center"><a href="/admin/recuperar">Olvidé mi contraseña</a></p>
+<p class="small muted center"><a href="/admin/forgot-password">Olvidé mi contraseña</a></p>
 {{end}}

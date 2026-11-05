@@ -280,7 +280,7 @@ func (wz *Wizard) Account(w http.ResponseWriter, r *http.Request) {
 	wz.clearSetup() // un solo uso
 	http.SetCookie(w, &http.Cookie{Name: setupCookie, Value: "", Path: "/", MaxAge: -1})
 	log.Printf("[setup] superadmin %s creado desde el asistente (%s)", email, httpx.ClientIP(r))
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "redirect": "/admin?aviso=bienvenida"})
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "redirect": "/admin?notice=welcome"})
 }
 
 func sha(s string) string {

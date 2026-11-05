@@ -80,7 +80,7 @@
     var btn = $('crear')
     btn.disabled = true
     btn.textContent = 'Creando…'
-    post('/_setup/cuenta', {
+    post('/_setup/account', {
       nombre: $('nombre').value.trim(), email: $('email').value.trim(),
       password: $('password').value, password2: $('password2').value
     }).then(function (d) {

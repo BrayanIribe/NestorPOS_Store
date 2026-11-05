@@ -52,7 +52,7 @@ func orderURL(t *models.Tenant, o *models.Order) string {
 	if StoreURL != nil {
 		base = strings.TrimRight(StoreURL(t), "/")
 	}
-	return base + "/pedido/" + o.PublicToken
+	return base + "/order/" + o.PublicToken
 }
 
 // ── Contenido ────────────────────────────────────────────────────────────────
@@ -111,7 +111,7 @@ func render(t *models.Tenant, cfg *storecfg.Config, o *models.Order, kind string
 		subject = "Pedido nuevo " + o.Number + " · " + money.Format(o.TotalCents)
 		d.Title, d.Intro, d.CTA = "Tienes un pedido nuevo", "Llegó un pedido a tu tienda en línea "+name+".", "Abrir en el gestor"
 		if StoreURL != nil {
-			d.URL = strings.TrimRight(StoreURL(t), "/") + fmt.Sprintf("/admin/pedidos/%d", o.ID)
+			d.URL = strings.TrimRight(StoreURL(t), "/") + fmt.Sprintf("/admin/orders/%d", o.ID)
 		}
 		sms = fmt.Sprintf("%s: pedido nuevo %s de %s por %s.", name, o.Number, firstNonEmpty(first...), money.Format(o.TotalCents))
 	case KindReceived:

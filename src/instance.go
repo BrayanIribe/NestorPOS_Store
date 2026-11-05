@@ -184,7 +184,7 @@ func setupGate(in *instance, wz *setup.Wizard, shop http.Handler) http.Handler {
 		case p == "/_setup/activar" && r.Method == http.MethodPost:
 			wz.Activate(w, r)
 			return
-		case p == "/_setup/cuenta" && r.Method == http.MethodPost:
+		case p == "/_setup/account" && r.Method == http.MethodPost:
 			wz.Account(w, r)
 			return
 		}

@@ -109,7 +109,7 @@ var SectionTypes = []SectionType{
 			{Key: "title", Label: "Título", Type: "text", Default: "Conoce nuestra tienda"},
 			{Key: "text", Label: "Texto", Type: "textarea", Default: "Cuéntales a tus clientes qué te hace diferente."},
 			{Key: "button", Label: "Botón (vacío = sin botón)", Type: "text", Default: "Ver catálogo"},
-			{Key: "link", Label: "Liga del botón", Type: "link", Default: "/catalogo"},
+			{Key: "link", Label: "Liga del botón", Type: "link", Default: "/catalog"},
 			{Key: "side", Label: "Imagen", Type: "select", Default: "left", Options: []Option{{"left", "A la izquierda"}, {"right", "A la derecha"}}},
 		}},
 	{Type: "double_banner", Name: "Banner doble", Icon: "grid",

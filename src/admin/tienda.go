@@ -169,7 +169,7 @@ func (h *Handler) tiendaGet(tpl, title, sec string) http.HandlerFunc {
 		}
 		if tpl == "entrega" {
 			cfg := storecfg.ForTenant(v.Tenant, false)
-			if i, err := strconv.Atoi(r.URL.Query().Get("punto")); err == nil && i >= 0 && i < len(cfg.Pickup) {
+			if i, err := strconv.Atoi(r.URL.Query().Get("point")); err == nil && i >= 0 && i < len(cfg.Pickup) {
 				v.Data["punto"], v.Data["puntoSel"] = i, &cfg.Pickup[i]
 			}
 		}
@@ -242,7 +242,7 @@ func (h *Handler) tiendaGeneralPost(w http.ResponseWriter, r *http.Request) {
 		c.Announcement.Enabled, c.Announcement.Messages = on(f, "anuncio") && len(msgs) > 0, msgs
 		c.Footer.Legal = clipS(f.Get("leyenda"), 200)
 	})
-	h.afterTienda(w, r, v, err, "/admin/tienda", func(msg string) { fail(msg) })
+	h.afterTienda(w, r, v, err, "/admin/store", func(msg string) { fail(msg) })
 }
 
 func (h *Handler) saveLogo(t *models.Tenant, r *http.Request) (string, string) {
@@ -298,7 +298,7 @@ func (h *Handler) afterTienda(w http.ResponseWriter, r *http.Request, v *view, e
 		return
 	}
 	h.touch(v.Tenant.ID)
-	redirect(w, r, back+"?aviso=guardado")
+	redirect(w, r, back+"?notice=saved")
 }
 
 // ── Entrega: recoger en tienda, envío a domicilio, mínimos ───────────────────
@@ -340,7 +340,7 @@ func (h *Handler) tiendaEntregaPost(w http.ResponseWriter, r *http.Request) {
 		c.Checkout.DeliveryNote, c.Checkout.ConfirmationNote = clipS(f.Get("nota_envio"), 300), clipS(f.Get("nota_confirmacion"), 300)
 		c.Checkout.AllowInvoiceRequest = on(f, "factura")
 	})
-	h.afterTienda(w, r, v, err, "/admin/tienda/entrega", fail)
+	h.afterTienda(w, r, v, err, "/admin/store/delivery", fail)
 }
 
 // puntoPost — alta, cambio o baja de un punto de recogida.
@@ -363,7 +363,7 @@ func (h *Handler) puntoPost(w http.ResponseWriter, r *http.Request, v *view, f u
 				c.Pickup = append(c.Pickup[:idx], c.Pickup[idx+1:]...)
 			}
 		})
-		h.afterTienda(w, r, v, err, "/admin/tienda/entrega", fail)
+		h.afterTienda(w, r, v, err, "/admin/store/delivery", fail)
 		return
 	}
 	p := storecfg.PickupPoint{Name: clipS(f.Get("p_nombre"), 80), Address: clipS(f.Get("p_direccion"), 240),
@@ -393,7 +393,7 @@ func (h *Handler) puntoPost(w http.ResponseWriter, r *http.Request, v *view, f u
 		}
 		c.Pickup = append(c.Pickup, p)
 	})
-	h.afterTienda(w, r, v, err, "/admin/tienda/entrega", fail)
+	h.afterTienda(w, r, v, err, "/admin/store/delivery", fail)
 }
 
 // ── Pagos ────────────────────────────────────────────────────────────────────
@@ -448,7 +448,7 @@ func (h *Handler) pagosPost(w http.ResponseWriter, r *http.Request) {
 		p.MercadoPago.Enabled, p.MercadoPago.Sandbox = on(f, "mp") && hasToken, on(f, "mp_pruebas")
 		p.MercadoPago.PublicKey, p.MercadoPago.HasAccessToken = clipS(f.Get("mp_publica"), 120), hasToken
 	})
-	h.afterTienda(w, r, v, err, "/admin/pagos", fail)
+	h.afterTienda(w, r, v, err, "/admin/payments", fail)
 }
 
 // ── Avisos de pedidos (correo y SMS por nfact) ───────────────────────────────
@@ -475,7 +475,7 @@ func (h *Handler) avisosPost(w http.ResponseWriter, r *http.Request) {
 		c.Notify = storecfg.Notify{MerchantEmail: mail, MerchantPhone: tel, SmsNew: on(f, "sms_nuevo"), SmsReceived: on(f, "sms_recibido"),
 			SmsReady: on(f, "sms_listo"), SmsDelivered: on(f, "sms_entregado"), SmsCancelled: on(f, "sms_cancelado")}
 	})
-	h.afterTienda(w, r, v, err, "/admin/tienda/avisos", fail)
+	h.afterTienda(w, r, v, err, "/admin/store/notifications", fail)
 }
 
 // ── SEO y analítica ──────────────────────────────────────────────────────────
@@ -507,7 +507,7 @@ func (h *Handler) tiendaSEOPost(w http.ResponseWriter, r *http.Request) {
 			c.SEO.ShareImage = ""
 		}
 	})
-	h.afterTienda(w, r, v, err, "/admin/tienda/seo", fail)
+	h.afterTienda(w, r, v, err, "/admin/store/seo", fail)
 }
 
 // ── Páginas (aviso de privacidad, términos, preguntas frecuentes…) ──────────
@@ -515,7 +515,7 @@ func (h *Handler) tiendaSEOPost(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) renderPaginas(w http.ResponseWriter, r *http.Request, v *view) {
 	cfg := storecfg.ForTenant(v.Tenant, false)
 	v.Data["paginas"] = cfg.Pages
-	if s := r.URL.Query().Get("editar"); s != "" && len(v.Form) == 0 {
+	if s := r.URL.Query().Get("edit"); s != "" && len(v.Form) == 0 {
 		if i, err := strconv.Atoi(s); err == nil && i >= 0 && i < len(cfg.Pages) {
 			p := cfg.Pages[i]
 			v.Data["editando"] = i
@@ -547,7 +547,7 @@ func (h *Handler) paginasPost(w http.ResponseWriter, r *http.Request) {
 				c.Pages = append(c.Pages[:idx], c.Pages[idx+1:]...)
 			}
 		})
-		h.afterTienda(w, r, v, err, "/admin/tienda/paginas", fail)
+		h.afterTienda(w, r, v, err, "/admin/store/pages", fail)
 		return
 	}
 	title, body := clipS(f.Get("titulo"), 100), strings.TrimSpace(f.Get("contenido"))
@@ -580,21 +580,21 @@ func (h *Handler) paginasPost(w http.ResponseWriter, r *http.Request) {
 		}
 		c.Pages = append(c.Pages, p)
 	})
-	h.afterTienda(w, r, v, err, "/admin/tienda/paginas", fail)
+	h.afterTienda(w, r, v, err, "/admin/store/pages", fail)
 }
 
 // routesTienda — rutas de Tienda y Pagos.
 func (h *Handler) routesTienda(a *mux.Router) {
-	a.HandleFunc("/tienda", h.need(SecTienda, h.tiendaGet("general", "Tienda", SecTienda))).Methods("GET")
-	a.HandleFunc("/tienda", h.need(SecTienda, h.tiendaGeneralPost)).Methods("POST")
-	a.HandleFunc("/tienda/entrega", h.need(SecTienda, h.tiendaGet("entrega", "Entrega", SecTienda))).Methods("GET")
-	a.HandleFunc("/tienda/entrega", h.need(SecTienda, h.tiendaEntregaPost)).Methods("POST")
-	a.HandleFunc("/tienda/paginas", h.need(SecTienda, h.tiendaGet("paginas", "Páginas", SecTienda))).Methods("GET")
-	a.HandleFunc("/tienda/paginas", h.need(SecTienda, h.paginasPost)).Methods("POST")
-	a.HandleFunc("/tienda/avisos", h.need(SecTienda, h.tiendaGet("avisos", "Avisos", SecTienda))).Methods("GET")
-	a.HandleFunc("/tienda/avisos", h.need(SecTienda, h.avisosPost)).Methods("POST")
-	a.HandleFunc("/tienda/seo", h.need(SecTienda, h.tiendaGet("seo", "SEO", SecTienda))).Methods("GET")
-	a.HandleFunc("/tienda/seo", h.need(SecTienda, h.tiendaSEOPost)).Methods("POST")
-	a.HandleFunc("/pagos", h.need(SecPagos, h.tiendaGet("pagos", "Pagos", SecPagos))).Methods("GET")
-	a.HandleFunc("/pagos", h.need(SecPagos, h.pagosPost)).Methods("POST")
+	a.HandleFunc("/store", h.need(SecTienda, h.tiendaGet("general", "Tienda", SecTienda))).Methods("GET")
+	a.HandleFunc("/store", h.need(SecTienda, h.tiendaGeneralPost)).Methods("POST")
+	a.HandleFunc("/store/delivery", h.need(SecTienda, h.tiendaGet("entrega", "Entrega", SecTienda))).Methods("GET")
+	a.HandleFunc("/store/delivery", h.need(SecTienda, h.tiendaEntregaPost)).Methods("POST")
+	a.HandleFunc("/store/pages", h.need(SecTienda, h.tiendaGet("paginas", "Páginas", SecTienda))).Methods("GET")
+	a.HandleFunc("/store/pages", h.need(SecTienda, h.paginasPost)).Methods("POST")
+	a.HandleFunc("/store/notifications", h.need(SecTienda, h.tiendaGet("avisos", "Avisos", SecTienda))).Methods("GET")
+	a.HandleFunc("/store/notifications", h.need(SecTienda, h.avisosPost)).Methods("POST")
+	a.HandleFunc("/store/seo", h.need(SecTienda, h.tiendaGet("seo", "SEO", SecTienda))).Methods("GET")
+	a.HandleFunc("/store/seo", h.need(SecTienda, h.tiendaSEOPost)).Methods("POST")
+	a.HandleFunc("/payments", h.need(SecPagos, h.tiendaGet("pagos", "Pagos", SecPagos))).Methods("GET")
+	a.HandleFunc("/payments", h.need(SecPagos, h.pagosPost)).Methods("POST")
 }

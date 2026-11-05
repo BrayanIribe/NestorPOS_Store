@@ -1,6 +1,6 @@
 {{define "content"}}
 {{$f := .Form}}
-<form method="post" action="/admin/pagos" class="card stack narrow-wide">
+<form method="post" action="/admin/payments" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
   <h2>Formas de pago</h2>
   <p class="small muted">Las que actives aparecen al confirmar el pedido, según la forma de entrega.</p>

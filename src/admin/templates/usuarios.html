@@ -4,7 +4,7 @@
 <div class="list">
     {{range index .Data "usuarios"}}
       <div class="item">
-          <form method="post" action="/admin/usuarios/{{.ID}}" class="row">
+          <form method="post" action="/admin/users/{{.ID}}" class="row">
             <input type="hidden" name="_csrf" value="{{$csrf}}">
             <span class="who"><input name="nombre" value="{{.Name}}" maxlength="160" aria-label="Nombre"><small>{{.Email}}{{if eq .ID $me}} · tú{{end}}</small></span>
             <select name="rol" aria-label="Rol">{{$cur := .Role}}{{range $roles}}<option value="{{.}}" {{if eq . $cur}}selected{{end}}>{{roleLabel .}}</option>{{end}}</select>
@@ -15,7 +15,7 @@
           <div class="row-tools">
             <details>
               <summary>Nueva contraseña</summary>
-              <form method="post" action="/admin/usuarios/{{.ID}}/contrasena" class="inline">
+              <form method="post" action="/admin/users/{{.ID}}/password" class="inline">
                 <input type="hidden" name="_csrf" value="{{$csrf}}">
                 <input type="password" name="password" minlength="10" placeholder="Al menos 10 caracteres" autocomplete="new-password" required>
                 <button class="btn small">Fijar</button>
@@ -24,7 +24,7 @@
             {{if ne .ID $me}}
             <details>
               <summary class="danger">Eliminar</summary>
-              <form method="post" action="/admin/usuarios/{{.ID}}/borrar" class="inline">
+              <form method="post" action="/admin/users/{{.ID}}/delete" class="inline">
                 <input type="hidden" name="_csrf" value="{{$csrf}}">
                 <span class="small">¿Eliminar a {{.Name}}? No se puede deshacer.</span>
                 <button class="btn small danger">Sí, eliminar</button>
@@ -36,7 +36,7 @@
     {{end}}
 </div>
 
-<form method="post" action="/admin/usuarios" class="card stack narrow" autocomplete="off">
+<form method="post" action="/admin/users" class="card stack narrow" autocomplete="off">
   <h2>Nuevo usuario</h2>
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
   <label>Nombre<input name="nombre" value="{{.Form.Get "nombre"}}" maxlength="160" required></label>

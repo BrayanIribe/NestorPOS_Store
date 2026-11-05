@@ -41,7 +41,7 @@
 
   // En los resultados de búsqueda el cursor queda en el buscador para afinar la
   // búsqueda (sólo en escritorio: en celular abriría el teclado encima de la lista).
-  if (location.pathname === '/buscar' && window.matchMedia('(min-width: 1024px)').matches) {
+  if (location.pathname === '/search' && window.matchMedia('(min-width: 1024px)').matches) {
     var sq = $('.search input[name="q"]');
     if (sq && document.activeElement === document.body) { sq.focus(); var n = sq.value.length; try { sq.setSelectionRange(n, n); } catch (e) {} }
   }
@@ -75,7 +75,7 @@
         var img = it.image ? '<img src="' + esc(it.image) + '" alt="">' : '<span class="ph"></span>';
         return '<a class="suggest__item" data-i="' + i + '" href="' + esc(it.url) + '">' + img +
           '<span>' + esc(it.name) + '<small>' + esc(it.dept || '') + '</small></span><strong>' + esc(it.price) + '</strong></a>';
-      }).join('') + '<a class="suggest__all" href="/buscar?q=' + encodeURIComponent(q) + '">Ver todos los resultados de «' + esc(q) + '»</a>';
+      }).join('') + '<a class="suggest__all" href="/search?q=' + encodeURIComponent(q) + '">Ver todos los resultados de «' + esc(q) + '»</a>';
       box.hidden = false; active = -1;
     }
     input.addEventListener('input', function () {
@@ -85,7 +85,7 @@
       timer = setTimeout(function () {
         if (q === last) return;
         last = q;
-        fetch('/api/sugerencias?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } })
+        fetch('/api/suggest?q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } })
           .then(function (r) { return r.json(); })
           .then(function (d) { if (input.value.trim() === q) render(d.items || [], q); })
           .catch(function () { box.hidden = true; });
@@ -310,7 +310,7 @@
   // y se cambian cantidades sin recargar. Sin JS, todo sigue yendo a /carrito.
   var drawer = $('#cartdrawer'), panel = drawer && $('[data-cart-panel]', drawer), lastFocus = null;
   function loadPanel(highlight) {
-    return fetch('/carrito/panel', { cache: 'no-store', headers: { 'X-Requested-With': 'fetch' } })
+    return fetch('/cart/panel', { cache: 'no-store', headers: { 'X-Requested-With': 'fetch' } })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
       .then(function (html) {
         panel.innerHTML = html;
@@ -322,7 +322,7 @@
       });
   }
   function openCart(highlight) {
-    if (!drawer) { location.href = '/carrito'; return; }
+    if (!drawer) { location.href = '/cart'; return; }
     loadPanel(highlight).then(function () {
       if (drawer.hidden) {
         lastFocus = document.activeElement;
@@ -330,7 +330,7 @@
         document.body.classList.add('cart-open');
         requestAnimationFrame(function () { drawer.classList.add('is-open'); panel.focus(); });
       }
-    }).catch(function () { location.href = '/carrito'; });
+    }).catch(function () { location.href = '/cart'; });
   }
   function closeCart() {
     if (!drawer || drawer.hidden) return;
@@ -353,7 +353,7 @@
       fetch(form.action, { method: 'POST', body: new URLSearchParams(new FormData(form)), headers: { Accept: 'application/json', 'X-Requested-With': 'fetch' } })
         .then(function (r) { return r.json(); })
         .then(function (d) { if (d && d.ok) setCount(d.count); return loadPanel(''); })
-        .catch(function () { location.href = '/carrito'; })
+        .catch(function () { location.href = '/cart'; })
         .then(function () { panel.classList.remove('is-busy'); });
     };
     panel.addEventListener('change', function (e) {

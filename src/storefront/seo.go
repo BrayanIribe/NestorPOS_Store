@@ -30,7 +30,7 @@ func organizationLD(pd *PageData) map[string]any {
 func websiteLD(pd *PageData) map[string]any {
 	return map[string]any{
 		"@context": "https://schema.org", "@type": "WebSite", "name": pd.S.Name, "url": pd.S.URL,
-		"potentialAction": map[string]any{"@type": "SearchAction", "target": pd.S.URL + "/buscar?q={search_term_string}", "query-input": "required name=search_term_string"},
+		"potentialAction": map[string]any{"@type": "SearchAction", "target": pd.S.URL + "/search?q={search_term_string}", "query-input": "required name=search_term_string"},
 	}
 }
 

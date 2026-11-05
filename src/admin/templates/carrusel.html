@@ -24,9 +24,9 @@
       <span class="ptags">{{if .FromPOS}}<span class="tag blue">Nestor POS</span>{{end}}{{template "estado" .State}}{{if .SourceOff}}<span class="tag">Pausada en la caja</span>{{end}}</span>
       <small>{{with .When}}{{.}} · {{end}}{{if .Duration}}{{.Duration}} s · {{end}}{{if .Sound}}con audio · {{end}}{{.KindName}}{{if eq .Fit "contain"}} · completa con relleno{{else if ne .Kind "text"}} · recortada al cuadro{{end}}{{with .Link}} · lleva a {{.}}{{end}}{{if .MobileURL}} · con versión para celular{{end}}</small></span>
     <span class="sacts">
-      <form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}"><button class="btn small" name="accion" value="subir">Subir</button><button class="btn small" name="accion" value="bajar">Bajar</button></form>
-      <a class="btn small" href="/admin/apariencia/carrusel?editar={{.I}}">Editar</a>
-      <form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}">{{if .FromPOS}}<input type="hidden" name="src" value="{{.SourceID}}">{{end}}<button class="btn small danger" name="accion" value="quitar"{{if .FromPOS}} title="Deja de mostrarse en la tienda; en npos sigue igual"{{end}}>Quitar</button></form>
+      <form method="post" action="/admin/appearance/carousel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}"><button class="btn small" name="accion" value="subir">Subir</button><button class="btn small" name="accion" value="bajar">Bajar</button></form>
+      <a class="btn small" href="/admin/appearance/carousel?edit={{.I}}">Editar</a>
+      <form method="post" action="/admin/appearance/carousel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="i" value="{{.I}}">{{if .FromPOS}}<input type="hidden" name="src" value="{{.SourceID}}">{{end}}<button class="btn small danger" name="accion" value="quitar"{{if .FromPOS}} title="Deja de mostrarse en la tienda; en npos sigue igual"{{end}}>Quitar</button></form>
     </span>
   </div>
 {{end}}
@@ -37,11 +37,11 @@
 <div class="card stack narrow-wide">
   <h2>Anuncios de Nestor POS quitados</h2>
   <p class="small muted">No se muestran en tu tienda aunque sigan en npos. Al restaurarlos vuelven al carrusel en la siguiente sincronización (unos minutos).</p>
-  <div class="plist">{{range .}}<div class="prow qrow"><span class="pinfo"><b>{{if .Name}}{{.Name}}{{else}}Anuncio {{.ID}}{{end}}</b></span><form method="post" action="/admin/apariencia/carrusel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="src" value="{{.ID}}"><button class="btn small" name="accion" value="restaurar">Restaurar</button></form></div>{{end}}</div>
+  <div class="plist">{{range .}}<div class="prow qrow"><span class="pinfo"><b>{{if .Name}}{{.Name}}{{else}}Anuncio {{.ID}}{{end}}</b></span><form method="post" action="/admin/appearance/carousel"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="src" value="{{.ID}}"><button class="btn small" name="accion" value="restaurar">Restaurar</button></form></div>{{end}}</div>
 </div>
 {{end}}
 
-<form method="post" action="/admin/apariencia/carrusel" enctype="multipart/form-data" class="card stack ratio-{{index .Data "alto"}}" data-slide-form data-ratio="{{index .Data "ratio"}}" data-accent="{{index .Data "accent"}}"{{if $ed}} data-orig-src="{{or $ed.OrigURL $ed.URL}}" data-crop="{{$ed.Crop}}" data-mob-src="{{$ed.MobileURL}}"{{end}}>
+<form method="post" action="/admin/appearance/carousel" enctype="multipart/form-data" class="card stack ratio-{{index .Data "alto"}}" data-slide-form data-ratio="{{index .Data "ratio"}}" data-accent="{{index .Data "accent"}}"{{if $ed}} data-orig-src="{{or $ed.OrigURL $ed.URL}}" data-crop="{{$ed.Crop}}" data-mob-src="{{$ed.MobileURL}}"{{end}}>
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">
   {{if $ed}}<input type="hidden" name="i" value="{{$ed.I}}">{{end}}
   <h2>{{if $ed}}Editar diapositiva{{else}}Agregar diapositiva{{end}}</h2>
@@ -102,7 +102,7 @@
       </div>
       <div class="row2">
         <label>Texto del botón<input name="boton" value="{{$f.Get "boton"}}" maxlength="30" placeholder="Ej. Ver ofertas" data-pv-cta></label>
-        <label>Liga al pulsar<input name="liga" value="{{$f.Get "liga"}}" placeholder="/ofertas, /d/confiteria o https://…"></label>
+        <label>Liga al pulsar<input name="liga" value="{{$f.Get "liga"}}" placeholder="/offers, /d/confiteria o https://…"></label>
       </div>
       <label>Descripción para lectores de pantalla<input name="alt" value="{{$f.Get "alt"}}" maxlength="160" placeholder="Qué se ve en la imagen"></label>
       <fieldset class="fitbox"><legend class="small">Cuándo se muestra</legend>
@@ -118,7 +118,7 @@
         </div>
         {{end}}
       </fieldset>
-      <div class="inline"><button class="btn primary">{{if $ed}}Guardar cambios{{else}}Agregar al carrusel{{end}}</button>{{if $ed}}<a class="btn small" href="/admin/apariencia/carrusel">Cancelar</a>{{end}}</div>
+      <div class="inline"><button class="btn primary">{{if $ed}}Guardar cambios{{else}}Agregar al carrusel{{end}}</button>{{if $ed}}<a class="btn small" href="/admin/appearance/carousel">Cancelar</a>{{end}}</div>
     </div>
     <div class="slide-preview">
       <small class="muted">Vista previa · computadora</small>

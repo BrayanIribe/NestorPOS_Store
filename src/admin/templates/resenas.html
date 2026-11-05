@@ -2,7 +2,7 @@
 {{template "subnav" .}}
 {{$f := index .Data "f"}}{{$c := index .Data "conteos"}}{{$csrf := .CSRF}}
 <p class="muted small">Reseñas de compradores verificados: sólo se pueden dejar desde la página de un pedido <b>entregado</b>, una por producto. Puedes publicarlas u ocultarlas; no se editan.</p>
-<nav class="pills">{{range index .Data "filtros"}}<a href="/admin/catalogo/resenas?f={{.Key}}" class="{{if eq .Key $f}}on{{end}}">{{.Label}} <span>{{index $c .Key}}</span></a>{{end}}</nav>
+<nav class="pills">{{range index .Data "filtros"}}<a href="/admin/catalog/reviews?f={{.Key}}" class="{{if eq .Key $f}}on{{end}}">{{.Label}} <span>{{index $c .Key}}</span></a>{{end}}</nav>
 {{$rs := index .Data "resenas"}}
 {{if not $rs}}<div class="card empty"><p>No hay reseñas aquí.</p></div>{{else}}
 <div class="plist">
@@ -10,18 +10,18 @@
   <div class="prow rrow">
     <span class="rstars">{{.Rating}} / 5</span>
     <span class="pinfo"><b>{{if .ProductURL}}<a href="{{.ProductURL}}" target="_blank" rel="noopener">{{.Product}}</a>{{else}}{{.Product}}{{end}}</b>
-      <small>{{.AuthorName}} · {{.When}}{{if .Order}} · pedido <a href="/admin/pedidos/{{.OrderID}}">{{.Order}}</a>{{end}}{{with .ModeratedBy}} · revisó {{.}}{{end}}</small>
+      <small>{{.AuthorName}} · {{.When}}{{if .Order}} · pedido <a href="/admin/orders/{{.OrderID}}">{{.Order}}</a>{{end}}{{with .ModeratedBy}} · revisó {{.}}{{end}}</small>
       {{with .Body}}<span class="rbody">{{.}}</span>{{end}}</span>
     <span class="inline">
-      {{if ne .Status "published"}}<form method="post" action="/admin/catalogo/resenas?f={{$f}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="publicar"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small primary">Publicar</button></form>{{end}}
-      {{if ne .Status "hidden"}}<form method="post" action="/admin/catalogo/resenas?f={{$f}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="ocultar"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small">Ocultar</button></form>{{end}}
+      {{if ne .Status "published"}}<form method="post" action="/admin/catalog/reviews?f={{$f}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="publicar"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small primary">Publicar</button></form>{{end}}
+      {{if ne .Status "hidden"}}<form method="post" action="/admin/catalog/reviews?f={{$f}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="ocultar"><input type="hidden" name="id" value="{{.ID}}"><button class="btn small">Ocultar</button></form>{{end}}
     </span>
   </div>
 {{end}}
 </div>
 {{end}}
 
-<form method="post" action="/admin/catalogo/resenas?f={{$f}}" class="card stack narrow-wide">
+<form method="post" action="/admin/catalog/reviews?f={{$f}}" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="config">
   <h2>Configuración</h2>
   <label class="check"><input type="checkbox" name="activas" value="1" {{if .Form.Get "activas"}}checked{{end}}> Pedir y mostrar reseñas</label>

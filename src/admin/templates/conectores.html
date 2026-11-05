@@ -29,7 +29,7 @@
     </ol>
   </details>
 
-  <form method="post" action="/admin/conectores" class="inline">
+  <form method="post" action="/admin/connectors" class="inline">
     <input type="hidden" name="_csrf" value="{{$csrf}}">
     <button class="btn primary small" name="accion" value="generar">{{if index .Data "conectado"}}Generar llave nueva{{else}}Generar llave{{end}}</button>
     {{if index .Data "conectado"}}<button class="btn small danger" name="accion" value="desconectar">Desconectar</button>{{end}}

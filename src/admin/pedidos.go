@@ -41,18 +41,18 @@ var payMethodLabel = map[string]string{
 
 // Filtros (pills) del listado.
 var orderFilters = []struct{ Key, Label string }{
-	{"atender", "Por atender"}, {"pago", "Esperando pago"}, {"entregados", "Entregados"}, {"cancelados", "Cancelados"}, {"todos", "Todos"},
+	{"pending", "Por atender"}, {"payment", "Esperando pago"}, {"delivered", "Entregados"}, {"cancelled", "Cancelados"}, {"all", "Todos"},
 }
 
 func orderFilter(q *gorm.DB, key string) *gorm.DB {
 	switch key {
-	case "pago":
+	case "payment":
 		return q.Where("status = ?", models.OrderPendingPayment)
-	case "entregados":
+	case "delivered":
 		return q.Where("status = ?", models.OrderDelivered)
-	case "cancelados":
+	case "cancelled":
 		return q.Where("status = ?", models.OrderCancelled)
-	case "todos":
+	case "all":
 		return q
 	}
 	return q.Where("status IN ?", []string{models.OrderNew, models.OrderPreparing, models.OrderReady, models.OrderShipped})
@@ -74,7 +74,7 @@ func (h *Handler) pedidos(w http.ResponseWriter, r *http.Request) {
 	db := models.DB()
 	f := r.URL.Query().Get("f")
 	if f == "" {
-		f = "atender"
+		f = "pending"
 	}
 	qs := strings.TrimSpace(r.URL.Query().Get("q"))
 	base := func() *gorm.DB {
@@ -284,7 +284,7 @@ func (h *Handler) pedidoAccion(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.touch(v.Tenant.ID) // existencias
-	redirect(w, r, fmt.Sprintf("/admin/pedidos/%d?aviso=guardado", o.ID))
+	redirect(w, r, fmt.Sprintf("/admin/orders/%d?notice=saved", o.ID))
 }
 
 func truncateStr(s string, n int) string {

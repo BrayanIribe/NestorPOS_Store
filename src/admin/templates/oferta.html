@@ -1,10 +1,10 @@
 {{define "content"}}
 {{template "subnav" .}}
 {{$o := index .Data "oferta"}}{{$manual := or (not $o) (index .Data "manual")}}{{$f := .Form}}{{$csrf := .CSRF}}{{$sel := index .Data "diasSel"}}
-<p class="muted small"><a href="/admin/catalogo/ofertas">Ofertas</a> › {{if $o}}{{$o.Name}}{{else}}Nueva{{end}}{{with index .Data "estado"}} · <span class="tag st-{{.}}">{{if eq . "vigente"}}Vigente ahora{{else if eq . "programada"}}Programada{{else if eq . "vencida"}}Vencida{{else}}Fuera de horario{{end}}</span>{{end}}</p>
+<p class="muted small"><a href="/admin/catalog/offers">Ofertas</a> › {{if $o}}{{$o.Name}}{{else}}Nueva{{end}}{{with index .Data "estado"}} · <span class="tag st-{{.}}">{{if eq . "vigente"}}Vigente ahora{{else if eq . "programada"}}Programada{{else if eq . "vencida"}}Vencida{{else}}Fuera de horario{{end}}</span>{{end}}</p>
 {{if not $manual}}<p class="alert warn">Esta oferta viene de <b>Nestor POS</b>: se cambia en la caja.</p>{{end}}
 
-<form method="post" action="{{if $o}}/admin/catalogo/ofertas/{{$o.ID}}{{else}}/admin/catalogo/ofertas/nueva{{end}}" class="card stack narrow-wide">
+<form method="post" action="{{if $o}}/admin/catalog/offers/{{$o.ID}}{{else}}/admin/catalog/offers/new{{end}}" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="guardar">
   <div class="row2">
     <label>Nombre<input name="nombre" value="{{$f.Get "nombre"}}" maxlength="160" required {{if not $manual}}disabled{{end}}></label>
@@ -36,12 +36,12 @@
   <h2>Productos en oferta</h2>
   {{if $manual}}
   <div class="row2">
-    <form method="post" action="/admin/catalogo/ofertas/{{$o.ID}}" class="stack">
+    <form method="post" action="/admin/catalog/offers/{{$o.ID}}" class="stack">
       <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="agregar_codigos">
       <label>Por código<textarea name="codigos" rows="3" placeholder="SKU o código de barras, uno por renglón"></textarea></label>
       <button class="btn small">Agregar</button>
     </form>
-    <form method="post" action="/admin/catalogo/ofertas/{{$o.ID}}" class="stack">
+    <form method="post" action="/admin/catalog/offers/{{$o.ID}}" class="stack">
       <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="agregar_dep">
       <label>Todo un departamento<select name="departamento"><option value="">Elige…</option>{{range index .Data "deps"}}<option value="{{.SyncUUID}}">{{.Name}}</option>{{end}}</select></label>
       <button class="btn small">Agregar departamento</button>
@@ -54,7 +54,7 @@
     <div class="prow orow">
       <span class="pinfo"><b>{{.Name}}</b><small>{{.Code}}</small></span>
       <span class="pprice"><s class="muted">{{.Price}}</s>{{.OfferPri}}</span>
-      {{if $manual}}<form method="post" action="/admin/catalogo/ofertas/{{$o.ID}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="quitar_prod"><input type="hidden" name="disc" value="{{.DiscID}}"><button class="btn small">Quitar</button></form>{{end}}
+      {{if $manual}}<form method="post" action="/admin/catalog/offers/{{$o.ID}}"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="quitar_prod"><input type="hidden" name="disc" value="{{.DiscID}}"><button class="btn small">Quitar</button></form>{{end}}
     </div>
     {{end}}
   </div>
@@ -62,7 +62,7 @@
 </div>
 {{if $manual}}
 <div class="card narrow-wide"><details><summary class="danger">Eliminar oferta</summary>
-  <form method="post" action="/admin/catalogo/ofertas/{{$o.ID}}" class="inline"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="borrar"><span class="small">Los precios vuelven a la normalidad.</span><button class="btn small danger">Sí, eliminar</button></form>
+  <form method="post" action="/admin/catalog/offers/{{$o.ID}}" class="inline"><input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="borrar"><span class="small">Los precios vuelven a la normalidad.</span><button class="btn small danger">Sí, eliminar</button></form>
 </details></div>
 {{end}}
 {{end}}

@@ -108,7 +108,7 @@ func (h *Handler) resenasPost(w http.ResponseWriter, r *http.Request) {
 	t := v.Tenant
 	db := models.DB()
 	who := firstNonEmpty(v.User.Name, v.User.Email)
-	back := "/admin/catalogo/resenas?f=" + r.URL.Query().Get("f")
+	back := "/admin/catalog/reviews?f=" + r.URL.Query().Get("f")
 	switch acc := r.PostFormValue("accion"); acc {
 	case "publicar", "ocultar":
 		id, _ := strconv.Atoi(r.PostFormValue("id"))
@@ -166,5 +166,5 @@ func (h *Handler) resenasPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.touch(t.ID)
-	redirect(w, r, fmt.Sprintf("%s&aviso=guardado", back))
+	redirect(w, r, fmt.Sprintf("%s&notice=saved", back))
 }

@@ -10,6 +10,7 @@ package storecfg
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -543,8 +544,8 @@ func Defaults(theme, businessName, phone, email, address string) *Config {
 		Footer: Footer{
 			ShowPayments: true,
 			Columns: []FooterColumn{
-				{Title: "Ayuda", Links: []Link{{Label: "Preguntas frecuentes", URL: "/pagina/preguntas-frecuentes"}, {Label: "Envíos y entregas", URL: "/pagina/envios"}, {Label: "Cambios y devoluciones", URL: "/pagina/devoluciones"}}},
-				{Title: "Legal", Links: []Link{{Label: "Aviso de privacidad", URL: "/pagina/aviso-de-privacidad"}, {Label: "Términos y condiciones", URL: "/pagina/terminos"}}},
+				{Title: "Ayuda", Links: []Link{{Label: "Preguntas frecuentes", URL: "/page/faq"}, {Label: "Envíos y entregas", URL: "/page/shipping"}, {Label: "Cambios y devoluciones", URL: "/page/returns"}}},
+				{Title: "Legal", Links: []Link{{Label: "Aviso de privacidad", URL: "/page/privacy"}, {Label: "Términos y condiciones", URL: "/page/terms"}}},
 			},
 		},
 		Catalog: Catalog{
@@ -568,17 +569,56 @@ func Defaults(theme, businessName, phone, email, address string) *Config {
 // razonable, no asesoría legal; el editor invita a revisarlas.
 func DefaultPages(name string) []Page {
 	return []Page{
-		{Slug: "preguntas-frecuentes", Title: "Preguntas frecuentes", InFooter: true, Body: fmt.Sprintf("## ¿Cómo compro?\nAgrega tus productos al carrito, elige si recoges en tienda o te lo enviamos y confirma tu pedido.\n\n## ¿Cómo pago?\nPuedes pagar al recoger, con transferencia o en línea si %s lo tiene habilitado.\n\n## ¿Puedo pedir factura?\nSí. Con tu ticket de compra puedes facturar en línea desde la sección **Facturación**.", name)},
-		{Slug: "envios", Title: "Envíos y entregas", InFooter: true, Body: "Los pedidos para recoger en tienda se preparan en horario de atención. Te avisamos por WhatsApp o correo cuando estén listos.\n\nSi la entrega a domicilio está disponible, el costo y la cobertura se muestran antes de confirmar tu pedido."},
-		{Slug: "devoluciones", Title: "Cambios y devoluciones", InFooter: true, Body: "Puedes solicitar cambios o devoluciones presentando tu ticket dentro de los primeros 7 días naturales, con el producto en su empaque original.\n\nLos productos de higiene y consumibles abiertos no aplican para devolución."},
-		{Slug: "aviso-de-privacidad", Title: "Aviso de privacidad", InFooter: true, Body: fmt.Sprintf("%s es responsable del tratamiento de los datos personales que nos proporcionas al hacer un pedido (nombre, teléfono, correo y dirección de entrega).\n\nLos usamos únicamente para preparar, entregar y facturar tu pedido, y para contactarte sobre él. No los vendemos ni los compartimos con terceros ajenos a la operación del pedido.\n\nPara ejercer tus derechos ARCO escríbenos a los datos de contacto de esta tienda.", name)},
-		{Slug: "terminos", Title: "Términos y condiciones", InFooter: true, Body: fmt.Sprintf("Los precios incluyen impuestos y pueden cambiar sin previo aviso. Las existencias mostradas son informativas: %s confirmará la disponibilidad de tu pedido.\n\nUn pedido se considera aceptado cuando recibes la confirmación.", name)},
+		{Slug: "faq", Title: "Preguntas frecuentes", InFooter: true, Body: fmt.Sprintf("## ¿Cómo compro?\nAgrega tus productos al carrito, elige si recoges en tienda o te lo enviamos y confirma tu pedido.\n\n## ¿Cómo pago?\nPuedes pagar al recoger, con transferencia o en línea si %s lo tiene habilitado.\n\n## ¿Puedo pedir factura?\nSí. Con tu ticket de compra puedes facturar en línea desde la sección **Facturación**.", name)},
+		{Slug: "shipping", Title: "Envíos y entregas", InFooter: true, Body: "Los pedidos para recoger en tienda se preparan en horario de atención. Te avisamos por WhatsApp o correo cuando estén listos.\n\nSi la entrega a domicilio está disponible, el costo y la cobertura se muestran antes de confirmar tu pedido."},
+		{Slug: "returns", Title: "Cambios y devoluciones", InFooter: true, Body: "Puedes solicitar cambios o devoluciones presentando tu ticket dentro de los primeros 7 días naturales, con el producto en su empaque original.\n\nLos productos de higiene y consumibles abiertos no aplican para devolución."},
+		{Slug: "privacy", Title: "Aviso de privacidad", InFooter: true, Body: fmt.Sprintf("%s es responsable del tratamiento de los datos personales que nos proporcionas al hacer un pedido (nombre, teléfono, correo y dirección de entrega).\n\nLos usamos únicamente para preparar, entregar y facturar tu pedido, y para contactarte sobre él. No los vendemos ni los compartimos con terceros ajenos a la operación del pedido.\n\nPara ejercer tus derechos ARCO escríbenos a los datos de contacto de esta tienda.", name)},
+		{Slug: "terms", Title: "Términos y condiciones", InFooter: true, Body: fmt.Sprintf("Los precios incluyen impuestos y pueden cambiar sin previo aviso. Las existencias mostradas son informativas: %s confirmará la disponibilidad de tu pedido.\n\nUn pedido se considera aceptado cuando recibes la confirmación.", name)},
 	}
 }
 
 // Parse lee un JSON guardado y completa lo que falte con valores seguros. Un JSON
 // vacío o roto no tumba la tienda: cae a los defaults.
+// legacyPathRe / legacySlugs: las rutas de la tienda pasaron a inglés (4-nov-2026)
+// y las viejas ya no existen. Lo guardado antes (ligas de menús, pie, banners,
+// secciones; slugs de las páginas que creó el sistema) se traduce al leerlo.
+var legacyPathRe = regexp.MustCompile(`"/(pagina/[a-z0-9-]+|catalogo|ofertas|sucursales|carrito|buscar|cuenta)(["/?#])`)
+
+var legacySlugs = map[string]string{
+	"preguntas-frecuentes": "faq", "envios": "shipping", "envios-y-entregas": "shipping", "devoluciones": "returns",
+	"cambios-y-devoluciones": "returns", "aviso-de-privacidad": "privacy", "terminos": "terms", "terminos-y-condiciones": "terms",
+}
+
+var legacySlugRe = regexp.MustCompile(`"slug":"([a-z0-9-]+)"`)
+
+func migrateLegacyPaths(raw string) string {
+	if !strings.Contains(raw, `"/pagina/`) && !legacyPathRe.MatchString(raw) && !legacySlugRe.MatchString(raw) {
+		return raw
+	}
+	raw = legacyPathRe.ReplaceAllStringFunc(raw, func(m string) string {
+		end := m[len(m)-1:]
+		p := m[2 : len(m)-1]
+		if strings.HasPrefix(p, "pagina/") {
+			slug := strings.TrimPrefix(p, "pagina/")
+			if n, ok := legacySlugs[slug]; ok {
+				slug = n
+			}
+			return `"/page/` + slug + end
+		}
+		return `"/` + map[string]string{"catalogo": "catalog", "ofertas": "offers", "sucursales": "locations", "carrito": "cart",
+			"buscar": "search", "cuenta": "account"}[p] + end
+	})
+	return legacySlugRe.ReplaceAllStringFunc(raw, func(m string) string {
+		slug := m[len(`"slug":"`) : len(m)-1]
+		if n, ok := legacySlugs[slug]; ok {
+			return `"slug":"` + n + `"`
+		}
+		return m
+	})
+}
+
 func Parse(raw string, fallback *Config) *Config {
+	raw = migrateLegacyPaths(raw)
 	c := *fallback
 	if strings.TrimSpace(raw) != "" {
 		var parsed Config

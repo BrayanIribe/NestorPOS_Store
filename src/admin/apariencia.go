@@ -144,5 +144,5 @@ func (h *Handler) aparienciaPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.touch(t.ID)
-	redirect(w, r, "/admin/apariencia?aviso=guardado")
+	redirect(w, r, "/admin/appearance?notice=saved")
 }

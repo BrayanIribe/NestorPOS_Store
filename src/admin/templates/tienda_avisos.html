@@ -1,7 +1,7 @@
 {{define "content"}}
 {{template "subnav-tienda" .}}
 {{$f := .Form}}{{$c := index .Data "cfg"}}
-<form method="post" action="/admin/tienda/avisos" class="card stack narrow-wide">
+<form method="post" action="/admin/store/notifications" class="card stack narrow-wide">
   <input type="hidden" name="_csrf" value="{{.CSRF}}">
   <h2>Avisos de pedidos</h2>
   <p class="small muted">Los avisos salen por correo desde la cuenta de tu negocio en Nestor. Los que marques también se mandan por SMS y se descuentan de tu paquete de SMS.</p>
