@@ -112,7 +112,11 @@ func main() {
 		log.Fatalf("[nfact] %v", err)
 	} else if cfg.ActivationCode != "" {
 		// Desatendida: el instalador dejó el código en el entorno.
-		if err := inst.activate(cfg.NfactURL, cfg.ActivationCode, "http://127.0.0.1:"+cfg.Port); err != nil {
+		base := cfg.URLBase
+		if base == "" {
+			base = "http://127.0.0.1:" + cfg.Port
+		}
+		if err := inst.activate(cfg.NfactURL, cfg.ActivationCode, base); err != nil {
 			log.Printf("[nfact] activación desatendida falló (%v): queda el asistente en el navegador", err)
 		}
 	}

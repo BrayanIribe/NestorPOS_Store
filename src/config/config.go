@@ -44,6 +44,10 @@ type Config struct {
 	// ActivationCode: activación desatendida. Si la instancia arranca sin
 	// identidad y con este código, se activa sola (lo usa el instalador del gestor).
 	ActivationCode string
+	// URLBase: dónde vive esta instancia, para reportarlo a nfact al activarse
+	// sola (STORE_URL_BASE, p. ej. https://mitienda.nestor-pos.mx). Vacío =
+	// http://127.0.0.1:<puerto> (desarrollo).
+	URLBase string
 	// TrustProxy: tomar la IP del cliente de X-Forwarded-For (sólo detrás del proxy de
 	// producción; sin proxy delante permitiría falsificar la IP).
 	TrustProxy bool
@@ -98,6 +102,7 @@ func load() *Config {
 	// la instancia no se conecta a nada (falla cerrada), nunca a otro servidor.
 	c.NfactURL = strings.TrimRight(env("STORE_NFACT_URL", "http://localhost:8530"), "/")
 	c.ActivationCode = env("STORE_ACTIVATION_CODE", "")
+	c.URLBase = strings.TrimRight(env("STORE_URL_BASE", ""), "/")
 	c.SyncEvery = 30 * time.Second
 	if d, err := time.ParseDuration(env("STORE_SYNC_EVERY", "30s")); err == nil && d >= 5*time.Second {
 		c.SyncEvery = d
