@@ -12,6 +12,7 @@ import (
 	"gorm.io/gorm/logger"
 
 	"nestorpos_store/src/httpx"
+	"nestorpos_store/src/media"
 	"nestorpos_store/src/models"
 )
 
@@ -276,4 +277,39 @@ func truncate(s string, n int) string {
 		return s
 	}
 	return s[:n]
+}
+
+// SectionImage: foto de un departamento del POS (product_section_images). La
+// manda la precarga de nfact; se guarda como imagen del departamento (el gestor
+// puede reemplazarla en Catálogo › Departamentos).
+func (h *Handlers) SectionImage(w http.ResponseWriter, r *http.Request, t *models.Tenant) {
+	r.Body = http.MaxBytesReader(w, r.Body, maxImageBody)
+	if err := r.ParseMultipartForm(maxImageBody); err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "multipart inválido: " + err.Error()})
+		return
+	}
+	uuid := strings.TrimSpace(r.FormValue("section_sync_uuid"))
+	f, _, err := r.FormFile("image")
+	if uuid == "" || err != nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "section_sync_uuid e image requeridos"})
+		return
+	}
+	defer f.Close()
+	data, err := io.ReadAll(f)
+	if err != nil || len(data) == 0 || h.Applier.Media == nil {
+		httpx.WriteJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "imagen vacía"})
+		return
+	}
+	rel, wd, ht, err := h.Applier.Media.SaveAsset(t.UUID, "department", data, 640)
+	if err != nil {
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	db := models.DB()
+	db.Create(&models.Asset{TenantID: t.ID, Kind: "department", Path: rel, ContentHash: media.Hash(data), Width: wd, Height: ht, Bytes: int64(len(data))})
+	// La foto vive en la fila del departamento si ya es departamento, y queda
+	// lista si esa clase llega a serlo después (por sync_uuid).
+	db.Model(&models.Department{}).Where("tenant_id = ? AND sync_uuid = ?", t.ID, uuid).Update("image_url", "/media/"+rel)
+	models.BumpContentRev(db, t.ID)
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "url": "/media/" + rel})
 }

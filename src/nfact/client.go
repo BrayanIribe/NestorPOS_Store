@@ -157,6 +157,17 @@ type Store struct {
 	CustomDomain string `json:"custom_domain"`
 	// Search — búsqueda avanzada contratada (nil = no). La llave es de esta tienda.
 	Search *SearchService `json:"search"`
+	// Seed — lo que se eligió en el asistente de instalación de nfact (acomodo,
+	// almacenes, nivel de precio). Sólo se usa al NACER la tienda, como el nombre y
+	// la plantilla; después manda el gestor.
+	Seed *StoreSeed `json:"seed"`
+}
+
+type StoreSeed struct {
+	DeptSource  string   `json:"dept_source"`
+	BrandSource string   `json:"brand_source"`
+	StockKeys   []string `json:"stock_keys"`
+	PriceLevel  *int     `json:"price_level"`
 }
 
 type SearchService struct {

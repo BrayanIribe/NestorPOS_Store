@@ -109,6 +109,16 @@ type BranchSyncPayload struct {
 	StockGeneratedAt *time.Time          `json:"stock_generated_at,omitempty"`
 
 	MonetaryScale int64 `json:"monetary_scale,omitempty"` // ver SyncEnvelopeBatch.MonetaryScale
+
+	// SalesRanking: piezas vendidas por producto (sólo conteos, sin tickets ni
+	// clientes). Lo manda la precarga de nfact desde el respaldo del POS para la
+	// vitrina «Más vendidos». Sube sold_units, nunca lo baja.
+	SalesRanking []SyncSalesRank `json:"sales_ranking,omitempty"`
+}
+
+type SyncSalesRank struct {
+	ProductSyncUUID string `json:"product_sync_uuid"`
+	Units           int64  `json:"units"`
 }
 
 type SyncBusiness struct {

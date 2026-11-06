@@ -75,7 +75,8 @@ func (in *instance) start(id *nfact.Identity) {
 		return
 	}
 	ctx, stop := context.WithCancel(in.ctx)
-	in.syncer = &nfact.Syncer{Client: nfact.NewClient(id), StoreID: id.StoreID, Invalidate: in.invalidate, OnDeleted: in.onDeleted}
+	in.syncer = &nfact.Syncer{Client: nfact.NewClient(id), StoreID: id.StoreID, Invalidate: in.invalidate, OnDeleted: in.onDeleted,
+		BranchKey: os.Getenv("STORE_BRANCH_KEY")}
 	in.stop = stop
 	go in.syncer.Run(ctx, in.cfg.SyncEvery)
 }
@@ -199,7 +200,11 @@ func setupGate(in *instance, wz *setup.Wizard, shop http.Handler) http.Handler {
 			return
 		}
 		branch := strings.HasPrefix(p, "/api/v1/branch/")
-		if always || (in.activated() && (branch || !in.needsAdmin() || p == "/admin" || strings.HasPrefix(p, "/admin/"))) {
+		// Instalada desde nfact (tiendas en la nube): nace pública y el dueño crea
+		// su cuenta con la invitación (código de acceso en /admin/forgot-password),
+		// así que no se muestra el asistente aunque aún no haya superadmin.
+		openEarly := os.Getenv("STORE_OPEN_WITHOUT_ADMIN") == "1"
+		if always || (in.activated() && (branch || openEarly || !in.needsAdmin() || p == "/admin" || strings.HasPrefix(p, "/admin/"))) {
 			shop.ServeHTTP(w, r)
 			return
 		}

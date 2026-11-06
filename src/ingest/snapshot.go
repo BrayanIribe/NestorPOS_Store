@@ -65,6 +65,10 @@ func (a *Applier) ApplySnapshot(t *models.Tenant, p *BranchSyncPayload) (*SyncRe
 			s, u, err = a.upsertOffers(tx, t.ID, p.Offers)
 			stat("offers", len(p.Offers), s, u, err)
 		}
+		if len(p.SalesRanking) > 0 {
+			n, err := applySalesRanking(tx, t.ID, p.SalesRanking)
+			stat("sales_ranking", len(p.SalesRanking), n, len(p.SalesRanking)-n, err)
+		}
 		if p.StockLocations != nil || p.StockItems != nil {
 			changed, err := applyStockPhoto(tx, t, p.StockLocations, p.StockItems)
 			stat("stocks", len(p.StockItems), len(p.StockItems), max(0, len(p.StockItems)-changed), err)
@@ -286,3 +290,21 @@ func ProjectClasses(tx *gorm.DB, tenantID uint) error {
 
 // MissingUnpublishAfter se exporta para el catálogo público.
 func MissingUnpublishAfter() int { return missingUnpublishAfter }
+
+// applySalesRanking: sube sold_units de los productos del POS a lo vendido en caja
+// (MAX: las ventas de la propia tienda que ya sumó no se pierden).
+func applySalesRanking(tx *gorm.DB, tenantID uint, rows []SyncSalesRank) (int, error) {
+	n := 0
+	for _, r := range rows {
+		if r.ProductSyncUUID == "" || r.Units <= 0 {
+			continue
+		}
+		res := tx.Exec(`UPDATE products SET sold_units = MAX(IFNULL(sold_units,0), ?) WHERE tenant_id = ? AND sync_uuid = ? AND source = 'npos'`,
+			r.Units, tenantID, r.ProductSyncUUID)
+		if res.Error != nil {
+			return n, res.Error
+		}
+		n += int(res.RowsAffected)
+	}
+	return n, nil
+}

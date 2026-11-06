@@ -64,6 +64,7 @@ func NewRouter(d Deps) http.Handler {
 		b.HandleFunc("/sync/inbox", d.Ingest.Auth(d.Ingest.Inbox)).Methods("POST")
 		b.HandleFunc("/receive-sync", d.Ingest.Auth(d.Ingest.ReceiveSync)).Methods("POST")
 		b.HandleFunc("/sync/product-image", d.Ingest.Auth(d.Ingest.ProductImage)).Methods("POST")
+		b.HandleFunc("/sync/section-image", d.Ingest.Auth(d.Ingest.SectionImage)).Methods("POST")
 		b.HandleFunc("/sync/price-check-ads", d.Ingest.Auth(d.Ingest.PriceCheckAds)).Methods("POST")
 		b.HandleFunc("/sync/price-check-ad-media", d.Ingest.Auth(d.Ingest.PriceCheckAdMedia)).Methods("POST")
 		b.HandleFunc("/store/orders", d.Ingest.Auth(d.Ingest.PendingOrders)).Methods("GET")

@@ -32,6 +32,10 @@ type Syncer struct {
 	StoreID    uint
 	Invalidate func() // olvida la caché del resolver tras un cambio
 	OnDeleted  func() // la tienda se eliminó en nfact: la instancia se apaga
+	// BranchKey: llave del conector que trae la instalación desde nfact
+	// (STORE_BRANCH_KEY). La tienda la adopta si nace sin llave; con ella nfact
+	// la precarga desde un respaldo del POS y, después, el POS se conecta.
+	BranchKey string
 
 	mu       sync.Mutex
 	lastErr  string
@@ -137,7 +141,23 @@ func (s *Syncer) apply(st *Store) error {
 		t = &models.Tenant{UUID: fmt.Sprintf("nfact-%d", st.ID), Slug: st.Slug, Name: st.Name,
 			NfactStoreID: st.ID, Status: status, StatusReason: reason, CustomDomain: domain,
 			MonetaryScale: money.ScaleMicro, LastPullAt: &now}
-		cfg := storecfg.FallbackForTenant(t, theme).JSON()
+		if k := strings.TrimSpace(s.BranchKey); len(k) >= 16 {
+			t.BranchKeyHash, t.BranchKeyHint = models.HashBranchKey(k), k[len(k)-4:]
+		}
+		c := storecfg.FallbackForTenant(t, theme)
+		if sd := st.Seed; sd != nil {
+			c.Catalog.DeptSource, c.Catalog.BrandSource = sd.DeptSource, sd.BrandSource
+			if c.Catalog.DeptSource == "section" {
+				c.Catalog.DeptSource = ""
+			}
+			if len(sd.StockKeys) > 0 {
+				c.Catalog.StockKeys = sd.StockKeys
+			}
+			if sd.PriceLevel != nil && *sd.PriceLevel >= 0 && *sd.PriceLevel <= 4 {
+				c.Catalog.PriceLevel = *sd.PriceLevel
+			}
+		}
+		cfg := c.JSON()
 		t.ConfigPublished, t.ConfigDraft = cfg, cfg
 		if err := db.Create(t).Error; err != nil {
 			return err
