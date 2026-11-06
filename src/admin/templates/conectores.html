@@ -22,12 +22,43 @@
   <details {{if not (index .Data "conectado")}}open{{end}}>
     <summary>Cómo conectarlo</summary>
     <ol class="small">
-      <li>Genera la llave aquí abajo y cópiala.</li>
+      <li>Elige abajo cómo se acomoda tu catálogo (lo puedes cambiar después).</li>
+      <li>Genera la llave y cópiala.</li>
       <li>En Nestor POS (la matriz), en <b>Configuración › Sistemas conectados</b>, agrega uno nuevo:
         dirección <code class="mono">{{index .Data "url"}}</code>, la llave del paso 1 y modo «push».</li>
       <li>En unos minutos llega el catálogo completo. Se publican solos los productos con precio y foto; los demás quedan para que los revises.</li>
     </ol>
   </details>
+
+  {{$d := index .Data "depto"}}{{$m := index .Data "marca"}}
+  <form method="post" action="/admin/connectors" class="stack conn-class">
+    <input type="hidden" name="_csrf" value="{{$csrf}}"><input type="hidden" name="accion" value="clasificar">
+    <h3>Cómo se acomoda tu catálogo</h3>
+    <p class="small muted">Nestor POS tiene tres clasificaciones: departamentos, familias y subfamilias. Elige cuál ven tus clientes como «departamentos» de la tienda (menú, portada y páginas de departamento).</p>
+    <div class="hstyles">
+    {{range index .Data "clases"}}
+      <label class="hstyle"><input type="radio" name="depto" value="{{.Key}}" {{if eq .Key $d}}checked{{end}}>
+        <b>{{.Label}}</b><small>{{if .Count}}{{.Count}} en tu catálogo{{with .Samples}}: {{.}}…{{end}}{{else}}Aún no llegan de Nestor POS{{end}}</small></label>
+    {{end}}
+    </div>
+    <p class="small muted">El filtro «Categoría» del catálogo usa la que sobra (ahora: {{index .Data "filtro"}}).</p>
+    <p class="small muted">La <b>marca</b> de cada producto puede salir de una de esas clasificaciones. La que escribas a mano en un producto siempre gana.</p>
+    <div class="hstyles">
+      <label class="hstyle"><input type="radio" name="marca" value="" {{if eq $m ""}}checked{{end}}><b>Sin marca de Nestor POS</b><small>Se escribe a mano en cada producto.</small></label>
+    {{range index .Data "clases"}}
+      <label class="hstyle"><input type="radio" name="marca" value="{{.Key}}" {{if eq .Key $m}}checked{{end}}><b>{{.Label}}</b><small>{{with .Samples}}Ej.: {{.}}…{{else}}La marca es su nombre.{{end}}</small></label>
+    {{end}}
+    </div>
+    {{if index .Data "confirmar"}}
+    <div class="alert warn">
+      <b>¿Cambiar los departamentos?</b> El orden, las imágenes y los departamentos ocultos que acomodaste son de los departamentos actuales y se reinician. Los productos se reacomodan en este momento.
+      <input type="hidden" name="confirmar" value="1">
+    </div>
+    <div class="inline"><button class="btn primary small">Sí, cambiar</button><a class="btn small" href="/admin/connectors">Cancelar</a></div>
+    {{else}}
+    <div class="inline"><button class="btn primary small">Guardar cómo se acomoda</button></div>
+    {{end}}
+  </form>
 
   <form method="post" action="/admin/connectors" class="inline">
     <input type="hidden" name="_csrf" value="{{$csrf}}">

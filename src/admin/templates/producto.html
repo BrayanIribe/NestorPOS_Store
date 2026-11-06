@@ -13,7 +13,7 @@
       <label>SKU<input name="sku" value="{{$f.Get "sku"}}" maxlength="64" class="mono" {{if $npos}}disabled{{end}}></label>
       <label>Código de barras<input name="barcode" value="{{$f.Get "barcode"}}" maxlength="64" class="mono" {{if $npos}}disabled{{end}}></label>
     </div>
-    <label>Marca<input name="marca" value="{{$f.Get "marca"}}" maxlength="120"></label>
+    <label>Marca<input name="marca" value="{{$f.Get "marca"}}" maxlength="120"{{with $f.Get "marca_pos"}} placeholder="{{.}} (de Nestor POS)"{{end}}>{{with $f.Get "marca_pos"}}<small>Vacío = «{{.}}», la que manda Nestor POS. Lo que escribas aquí gana.</small>{{end}}</label>
     <div class="row2">
       <label>Departamento<select name="departamento" {{if $npos}}disabled{{end}}><option value="">Sin departamento</option>{{$d := $f.Get "departamento"}}{{range index .Data "deps"}}<option value="{{.SyncUUID}}" {{if eq .SyncUUID $d}}selected{{end}}>{{.Name}}</option>{{end}}</select></label>
       <label>Familia<select name="familia" {{if $npos}}disabled{{end}}><option value="">Sin familia</option>{{$fa := $f.Get "familia"}}{{range index .Data "deps"}}{{if .Families}}<optgroup label="{{.Name}}">{{range .Families}}<option value="{{.SyncUUID}}" {{if eq .SyncUUID $fa}}selected{{end}}>{{.Name}}</option>{{end}}</optgroup>{{end}}{{end}}</select><small>Debe ser del mismo departamento.</small></label>

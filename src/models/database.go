@@ -116,7 +116,7 @@ func autoMigrate(g *gorm.DB) error {
 	}
 	if err := g.AutoMigrate(
 		&Tenant{}, &TenantSecret{},
-		&Department{}, &Family{}, &Subfamily{},
+		&Department{}, &Family{}, &Subfamily{}, &PosClass{},
 		&Product{}, &ProductImage{}, &StockLocation{},
 		&Offer{}, &OfferProductDiscount{},
 		&InboxMessage{},

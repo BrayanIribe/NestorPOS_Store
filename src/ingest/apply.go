@@ -106,45 +106,11 @@ func loadExisting(tx *gorm.DB, table string, tenantID uint, uuids []string) (map
 // ---- Departamentos / familias / subfamilias ----
 
 func (a *Applier) upsertSections(tx *gorm.DB, tenantID uint, items []SyncProductSection) (synced, unchanged int, err error) {
-	uuids := make([]string, 0, len(items))
+	list := make([]posClassIn, 0, len(items))
 	for _, s := range items {
-		if s.SyncUUID != "" {
-			uuids = append(uuids, s.SyncUUID)
-		}
+		list = append(list, posClassIn{s.SyncUUID, s.Name, s.Description, s.IsDisabled, s.Deleted, rowHash(s)})
 	}
-	ex, err := loadExisting(tx, "departments", tenantID, uuids)
-	if err != nil {
-		return 0, 0, err
-	}
-	for _, s := range items {
-		if s.SyncUUID == "" { // sync_uuid vacío = fila no replicable: se descarta
-			continue
-		}
-		synced++
-		h := rowHash(s)
-		cur, ok := ex[s.SyncUUID]
-		if ok && cur.RowHash == h {
-			unchanged++
-			continue
-		}
-		if ok {
-			err = tx.Model(&models.Department{}).Where("id = ?", cur.ID).Updates(map[string]any{
-				"name": s.Name, "description": s.Description, "is_disabled": s.IsDisabled,
-				"deleted": s.Deleted, "row_hash": h, "updated_at": time.Now().UTC(),
-			}).Error
-		} else {
-			d := models.Department{TenantID: tenantID, SyncUUID: s.SyncUUID, Name: s.Name, Description: s.Description,
-				IsDisabled: s.IsDisabled, Deleted: s.Deleted, RowHash: h}
-			d.Slug, err = uniqueDeptSlug(tx, tenantID, textutil.Slugify(s.Name, 80))
-			if err == nil {
-				err = tx.Create(&d).Error
-			}
-		}
-		if err != nil {
-			return synced, unchanged, err
-		}
-	}
-	return synced, unchanged, nil
+	return upsertPosClasses(tx, tenantID, models.PosSection, list)
 }
 
 func uniqueDeptSlug(tx *gorm.DB, tenantID uint, base string) (string, error) {
@@ -163,34 +129,61 @@ func uniqueDeptSlug(tx *gorm.DB, tenantID uint, base string) (string, error) {
 }
 
 func (a *Applier) upsertFamilies(tx *gorm.DB, tenantID uint, table string, items []SyncProductFamily) (synced, unchanged int, err error) {
+	kind := models.PosFamily
+	if table == "subfamilies" {
+		kind = models.PosSubfamily
+	}
+	list := make([]posClassIn, 0, len(items))
+	for _, s := range items {
+		list = append(list, posClassIn{s.SyncUUID, s.Name, "", s.IsDisabled, s.Deleted, rowHash(s)})
+	}
+	return upsertPosClasses(tx, tenantID, kind, list)
+}
+
+type posClassIn struct {
+	SyncUUID, Name, Description string
+	IsDisabled, Deleted         bool
+	Hash                        string
+}
+
+// upsertPosClasses guarda la clasificación CRUDA de npos (departamentos, familias
+// o subfamilias). Lo que ve la tienda lo arma models.ProjectPosClasses al final
+// del lote (RecountDepartments), según lo elegido en Conectores.
+func upsertPosClasses(tx *gorm.DB, tenantID uint, kind string, items []posClassIn) (synced, unchanged int, err error) {
 	uuids := make([]string, 0, len(items))
 	for _, s := range items {
 		if s.SyncUUID != "" {
 			uuids = append(uuids, s.SyncUUID)
 		}
 	}
-	ex, err := loadExisting(tx, table, tenantID, uuids)
-	if err != nil {
-		return 0, 0, err
+	var rows []models.PosClass
+	if len(uuids) > 0 {
+		if err = tx.Select("id, sync_uuid, row_hash").Where("tenant_id = ? AND kind = ? AND sync_uuid IN ?", tenantID, kind, uuids).Find(&rows).Error; err != nil {
+			return 0, 0, err
+		}
+	}
+	ex := map[string]models.PosClass{}
+	for _, r := range rows {
+		ex[r.SyncUUID] = r
 	}
 	for _, s := range items {
-		if s.SyncUUID == "" {
+		if s.SyncUUID == "" { // sync_uuid vacío = fila no replicable: se descarta
 			continue
 		}
 		synced++
-		h := rowHash(s)
 		cur, ok := ex[s.SyncUUID]
-		if ok && cur.RowHash == h {
+		if ok && cur.RowHash == s.Hash {
 			unchanged++
 			continue
 		}
-		vals := map[string]any{"name": s.Name, "is_disabled": s.IsDisabled, "deleted": s.Deleted, "row_hash": h, "updated_at": time.Now().UTC()}
 		if ok {
-			err = tx.Table(table).Where("id = ?", cur.ID).Updates(vals).Error
-		} else if table == "families" {
-			err = tx.Create(&models.Family{TenantID: tenantID, SyncUUID: s.SyncUUID, Name: s.Name, IsDisabled: s.IsDisabled, Deleted: s.Deleted, RowHash: h}).Error
+			err = tx.Model(&models.PosClass{}).Where("id = ?", cur.ID).Updates(map[string]any{
+				"name": s.Name, "description": s.Description, "is_disabled": s.IsDisabled,
+				"deleted": s.Deleted, "row_hash": s.Hash, "updated_at": time.Now().UTC(),
+			}).Error
 		} else {
-			err = tx.Create(&models.Subfamily{TenantID: tenantID, SyncUUID: s.SyncUUID, Name: s.Name, IsDisabled: s.IsDisabled, Deleted: s.Deleted, RowHash: h}).Error
+			err = tx.Create(&models.PosClass{TenantID: tenantID, Kind: kind, SyncUUID: s.SyncUUID, Name: s.Name, Description: s.Description,
+				IsDisabled: s.IsDisabled, Deleted: s.Deleted, RowHash: s.Hash}).Error
 		}
 		if err != nil {
 			return synced, unchanged, err
@@ -223,8 +216,10 @@ func productValues(p SyncProduct, h string, pc pricing) map[string]any {
 	return map[string]any{
 		"name": strings.TrimSpace(p.Name), "description": p.Description,
 		"barcode": p.Barcode, "altern_code": p.AlternCode, "supplier_code": p.SupplierCode,
-		"department_uuid": p.SectionSyncUUID, "family_uuid": p.FamilySyncUUID, "subfamily_uuid": p.SubfamilySyncUUID,
-		"mx_iva": p.MxIva, "mx_ieps": p.MxIeps, "prices_include_taxes": p.PricesIncludesTaxes,
+		// Crudo de npos; department_uuid/family_uuid los proyecta ProjectPosClasses.
+		"pos_section_uuid": p.SectionSyncUUID, "pos_family_uuid": p.FamilySyncUUID, "pos_subfamily_uuid": p.SubfamilySyncUUID,
+		"subfamily_uuid": p.SubfamilySyncUUID,
+		"mx_iva":         p.MxIva, "mx_ieps": p.MxIeps, "prices_include_taxes": p.PricesIncludesTaxes,
 		"price0": p.Price0, "price1": p.Price1, "price2": p.Price2, "price3": p.Price3, "price4": p.Price4,
 		"price_qty1": p.PriceQty1, "price_qty2": p.PriceQty2, "price_qty3": p.PriceQty3,
 		// Visibilidad en la tienda: la decide ApplyNposPublishRule; aquí sólo la

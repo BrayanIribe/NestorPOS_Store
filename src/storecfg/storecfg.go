@@ -421,8 +421,12 @@ type Catalog struct {
 	StockKeys []string `json:"stock_keys"`
 	// InventoryMode: "track" respeta existencias; "ignore" vende sin mirarlas (para
 	// comercios cuyo inventario del POS no es confiable todavía).
-	InventoryMode       string            `json:"inventory_mode"`
-	HideOutOfStock      bool              `json:"hide_out_of_stock"`
+	InventoryMode  string `json:"inventory_mode"`
+	HideOutOfStock bool   `json:"hide_out_of_stock"`
+	// Conector de npos: qué clasificación es el «departamento» de la tienda
+	// (section | family | subfamily; "" = section) y cuál, si alguna, la marca.
+	DeptSource          string            `json:"dept_source,omitempty"`
+	BrandSource         string            `json:"brand_source,omitempty"`
 	HideWithoutImage    bool              `json:"hide_without_image"`
 	ShowSKU             bool              `json:"show_sku"`
 	SKULabel            string            `json:"sku_label"`

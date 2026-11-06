@@ -93,7 +93,7 @@ func record(p *models.Product, n nameIndex) map[string]any {
 		desc = string([]rune(desc)[:1500])
 	}
 	return map[string]any{
-		"objectID": p.SyncUUID, "name": p.Name, "brand": p.Brand, "codes": codes,
+		"objectID": p.SyncUUID, "name": p.Name, "brand": p.EffectiveBrand(), "codes": codes,
 		"department": n[p.DepartmentUUID], "family": n[p.FamilyUUID], "description": desc,
 		"sold_units": p.SoldUnits, "has_image": p.HasImage, "price": float64(p.PriceCents) / 100,
 	}

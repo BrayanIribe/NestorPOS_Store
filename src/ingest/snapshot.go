@@ -264,8 +264,24 @@ func RecomputeAvailable(t *models.Tenant) error {
 // actualiza el conteo por departamento (el menú oculta los vacíos).
 func RecountDepartments(tenantID uint) {
 	db := models.DB()
+	if err := ProjectClasses(db, tenantID); err != nil {
+		log.Printf("[ingest] tenant %d: clasificaciones: %v", tenantID, err)
+	}
 	_ = models.ApplyNposPublishRule(db, tenantID)
 	_ = models.RecountDepartments(db, tenantID)
+}
+
+// ProjectClasses: departamentos, categorías y marca según lo elegido en
+// Conectores (storecfg.Catalog.DeptSource / BrandSource).
+func ProjectClasses(tx *gorm.DB, tenantID uint) error {
+	var t models.Tenant
+	if err := tx.First(&t, tenantID).Error; err != nil {
+		return err
+	}
+	cfg := storecfg.ForTenant(&t, false)
+	return tx.Transaction(func(tx *gorm.DB) error {
+		return models.ProjectPosClasses(tx, tenantID, cfg.Catalog.DeptSource, cfg.Catalog.BrandSource)
+	})
 }
 
 // MissingUnpublishAfter se exporta para el catálogo público.

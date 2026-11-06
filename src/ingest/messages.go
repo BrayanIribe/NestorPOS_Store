@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"sync/atomic"
+	"time"
 
 	"gorm.io/gorm"
 
@@ -123,12 +124,12 @@ func (a *Applier) applyBatch(tx *gorm.DB, t *models.Tenant, entity, op string, i
 		switch entity {
 		case "product":
 			return softDelete(tx, "products", t.ID, uuids)
-		case "section":
-			return softDelete(tx, "departments", t.ID, uuids)
-		case "family":
-			return softDelete(tx, "families", t.ID, uuids)
-		case "subfamily":
-			return softDelete(tx, "subfamilies", t.ID, uuids)
+		case "section", "family", "subfamily":
+			if len(uuids) == 0 {
+				return nil
+			}
+			return tx.Model(&models.PosClass{}).Where("tenant_id = ? AND kind = ? AND sync_uuid IN ?", t.ID, entity, uuids).
+				Updates(map[string]any{"deleted": true, "updated_at": time.Now().UTC()}).Error
 		case "offer":
 			return softDelete(tx, "offers", t.ID, uuids)
 		case "product_image":

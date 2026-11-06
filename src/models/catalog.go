@@ -71,6 +71,13 @@ type Product struct {
 	DepartmentUUID string `gorm:"size:64;index:ix_prod_dept,priority:2"`
 	FamilyUUID     string `gorm:"size:64"`
 	SubfamilyUUID  string `gorm:"size:64"`
+	// Clasificaciones crudas de npos (ver posclass.go). DepartmentUUID y
+	// FamilyUUID de un producto de npos salen de aquí según lo que eligió el
+	// comercio en Conectores; PosBrand, si eligió una clasificación como marca.
+	PosSectionUUID   string `gorm:"size:64;default:''"`
+	PosFamilyUUID    string `gorm:"size:64;default:''"`
+	PosSubfamilyUUID string `gorm:"size:64;default:''"`
+	PosBrand         string `gorm:"size:160;default:''"`
 
 	// Tasas como las guarda el POS: porcentaje × 10 000 (160000 = 16 %).
 	MxIva              int64
@@ -239,4 +246,12 @@ func RecountDepartments(tx *gorm.DB, tenantID uint) error {
 		SELECT COUNT(*) FROM products p WHERE p.tenant_id = departments.tenant_id
 		AND p.department_uuid = departments.sync_uuid AND p.deleted = 0 AND p.is_hidden = 0 AND p.price_cents > 0)
 		WHERE tenant_id = ?`, tenantID).Error
+}
+
+// EffectiveBrand: la escrita en la tienda gana; si no hay, la que sale de npos.
+func (p *Product) EffectiveBrand() string {
+	if p.Brand != "" {
+		return p.Brand
+	}
+	return p.PosBrand
 }

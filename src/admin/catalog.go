@@ -298,6 +298,7 @@ func productForm(p *models.Product) url.Values {
 	f.Set("sku", p.AlternCode)
 	f.Set("barcode", p.Barcode)
 	f.Set("marca", p.Brand)
+	f.Set("marca_pos", p.PosBrand)
 	f.Set("departamento", p.DepartmentUUID)
 	f.Set("familia", p.FamilyUUID)
 	f.Set("descripcion", p.Description)

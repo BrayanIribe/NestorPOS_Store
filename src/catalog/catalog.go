@@ -160,7 +160,7 @@ func (c *Catalog) view(p *models.Product) ProductView {
 		Barcode: p.Barcode, SKU: firstNonEmpty(p.AlternCode, p.Barcode),
 		URL: "/p/" + p.Slug, HasImage: p.HasImage, IsBulk: p.IsBulk,
 		MxIva: p.MxIva, MxIeps: p.MxIeps, PricesIncludeTaxes: p.PricesIncludeTaxes,
-		DeptUUID: p.DepartmentUUID, CreatedAt: p.CreatedAt, Brand: p.Brand,
+		DeptUUID: p.DepartmentUUID, CreatedAt: p.CreatedAt, Brand: p.EffectiveBrand(),
 	}
 	if d := c.deptByID[p.DepartmentUUID]; d != nil {
 		v.DeptName, v.DeptSlug = d.Name, d.Slug
