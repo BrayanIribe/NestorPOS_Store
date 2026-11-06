@@ -56,6 +56,8 @@ func main() {
 	nfactURL := flag.String("nfact", "", "URL de nfact para -activar (p. ej. http://localhost:8530)")
 	urlBase := flag.String("url-base", "", "URL donde nfact puede alcanzar esta instancia (por omisión http://127.0.0.1:<puerto>)")
 	port := flag.String("port", "", "puerto HTTP (sobrescribe STORE_PORT)")
+	snapshot := flag.String("snapshot", "", "copia consistente de la base a ese archivo (VACUUM INTO) y sale; sirve con la tienda corriendo")
+	adopt := flag.Uint("adopt-store", 0, "tras restaurar una base de OTRA tienda: la única tienda de la base pasa a ser la tienda N de nfact (con la llave STORE_BRANCH_KEY) y sale")
 	flag.Parse()
 	nfact.Version = build
 
@@ -68,6 +70,35 @@ func main() {
 	cfg := config.Get()
 	httpx.SetTrustProxy(cfg.TrustProxy)
 	models.DB()
+
+	// Respaldo nocturno (lo corre nfact por SSH): la base queda en un archivo
+	// aparte, compacto y sin WAL, mientras la tienda sigue atendiendo.
+	if *snapshot != "" {
+		_ = os.Remove(*snapshot)
+		if err := models.DB().Exec("VACUUM INTO ?", *snapshot).Error; err != nil {
+			log.Fatalf("no se pudo copiar la base: %v", err)
+		}
+		fmt.Println("ok")
+		return
+	}
+	// Restaurar una tienda en una instalación nueva: la base trae el registro de la
+	// tienda vieja; sin esto la activación lo desligaría y nacería otra tienda vacía.
+	if *adopt != 0 {
+		var ts []models.Tenant
+		models.DB().Find(&ts)
+		if len(ts) != 1 {
+			log.Fatalf("la base tiene %d tiendas; sólo se adopta una base de una sola tienda", len(ts))
+		}
+		vals := map[string]any{"nfact_store_id": *adopt}
+		if k := strings.TrimSpace(os.Getenv("STORE_BRANCH_KEY")); len(k) >= 16 {
+			vals["branch_key_hash"], vals["branch_key_hint"] = models.HashBranchKey(k), k[len(k)-4:]
+		}
+		if err := models.DB().Model(&models.Tenant{}).Where("id = ?", ts[0].ID).Updates(vals).Error; err != nil {
+			log.Fatalf("no se pudo adoptar: %v", err)
+		}
+		fmt.Printf("«%s» queda como la tienda %d de nfact\n", ts[0].Name, *adopt)
+		return
+	}
 
 	if *activar != "" {
 		if strings.TrimSpace(*nfactURL) == "" {
