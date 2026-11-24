@@ -227,3 +227,15 @@ func (c *Client) Store() (*Store, error) {
 func (c *Client) VerifyAccess(code string) error {
 	return c.do("POST", "/store-instance/v1/verificar-acceso", map[string]string{"codigo": code}, nil)
 }
+
+// VerifyEntry — canjea el boleto de «Administrar tienda» que nfact le dio a alguien
+// del staff. nfact lo consume si es de esta tienda y no ha vencido, y dice quién
+// lo pidió.
+func (c *Client) VerifyEntry(ticket string) (name, email string, err error) {
+	var out struct {
+		Nombre string `json:"nombre"`
+		Email  string `json:"email"`
+	}
+	err = c.do("POST", "/store-instance/v1/verificar-entrada", map[string]string{"boleto": ticket}, &out)
+	return out.Nombre, out.Email, err
+}

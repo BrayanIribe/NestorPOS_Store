@@ -167,6 +167,17 @@ func (in *instance) verifyAccess(code string) error {
 	return s.Client.VerifyAccess(code)
 }
 
+// verifyEntry — canjea en nfact el boleto de «Administrar tienda».
+func (in *instance) verifyEntry(ticket string) (string, string, error) {
+	in.mu.RLock()
+	s := in.syncer
+	in.mu.RUnlock()
+	if s == nil {
+		return "", "", errors.New("sin activar")
+	}
+	return s.Client.VerifyEntry(ticket)
+}
+
 // setupGate — tres estados:
 //
 //   - sin activar: toda página es el asistente;

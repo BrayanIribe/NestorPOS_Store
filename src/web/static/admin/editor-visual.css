@@ -62,8 +62,10 @@ html,body.ev{height:100%;overflow:hidden}
 .ev-choice:hover{border-color:#c7cdf6}
 .ev-choice.is-on{border-color:var(--brand);background:var(--brand-l);box-shadow:inset 0 0 0 1px var(--brand)}
 .ev-pacts{display:flex;flex-wrap:wrap;gap:8px}
-.ev-color{display:grid;grid-template-columns:70px 52px 1fr;align-items:center;gap:8px;font-size:13px;font-weight:600}
+.ev-color{display:grid;grid-template-columns:70px auto 1fr;align-items:center;gap:8px;font-size:13px;font-weight:600}
 .ev-color input[type=color]{width:52px;height:34px;padding:2px;border-radius:8px;cursor:pointer}
+.ev-color .colorpick{margin-top:0;gap:6px}
+.ev-color .hexin{width:6.5em;padding:6px 8px;font-size:13px}
 .ev-warn{background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;border-radius:10px;padding:10px 12px;font-size:13px}
 .ev-warn p{margin:0 0 8px}
 /* Modal, muro del candado y avisos */

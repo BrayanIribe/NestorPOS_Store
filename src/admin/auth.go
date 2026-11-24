@@ -128,7 +128,7 @@ func Login(w http.ResponseWriter, r *http.Request, tenantID uint, email, passwor
 		return nil, ErrTooMany
 	}
 	var u models.AdminUser
-	err := models.DB().Where("tenant_id = ? AND email = ? AND active = ?", tenantID, email, true).First(&u).Error
+	err := models.DB().Where("tenant_id = ? AND email = ? AND active = ? AND system = ?", tenantID, email, true, false).First(&u).Error
 	if err != nil {
 		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(password))
 		return nil, ErrBadLogin

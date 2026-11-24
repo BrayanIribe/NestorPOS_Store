@@ -96,11 +96,14 @@ var (
 // (nil si la instancia no está activada); PublicURL arma la liga de la tienda.
 type Handler struct {
 	VerifyAccess func(code string) error
-	PublicURL    func(t *models.Tenant) string
-	Media        *media.Store // fotos de productos
-	Invalidate   func()       // olvida la caché del sitio tras un cambio
-	Themes       *theme.Registry
-	SMSBalance   func() (int, error) // saldo de SMS del cliente en nfact (-1 = sin paquete)
+	// VerifyEntry canjea en nfact un boleto de «Administrar tienda» (panel de
+	// Nestor) y devuelve quién del staff lo pidió.
+	VerifyEntry func(ticket string) (staffName, staffEmail string, err error)
+	PublicURL   func(t *models.Tenant) string
+	Media       *media.Store // fotos de productos
+	Invalidate  func()       // olvida la caché del sitio tras un cambio
+	Themes      *theme.Registry
+	SMSBalance  func() (int, error) // saldo de SMS del cliente en nfact (-1 = sin paquete)
 }
 
 // avisos — mensajes de una sola vez tras una redirección (?notice=clave).
@@ -111,6 +114,7 @@ var avisos = map[string]string{
 	"password":      "Contraseña actualizada.",
 	"deleted":       "Usuario eliminado.",
 	"recovered":     "Contraseña restablecida. Ya estás dentro.",
+	"sso":           "Entraste desde el panel de Nestor como Soporte Nestor.",
 	"no_access":     "Tu usuario no tiene acceso a esa sección.",
 	"session_ended": "Tu sesión terminó. Vuelve a entrar.",
 	"archived":      "Producto archivado: ya no aparece en la tienda.",
@@ -168,6 +172,7 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/logout", h.need("", h.logout)).Methods("POST")
 	a.HandleFunc("/forgot-password", h.recoverPage).Methods("GET")
 	a.HandleFunc("/forgot-password", h.recoverPost).Methods("POST")
+	a.HandleFunc("/sso", h.sso).Methods("GET")
 
 	a.HandleFunc("", h.need(SecInicio, h.inicio)).Methods("GET")
 	a.HandleFunc("/", h.need(SecInicio, h.inicio)).Methods("GET")
@@ -375,7 +380,7 @@ func (h *Handler) recoverPost(w http.ResponseWriter, r *http.Request) {
 			fail("Escribe tu nombre.")
 			return
 		}
-	} else if db.Where("tenant_id = ? AND email = ? AND role = ?", v.Tenant.ID, email, models.RoleSuperadmin).First(&target).Error != nil {
+	} else if db.Where("tenant_id = ? AND email = ? AND role = ? AND system = ?", v.Tenant.ID, email, models.RoleSuperadmin, false).First(&target).Error != nil {
 		// Antes de gastar el código: si el correo no es de un superadmin no se
 		// consume (y no se dice si el correo existe con otro rol).
 		fail("Ese correo no corresponde a un superadministrador de esta tienda. Los demás usuarios los restablece el superadministrador.")
@@ -463,6 +468,11 @@ func (h *Handler) cuentaPost(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	upd := map[string]any{"name": name}
+	if cur.User.System {
+		v.Error = "La cuenta de Soporte Nestor no se edita: entra siempre desde el panel de Nestor."
+		render(w, tCuenta, v)
+		return
+	}
 	if nueva := r.PostFormValue("password"); nueva != "" {
 		if bcryptCompare(cur.User.PasswordHash, r.PostFormValue("actual")) != nil {
 			v.Error = "Tu contraseña actual no es correcta."
@@ -496,7 +506,7 @@ func (h *Handler) usuarios(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) renderUsuarios(w http.ResponseWriter, v *view) {
 	var users []models.AdminUser
-	models.DB().Where("tenant_id = ?", v.Tenant.ID).Order("role, name").Find(&users)
+	models.DB().Where("tenant_id = ? AND system = ?", v.Tenant.ID, false).Order("role, name").Find(&users)
 	v.Data["usuarios"] = users
 	v.Data["roles"] = models.AdminRoles
 	render(w, tUsuarios, v)
@@ -533,7 +543,7 @@ func (h *Handler) usuarioCrear(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) target(r *http.Request, tenantID uint) (*models.AdminUser, error) {
 	id, _ := strconv.Atoi(mux.Vars(r)["id"])
 	var u models.AdminUser
-	err := models.DB().Where("id = ? AND tenant_id = ?", id, tenantID).First(&u).Error
+	err := models.DB().Where("id = ? AND tenant_id = ? AND system = ?", id, tenantID, false).First(&u).Error
 	return &u, err
 }
 

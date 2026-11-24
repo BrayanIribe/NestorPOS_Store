@@ -37,9 +37,13 @@ type AdminUser struct {
 	PasswordHash string `gorm:"size:100"`
 	Role         string `gorm:"size:16"`
 	Active       bool   `gorm:"not null;default:true"`
-	LastLoginAt  *time.Time
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// System — el usuario «Soporte Nestor»: entra sólo con un boleto de nfact
+	// (/admin/sso), no tiene contraseña, no cuenta como superadmin del comercio y
+	// no aparece en Usuarios.
+	System      bool `gorm:"not null;default:false"`
+	LastLoginAt *time.Time
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 func NormalizeEmail(s string) string { return strings.ToLower(strings.TrimSpace(s)) }
@@ -60,7 +64,7 @@ type AdminSession struct {
 // CountSuperadmins — superadmins activos de la tienda.
 func CountSuperadmins(tenantID uint) int64 {
 	var n int64
-	DB().Model(&AdminUser{}).Where("tenant_id = ? AND role = ? AND active = ?", tenantID, RoleSuperadmin, true).Count(&n)
+	DB().Model(&AdminUser{}).Where("tenant_id = ? AND role = ? AND active = ? AND system = ?", tenantID, RoleSuperadmin, true, false).Count(&n)
 	return n
 }
 
