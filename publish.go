@@ -67,6 +67,7 @@ func main() {
 		fail("faltan NESTOR_DEPLOY_USER / NESTOR_DEPLOY_PASS")
 	}
 	token := login(endpoint, user, pass)
+	checkEndpoint(endpoint, token)
 
 	var body bytes.Buffer
 	mw := multipart.NewWriter(&body)
@@ -115,6 +116,31 @@ func login(endpoint, user, pass string) string {
 		fail("login (%d): %s", resp.StatusCode, lr.Message)
 	}
 	return lr.Data.Token
+}
+
+// checkEndpoint — antes de subir 20 MB, que nfact tenga la ruta de versiones. Un
+// nfact anterior contesta sin leer el cuerpo y Apache/Cloudflare lo vuelven un
+// 502 que no dice nada.
+func checkEndpoint(endpoint, token string) {
+	req, _ := http.NewRequest("GET", endpoint+"/panel/v1/admin/tiendas/version", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		fail("nfact no responde: %v", err)
+	}
+	defer resp.Body.Close()
+	var out struct {
+		OK   bool `json:"ok"`
+		Data struct {
+			Available *bool `json:"available"`
+		} `json:"data"`
+		Message string `json:"message"`
+	}
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if json.Unmarshal(b, &out) != nil || !out.OK || out.Data.Available == nil {
+		fail("nfact (%s) no tiene la ruta de versiones de tiendas (HTTP %d %s): despliega nfact con el commit 8d30f0f o posterior y vuelve a correr",
+			endpoint, resp.StatusCode, strings.TrimSpace(out.Message))
+	}
 }
 
 func run(name string, args ...string) string {
