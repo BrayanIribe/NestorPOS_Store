@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -17,14 +16,8 @@ import (
 // sistema, que no cuenta como superadmin, no sale en Usuarios y no entra con
 // contraseña; uno rechazado no abre nada.
 func TestSSOFromNfact(t *testing.T) {
-	dir := t.TempDir()
-	t.Setenv("STORE_DB_DRIVER", "sqlite")
-	t.Setenv("STORE_DB_DSN", "file:"+filepath.Join(dir, "t.db")+"?_pragma=busy_timeout(5000)")
 	db := models.DB()
-	tn := models.Tenant{UUID: "nfact-1", Slug: "t", Name: "Tienda", NfactStoreID: 1}
-	if err := db.Create(&tn).Error; err != nil {
-		t.Fatal(err)
-	}
+	tn := testTenant(t)
 	used := map[string]bool{}
 	h := &Handler{VerifyEntry: func(tk string) (string, string, error) {
 		if tk != strings.Repeat("a", 64) || used[tk] {
@@ -41,6 +34,7 @@ func TestSSOFromNfact(t *testing.T) {
 		return rec
 	}
 
+	antes := models.CountSuperadmins(tn.ID)
 	rec := get("/admin/sso?t=" + strings.Repeat("a", 64))
 	if rec.Code != http.StatusSeeOther && rec.Code != http.StatusFound {
 		t.Fatalf("boleto bueno: HTTP %d %s", rec.Code, rec.Body.String())
@@ -55,7 +49,7 @@ func TestSSOFromNfact(t *testing.T) {
 	if !u.System || u.Role != models.RoleSuperadmin || u.Name != "Soporte Nestor · Ana Staff" {
 		t.Fatalf("usuario de soporte: %+v", u)
 	}
-	if n := models.CountSuperadmins(tn.ID); n != 0 {
+	if n := models.CountSuperadmins(tn.ID); n != antes {
 		t.Fatalf("el de soporte cuenta como superadmin: %d", n)
 	}
 
@@ -72,4 +66,5 @@ func TestSSOFromNfact(t *testing.T) {
 	if _, err := supportUser(tn.ID, "X"); err == nil {
 		t.Fatal("tomó la cuenta normal de soporte@")
 	}
+	db.Model(&models.AdminUser{}).Where("id = ?", u.ID).Update("system", true)
 }

@@ -99,11 +99,14 @@ type Handler struct {
 	// VerifyEntry canjea en nfact un boleto de «Administrar tienda» (panel de
 	// Nestor) y devuelve quién del staff lo pidió.
 	VerifyEntry func(ticket string) (staffName, staffEmail string, err error)
-	PublicURL   func(t *models.Tenant) string
-	Media       *media.Store // fotos de productos
-	Invalidate  func()       // olvida la caché del sitio tras un cambio
-	Themes      *theme.Registry
-	SMSBalance  func() (int, error) // saldo de SMS del cliente en nfact (-1 = sin paquete)
+	// NfactKey — llave con la que nfact firma sus peticiones a la API del panel
+	// (SHA-256 hex de la credencial de la instancia; "" sin activar).
+	NfactKey   func() string
+	PublicURL  func(t *models.Tenant) string
+	Media      *media.Store // fotos de productos
+	Invalidate func()       // olvida la caché del sitio tras un cambio
+	Themes     *theme.Registry
+	SMSBalance func() (int, error) // saldo de SMS del cliente en nfact (-1 = sin paquete)
 }
 
 // avisos — mensajes de una sola vez tras una redirección (?notice=clave).
@@ -173,6 +176,7 @@ func (h *Handler) Routes(r *mux.Router) {
 	a.HandleFunc("/forgot-password", h.recoverPage).Methods("GET")
 	a.HandleFunc("/forgot-password", h.recoverPost).Methods("POST")
 	a.HandleFunc("/sso", h.sso).Methods("GET")
+	h.nfactRoutes(a)
 
 	a.HandleFunc("", h.need(SecInicio, h.inicio)).Methods("GET")
 	a.HandleFunc("/", h.need(SecInicio, h.inicio)).Methods("GET")

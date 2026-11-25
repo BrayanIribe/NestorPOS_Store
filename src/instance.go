@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"log"
 	"net/http"
@@ -176,6 +178,19 @@ func (in *instance) verifyEntry(ticket string) (string, string, error) {
 		return "", "", errors.New("sin activar")
 	}
 	return s.Client.VerifyEntry(ticket)
+}
+
+// nfactKey — SHA-256 hex de la credencial: lo único que nfact guarda de ella, y
+// con lo que firma lo que le pide a la instancia.
+func (in *instance) nfactKey() string {
+	in.mu.RLock()
+	s := in.syncer
+	in.mu.RUnlock()
+	if s == nil || s.Client.Token == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(s.Client.Token))
+	return hex.EncodeToString(sum[:])
 }
 
 // setupGate — tres estados:
