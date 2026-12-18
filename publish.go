@@ -137,6 +137,12 @@ func checkEndpoint(endpoint, token string) {
 		Message string `json:"message"`
 	}
 	b, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	// 403 = la ruta existe pero el usuario (rol despliegue) no puede LEERLA en un
+	// nfact anterior a 48c55c3+1; subir (POST) sí le está permitido.
+	if resp.StatusCode == http.StatusForbidden {
+		fmt.Println("   (nfact no deja leer la versión a este usuario; se sube de todos modos)")
+		return
+	}
 	if json.Unmarshal(b, &out) != nil || !out.OK || out.Data.Available == nil {
 		fail("nfact (%s) no tiene la ruta de versiones de tiendas (HTTP %d %s): despliega nfact con el commit 8d30f0f o posterior y vuelve a correr",
 			endpoint, resp.StatusCode, strings.TrimSpace(out.Message))
