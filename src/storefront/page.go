@@ -157,6 +157,13 @@ func (s *Server) withTenant(next http.HandlerFunc) http.HandlerFunc {
 			_ = noStoreTmpl.Execute(w, map[string]string{"Host": r.Host})
 			return
 		}
+		// Suspendida o dada de baja en nfact: el sitio público se apaga (páginas,
+		// carrito, checkout y cuentas). El gestor, el conector del POS y el webhook
+		// del pago no pasan por aquí y siguen funcionando.
+		if !t.IsActive() {
+			pausedPage(w)
+			return
+		}
 		// En desarrollo, ?store= se recuerda en cookie para navegar sin repetirlo.
 		if q := r.URL.Query().Get("store"); q != "" && s.Cfg.BaseDomain == "localhost" {
 			http.SetCookie(w, &http.Cookie{Name: "nc_dev_tienda", Value: q, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode})
@@ -276,5 +283,18 @@ func absURL(base, u string) string {
 	}
 	return strings.TrimRight(base, "/") + "/" + strings.TrimLeft(u, "/")
 }
+
+// pausedPage — la tienda está suspendida o de baja. 503 + Retry-After para que
+// los buscadores no la den por muerta; no muestra el motivo (es interno).
+func pausedPage(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Robots-Tag", "noindex")
+	w.Header().Set("Retry-After", "3600")
+	w.WriteHeader(http.StatusServiceUnavailable)
+	_, _ = w.Write([]byte(pausedHTML))
+}
+
+const pausedHTML = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Tienda no disponible</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f4f6fa;color:#1b2230}main{max-width:420px;padding:32px;text-align:center}h1{font-size:22px}p{color:#5b6475;line-height:1.5}</style></head><body><main><h1>Tienda no disponible</h1><p>Esta tienda en línea no está recibiendo pedidos por el momento. Para cualquier duda, comunícate directamente con el negocio.</p></main></body></html>`
 
 var noStoreTmpl = template.Must(template.New("nostore").Parse(`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tienda no encontrada</title><style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;background:#f4f6fa;color:#1b2230}main{max-width:420px;padding:32px;text-align:center}h1{font-size:22px}p{color:#5b6475;line-height:1.5}</style></head><body><main><h1>Esta tienda no existe</h1><p>No encontramos una tienda en <strong>{{.Host}}</strong>. Revisa la dirección o pide la liga directamente al negocio.</p></main></body></html>`))
